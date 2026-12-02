@@ -39,7 +39,7 @@ ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=/opt/ai-town/data
 # 运行时产生、不在 git 里的其他目录（旧版的 AI 插件目录、本地 Mod）
-ReadWritePaths=-/opt/ai-town/plugins/evolved -/opt/ai-town/spec/mods/local
+ReadWritePaths=-/opt/ai-town/spec/mods/local
 
 [Install]
 WantedBy=multi-user.target

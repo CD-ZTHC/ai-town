@@ -40,8 +40,6 @@ export const SECURITY_HEADERS = Object.freeze({
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
 });
-// AI 插件的前端面板：在 sandbox iframe（没有 allow-same-origin）里运行，CSP 禁止一切网络请求，只能通过 postMessage 与页面通信
-const PLUGIN_UI_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
 
 const withHeaders = (res: Response, headers: Record<string, string>): Response => { for (const [k, v] of Object.entries(headers)) if (!/^content-length$/i.test(k) && !res.headers.has(k)) res.headers.set(k, v); return res; };
 
@@ -58,10 +56,10 @@ export function singleWorld(host: WorldHost): WorldResolver {
 /**
  * worlds：世界解析（检查可见性、按需加载）；hostFor：旧接口，只有一个世界（等同 worlds: singleWorld(host)）；
  * publicDir：静态资源目录；admin：管理员接口的依赖（见 admin-api.ts）；accounts：账号（不传时只有本地模式可用）；
- * routes：其他全站接口（大厅、创世……），挂在 /api/<前缀> 下；revision：部署时写入的 REVISION（git 短哈希，只用于展示）
+ * routes：其他全站接口（大厅……），挂在 /api/<前缀> 下；revision：部署时写入的 REVISION（git 短哈希，只用于展示）
  */
-export function createApp({ worlds = null, hostFor = null, publicDir, engineStatus, admin = {}, accounts = null, routes = [], revision = null }: {
-  worlds?: WorldResolver | null; hostFor?: ((c?: Ctx) => WorldHost) | null; publicDir: string; engineStatus?: () => object; admin?: Record<string, unknown>;
+export function createApp({ worlds = null, hostFor = null, publicDir, admin = {}, accounts = null, routes = [], revision = null }: {
+  worlds?: WorldResolver | null; hostFor?: ((c?: Ctx) => WorldHost) | null; publicDir: string; admin?: Record<string, unknown>;
   accounts?: Accounts | null; routes?: Array<[string, Hono<AppEnv>]>; revision?: string | null;
 }): Hono<AppEnv> {
   const PUBLIC = path.resolve(publicDir);
@@ -120,10 +118,10 @@ export function createApp({ worlds = null, hostFor = null, publicDir, engineStat
     app.use(p, async (c, next) => {
       const r = limits.api.check(c.get('ip'));
       if (!r.ok) throw new HttpError(429, '请求太频繁了', { retryAfter: r.retryAfter });
-      // 原文上传是 text/plain 的流，由创世接口自己读（有自己的大小上限）；其余写接口一律 JSON、≤8KB（大纲 ≤96KB）
+      // 写接口一律 JSON、≤8KB（大纲 ≤96KB）
       if (['POST', 'PUT', 'PATCH'].includes(c.req.method)) {
         // 大纲的评审与保存要带上整份大纲（≤96KB）
-        if (!c.req.path.endsWith('/api/genesis/source')) c.set('body', await readJson(c.req, /\/outline\/(review|save|assist|draft)$/.test(c.req.path) ? 96 * 1024 : undefined));
+        c.set('body', await readJson(c.req, /\/outline\/(review|save|assist|draft)$/.test(c.req.path) ? 96 * 1024 : undefined));
       } else if (!['GET', 'HEAD', 'DELETE'].includes(c.req.method)) throw new HttpError(405, '不支持的方法');
       await next();
     });
@@ -135,7 +133,7 @@ export function createApp({ worlds = null, hostFor = null, publicDir, engineStat
   for (const [prefix, sub] of routes) app.route(`/api/${prefix}`, sub);
 
   // ---------- 世界接口：/api/w/:world/*（设计里的路径）、/w/:world/api/*（世界页面的相对路径）、/api/*（旧路径 → 默认世界）----------
-  const wapi = worldApi({ engineStatus, openStream, accounts });
+  const wapi = worldApi({ openStream, accounts });
   const bind = (getId: (c: Ctx) => string | null | undefined): Middleware => async (c, next) => {
     const host = worlds.resolve(c, getId(c));
     c.set('host', host);
@@ -153,11 +151,6 @@ export function createApp({ worlds = null, hostFor = null, publicDir, engineStat
   const notFound = (c: Ctx): never => { throw new HttpError(['GET', 'POST'].includes(c.req.method) ? 404 : 405, ['GET', 'POST'].includes(c.req.method) ? '不存在' : '不支持的方法'); };
   app.all('/api/*', notFound);
   app.all('/w/:world/api/*', notFound);
-
-  // ---------- AI 插件面板 ----------
-  const bridge = () => (setting('ASSET_VERSIONING') ? assets.hash('js/plugin-bridge.js') : null);
-  app.get('/plugin-ui/*', (c) => servePluginUi(c, worlds!.resolve(c, worlds!.defaultId()), c.req.path, bridge()));
-  app.get('/w/:world/plugin-ui/*', (c) => servePluginUi(c, worlds!.resolve(c, c.req.param('world')), c.req.path.replace(/^\/w\/[^/]+/, ''), bridge()));
 
   // ---------- 页面：/ 大厅，/w/:world/ 世界页面（与原来的单世界页面相同，资源用相对路径）----------
   app.get('/w/:world', (c) => c.redirect(`${c.req.path}/`, 301));
@@ -281,19 +274,6 @@ export function sseClient(ip: string, onClose: () => void = () => {}) {
     },
   };
   return client satisfies SseClient;
-}
-
-function servePluginUi(c: Ctx, host: WorldHost, p: string, bridgeHash: string | null = null): Response {
-  const m = /^\/plugin-ui\/([a-z][a-z0-9-]{2,31})\/(ui\.js|boot\.js)?$/.exec(p);
-  const [, id, f] = m || [];
-  const file = m && host.town.evolved.uiFile(id);
-  const headers = { ...SECURITY_HEADERS, 'Content-Security-Policy': PLUGIN_UI_CSP, 'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-store' };
-  if (!file) return new Response('not found', { status: 404, headers });
-  // 面板以模块方式加载（iframe 是 opaque origin，模块请求走 CORS）；ui.js 可以是普通脚本，也可以 export default 一个初始化函数
-  const js = { ...headers, 'Content-Type': MIME['.js'], 'Access-Control-Allow-Origin': '*' };
-  if (f === 'ui.js') return new Response(fs.readFileSync(file), { headers: js });
-  if (f === 'boot.js') return new Response("import * as ui from './ui.js';\nif (typeof ui.default === 'function') ui.default();\n", { headers: js });
-  return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px/1.6 system-ui,sans-serif;margin:10px;color:#3a3226;background:#fffaf0}button{font:inherit;cursor:pointer}</style></head><body><div id="app"></div><script src="../../js/plugin-bridge.js${bridgeHash ? `?v=${bridgeHash}` : ''}"></script><script type="module" src="boot.js"></script></body></html>`, { headers: { ...headers, 'Content-Type': MIME['.html'] } });
 }
 
 /**

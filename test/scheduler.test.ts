@@ -5,9 +5,6 @@ import assert from 'node:assert/strict';
 import type { AllowFn, Job, LlmClass } from '../server/types/scheduler.ts';
 import type { UsageEvent } from '../server/llm.ts';
 import type { BudgetWorld } from '../server/scheduler/budget.ts';
-import type { HostCallRequest } from '../evolution/llm.ts';
-/** 子进程发回的结果（JSON） */
-type ChildReply = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** 测试里给任务起的名字 */
 type Named = Job & { name: string };
 
@@ -28,8 +25,6 @@ test('label → 级别：调度策略只有这一张表', () => {
   assert.equal(classOf('规划一天'), 'P1');
   assert.equal(classOf('叙事导演'), 'P2');
   assert.equal(classOf('撰写日报'), 'P2');
-  assert.equal(classOf('创世：阅读'), 'P3');
-  assert.equal(classOf('进化：实施'), 'P4');
   assert.equal(classOf('插件：天文台'), 'P2');
   assert.equal(classOf('没见过的'), 'P2');
 });
@@ -99,16 +94,16 @@ test('调用归属：llm.chat 从 AsyncLocalStorage 读世界与用户，账本�
   assert.deepEqual(events.map((e) => [e.worldId, e.userId, e.cls, e.tokens]), [['moon', 'u_1', 'P0', 15], ['star', null, 'P1', 15]]);
 });
 
-test('分层预算：单个世界按授予的日额度降级（80% 停叙事、100% 退回规则、P0 多给 20%）；预览只有 20%；常驻不受限；暂停 AI', () => {
-  settings._setForTest({ LLM_DAILY_TOKENS: 1_000_000, GENESIS_DAILY_WORLD_TOKENS: 1000, PINNED_WORLDS: ['yunxi'] });
+test('分层预算：单个世界按日额度降级（80% 停叙事、100% 退回规则、P0 多给 20%）；管理员设的额度优先；常驻不受限；暂停 AI', () => {
+  settings._setForTest({ LLM_DAILY_TOKENS: 1_000_000, WORLD_DAILY_TOKENS: 1000, PINNED_WORLDS: ['yunxi'] });
   const ledger = new Ledger(openDb(':memory:'));
   const worlds: Record<string, BudgetWorld> = {
     yunxi: { id: 'yunxi', official: true, status: 'public', settings: {} },
     red: { id: 'red', ownerId: 'u', status: 'public', settings: {}, quota: {} },
-    draft: { id: 'draft', ownerId: 'u', status: 'preview', settings: {}, quota: {} },
+    small: { id: 'small', status: 'public', settings: {}, quota: { dailyWorldTokens: 200 } },
     frozen: { id: 'frozen', ownerId: 'u', status: 'public', settings: { aiPaused: true }, quota: {} },
   };
-  const b = budgetPolicy({ ledger, world: (id) => worlds[id] || null, ownerGrant: () => null, globalUsed: () => 0 });
+  const b = budgetPolicy({ ledger, world: (id) => worlds[id] || null });
   const allow = (worldId: string, cls: LlmClass) => b.allow({ worldId, cls } as Job) as string;
   assert.equal(allow('red', 'P2'), true);
   ledger.add({ worldId: 'red', cls: 'P1', tokens: 850 });
@@ -120,8 +115,8 @@ test('分层预算：单个世界按授予的日额度降级（80% 停叙事、1
   assert.equal(allow('red', 'P0'), true, '有人在等的聊天仍然可用');
   ledger.add({ worldId: 'red', cls: 'P0', tokens: 200 });
   assert.match(allow('red', 'P0'), /用完/);
-  ledger.add({ worldId: 'draft', cls: 'P1', tokens: 210 });
-  assert.equal(b.level('draft'), 'rules', '预览中的世界只有 20%');
+  ledger.add({ worldId: 'small', cls: 'P1', tokens: 210 });
+  assert.equal(b.level('small'), 'rules', '管理员给单个世界设的额度');
   ledger.add({ worldId: 'yunxi', cls: 'P2', tokens: 500_000 });
   assert.equal(allow('yunxi', 'P2'), true, '常驻世界只受全局预算约束');
   assert.match(allow('frozen', 'P0'), /暂停/);
@@ -152,38 +147,3 @@ test('压测：一个世界刷聊天时，另一个世界的心跳延迟在阈�
   assert.ok(Math.max(...waits) < floodMs / 3, `心跳等待 ${waits.join('/')}ms，刷屏总耗时 ${floodMs}ms`);
 });
 
-test('进化引擎经 IPC 调用模型：进入主进程的统一队列（P4），记在世界名下，引擎自己不联网', async (t) => {
-  const { fork } = await import('node:child_process');
-  const fs = await import('node:fs');
-  const os = await import('node:os');
-  const path = await import('node:path');
-  const { hostCall } = await import('../evolution/llm.ts');
-  const events: UsageEvent[] = [];
-  const off = llm.onUsage((e) => events.push(e));
-  llm.setProvider({ name: 'fake', enabled: true, complete: async () => ({ content: '{"verdict":"ok"}', usage: { prompt: 20, completion: 10 } }) });
-  t.after(() => { off(); llm.setProvider(null); });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-ipc-'));
-  const script = path.join(dir, 'child.mjs');
-  fs.writeFileSync(script, `
-import { makeLLM } from ${JSON.stringify(path.resolve('evolution/llm.ts'))};
-let used = 0;
-const llm = makeLLM({ left: () => Infinity, add: (n) => { used += n; } }, { worldId: 'little-red' });
-const r = await llm.call('评审', [{ role: 'user', content: 'x' }], { review: true });
-process.send({ type: 'done', r, used, enabled: llm.enabled() });
-`);
-  const child = fork(script, { env: { PATH: process.env.PATH, EVOLVE_IPC: '1', EVOLVE_LLM: '1' } });
-  const done = await new Promise<ChildReply>((resolve, reject) => {
-    child.on('message', async (m: HostCallRequest & { type: string; id: number; [k: string]: unknown }) => {
-      if (m.type === 'llm') {
-        const r = await withContext({ worldId: m.worldId }, () => hostCall(m));
-        child.send({ type: 'llm-result', id: m.id, ok: true, json: r.json, tokens: r.tokens });
-      } else if (m.type === 'done') resolve(m);
-    });
-    child.on('error', reject);
-  });
-  child.kill();
-  assert.deepEqual(done.r, { verdict: 'ok' });
-  assert.equal(done.used, 30, '引擎自己的进化预算也记上了');
-  assert.equal(done.enabled, true);
-  assert.deepEqual(events.map((e) => [e.worldId, e.cls, e.label]), [['little-red', 'P4', '进化：评审']]);
-});

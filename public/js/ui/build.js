@@ -116,10 +116,10 @@ async function renderBuild() {
     } else if (tab === 'gaps') {
       const d = await app.api('/api/proposals');
       const GS = { open: '待处理', adopted: '已采纳', ignored: '已忽略' };
-      html = `<div class="sub">叙事导演和世界架构师想做、但现有能力做不到的事。进化引擎会自动挑选这里的需求来实现（「采纳」的优先，「忽略」的不做），做好的插件在「🧬 进化」里表决上线。</div>` + ((d.gaps || []).map((g) => `<div class="gap ${g.status}">
-        <div><b>×${g.count}</b> ${esc(g.need)} <span class="badge">${g.rfc ? '📄 已有需求文档' : GS[g.status] || g.status}</span></div>
+      html = `<div class="sub">叙事导演和世界架构师想做、但现有能力做不到的事。可以当作后续开发的心愿单：「采纳」表示值得做，「忽略」表示不做。</div>` + ((d.gaps || []).map((g) => `<div class="gap ${g.status}">
+        <div><b>×${g.count}</b> ${esc(g.need)} <span class="badge">${GS[g.status] || g.status}</span></div>
         <small class="quota">${esc(g.why)}（起因：${esc(g.intent || '')}）</small>
-        ${g.rfc ? `<div class="quota">📄 ${esc(g.rfc)}</div>` : `<div class="pact">${g.status !== 'adopted' ? `<button class="mini adm" data-gap="${esc(g.id)}" data-st="adopted">✅ 采纳</button>` : ''}${g.status !== 'ignored' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="ignored">忽略</button>` : ''}${g.status !== 'open' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="open">重新打开</button>` : ''}</div>`}
+        ${`<div class="pact">${g.status !== 'adopted' ? `<button class="mini adm" data-gap="${esc(g.id)}" data-st="adopted">✅ 采纳</button>` : ''}${g.status !== 'ignored' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="ignored">忽略</button>` : ''}${g.status !== 'open' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="open">重新打开</button>` : ''}</div>`}
       </div>`).join('') || '<div class="empty">暂时没有能力缺口。</div>');
     } else if (tab === 'regions') {
       html = `<div class="sub">异界是和小镇相连的口袋地图，居民经「月之渡口」往返。通常由剧情（《镜湖裂隙》的共存结局）打开，管理员也可以手动开关；关闭时还在那边的人会被送回渡口。</div>` +

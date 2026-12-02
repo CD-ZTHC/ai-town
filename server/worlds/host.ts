@@ -35,7 +35,6 @@ export class WorldHost {
   /** 由世界管理器设置：数据目录、登记项、磁盘是否超限 */
   declare dataRoot?: string;
   declare world?: World | null;
-  declare diskFull?: boolean;
   /**
    * id：世界 id；makeTown：按当前时间线创建 Town；onWire：新 Town 接线时的额外设置（例如投票需要管理员终审）；
    * idlePauseSec：无人观看多久后休眠（0 = 不休眠；函数则每次读取当前设置）
@@ -91,7 +90,7 @@ export class WorldHost {
     t.on('links', b('links'));
     t.on('reinit', () => this.broadcast('init', t.initPayload()));
     // 面板类的推送只通知「有变化」，页面再按需拉取；800ms 内合并成一次
-    for (const ev of ['story', 'evolution', 'decisions', 'proposals'] as const) {
+    for (const ev of ['story', 'decisions', 'proposals'] as const) {
       let timer: ReturnType<typeof setTimeout> | null = null;
       t.on(ev, () => { if (!timer) timer = setTimeout(() => { timer = null; this.broadcast(ev, { t: t.t }); }, 800); });
     }
@@ -136,20 +135,6 @@ export class WorldHost {
   wake(): void {
     this.lastViewer = this.now();
     if (this.town.idle) { this.town.idle = false; console.log(`[idle] ${this.id}：有访客，继续运转`); }
-  }
-
-  /** 暂停：世界自带的模型服务出了致命错误（按世界配置模型服务设计 §5.4）。有观众也不会唤醒，直到 resume */
-  halt(info: NonNullable<Town['halted']>): void {
-    if (this.town.halted) return;
-    this.town.halted = info;
-    this.town.save();
-    this.broadcast('halt', info);
-  }
-
-  resume(): void {
-    if (!this.town.halted) return;
-    this.town.halted = null;
-    this.broadcast('resume', { t: this.town.t });
   }
 
   /** 定时调用：无人观看超过 idlePauseSec 就休眠（不推进时间、不调用模型） */

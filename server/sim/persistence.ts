@@ -79,7 +79,7 @@ export class Persistence {
    */
   snapshotHourly(this: Town) {
     // 超出磁盘上限（多世界设计 §6.4）：暂停新快照，存档照常写入
-    if (this.diskFull || this.snapWriting) return;
+    if (this.snapWriting) return;
     const hour = Math.floor(this.t / 60);
     if (this.lastSnapHour === hour) return;
     this.lastSnapHour = hour;

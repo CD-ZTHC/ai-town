@@ -5,7 +5,6 @@ import { HttpError } from './util.ts';
 import { RATINGS, EXPLICIT_RATINGS } from '../kernel/ratings.ts';
 import type { Hono } from 'hono';
 import type { AppEnv, Ctx } from '../types/http.ts';
-import type { Accounts } from '../accounts/index.ts';
 import type { Town } from '../sim.ts';
 
 type Reviewer = (c: Ctx) => 'admin' | 'owner' | null;
@@ -19,7 +18,7 @@ function rethrow(e: unknown): never {
 }
 const guard = <T>(fn: () => T): T => { try { return fn(); } catch (e) { rethrow(e); } };
 
-export function storyRoutes(api: Hono<AppEnv>, { reviewer, accounts }: { reviewer: Reviewer; accounts?: Accounts | null }): void {
+export function storyRoutes(api: Hono<AppEnv>, { reviewer }: { reviewer: Reviewer }): void {
   const town = (c: Ctx): Town => c.get('host').town;
   const manager = (c: Ctx): string => {
     const r = reviewer(c);
@@ -125,15 +124,8 @@ export function storyRoutes(api: Hono<AppEnv>, { reviewer, accounts }: { reviewe
   });
 
   // ---------- 分级修改 ----------
-  /** 这个人能把世界改成哪些分级：管理员不限；所有者在授予的范围内（默认温馨、冒险） */
-  const allowedRatings = (c: Ctx): readonly string[] => {
-    if (reviewer(c) === 'admin') return RATINGS;
-    const w = c.get('host').world;
-    const owner = w?.ownerId ? accounts?.get(w.ownerId) : null;
-    if (owner && ['admin', 'super'].includes(owner.role)) return RATINGS;
-    const grant = w?.ownerId ? accounts?.grant(w.ownerId, 'genesis') : null;
-    return grant?.quota?.ratings?.length ? grant.quota.ratings : ['cozy', 'adventure'];
-  };
+  /** 这个人能把世界改成哪些分级：管理员不限；其他管理者（世界的 owner）只有温馨、冒险 */
+  const allowedRatings = (c: Ctx): readonly string[] => (reviewer(c) === 'admin' ? RATINGS : ['cozy', 'adventure']);
   api.get('/rating/options', (c) => {
     manager(c);
     return c.json({ current: town(c).spec.meta.rating, allowed: allowedRatings(c), explicit: EXPLICIT_RATINGS });

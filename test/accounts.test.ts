@@ -93,15 +93,9 @@ test('登录失败：按账号和 IP 指数退避', async () => {
   assert.ok(await acc.login({ username: 'target', password: PW, ip: '8.8.8.8' }));
 });
 
-test('授予、重置链接、管理员认领、审计', async () => {
+test('重置链接、管理员认领、审计', async () => {
   const { acc, now } = make();
   const u = await acc.register({ username: 'maker', nickname: '造物', password: PW });
-  acc.setGrant(u.id, { cap: 'genesis', quota: { maxWorlds: 2 }, expiresAt: now.t + DAY, note: '试点' }, 'admin');
-  assert.equal(acc.grant(u.id, 'genesis')!.quota.maxWorlds, 2);
-  now.t += 2 * DAY;
-  assert.equal(acc.grant(u.id, 'genesis'), null, '过期的授予不生效');
-  acc.setGrant(u.id, { cap: 'genesis' }, 'admin');
-  assert.ok(acc.revokeGrant(u.id, 'genesis', 'admin'));
 
   const tok = acc.createResetToken(u.id, 'admin');
   await assert.rejects(acc.resetPassword(tok, 'short'), /10 位/);
@@ -116,7 +110,7 @@ test('授予、重置链接、管理员认领、审计', async () => {
   assert.throws(() => acc.claimSuper(v.id), /已经有/);
   assert.throws(() => acc.setRole(u.id, 'user', 'x'), /至少要保留/);
   const actions = acc.auditLog().map((x) => x.action);
-  for (const a of ['user.register', 'grant.set', 'grant.revoke', 'user.reset-link', 'user.password-reset', 'admin.claim']) assert.ok(actions.includes(a), a);
+  for (const a of ['user.register', 'user.reset-link', 'user.password-reset', 'admin.claim']) assert.ok(actions.includes(a), a);
 });
 
 test('记忆里存账号引用：改名后称呼跟着变；停用后显示为「一位离开的旅人」；两个人不会被合并', async () => {
@@ -157,7 +151,7 @@ function setupPublic(t: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-acc-'));
   const acc = new Accounts({ file: ':memory:', reservedNames: () => [] });
   installRefs(acc);
-  const host = new WorldHost({ id: 'yunxi', makeTown: () => new Town({ dataDir: dir, evolution: { dir: path.join(dir, 'evolution') } }) });
+  const host = new WorldHost({ id: 'yunxi', makeTown: () => new Town({ dataDir: dir }) });
   host.dataRoot = dir;
   const app = createApp({ hostFor: () => host, publicDir: 'public', accounts: acc });
   Object.assign(config, { publicMode: true, adminToken: 'root-token-123' });
@@ -317,10 +311,6 @@ test('管理员认领与用户管理接口', async (t) => {
   const list = await (await req('/api/admin/users', { cookie })).json();
   assert.equal(list.total, 1);
   const id = list.list[0].id;
-  const g = await req(`/api/admin/users/${id}/grants`, { body: { cap: 'genesis', quota: { maxWorlds: 3 } }, cookie });
-  assert.equal(g.status, 200);
-  assert.equal((await (await req('/api/me', { cookie })).json()).grants[0].cap, 'genesis');
-  assert.equal((await req(`/api/admin/users/${id}/grants/genesis`, { method: 'DELETE', cookie })).status, 200);
   const link = await (await req(`/api/admin/users/${id}/reset-link`, { body: {}, cookie })).json();
   assert.ok(link.token);
   const audit = await (await req('/api/admin/audit', { cookie })).json();

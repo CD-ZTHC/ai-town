@@ -6,15 +6,14 @@ import { applyOp } from '../kernel/ops.ts';
 import { RATINGS, lethal, hostile } from '../kernel/ratings.ts';
 import { ALIGNMENTS } from '../kernel/threat-spec.ts';
 import { STORYTELLERS } from '../kernel/spec.ts';
-import { promptThreats, assembleThreats } from '../genesis/threats.ts';
+import { promptThreats, assembleThreats } from './threat-gen.ts';
 import { aiReview, blocking, hashOf } from './review-gate.ts';
 import type { ReviewResult } from './review-gate.ts';
-import type { ThreatAdd } from '../genesis/threats.ts';
+import type { ThreatAdd } from './threat-gen.ts';
 import type { Town } from '../sim.ts';
 import type { WorldSpec } from '../types/spec.ts';
 import type { Outline } from '../types/story.ts';
 import type { PackWorld } from '../types/world.ts';
-import type { GenMap } from '../genesis/assemble.ts';
 
 type Op = { op: string; args: Record<string, unknown> };
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- 模型的输出，逐项校验
@@ -48,7 +47,7 @@ export function trialApply(spec: WorldSpec, ops: Op[]): { spec: WorldSpec; ops: 
 export async function threatOps(town: Town, { rating, inspiration = '' }: { rating: string; inspiration?: string }): Promise<{ ops: Op[]; hosts: Host[]; errors: string[] }> {
   const spec = town.spec;
   const world = { ...structuredClone(spec), meta: { ...spec.meta, rating } } as unknown as PackWorld;
-  const map = { regions: spec.regions } as unknown as GenMap;
+  const map = { regions: spec.regions as unknown[] };
   const places = Object.keys(spec.locations).filter((k) => spec.locations[k]!.public !== false);
   const personas = town.agents.filter((a) => a.kind !== 'creature').map((a) => ({ id: a.id, name: a.name, role: a.role }));
   const call = (extra: string) => llm.chatJSON([{ role: 'system', content: '你是世界设计师，为一个正在运行的世界设计按规律行事的威胁。只输出 JSON。' }, { role: 'user', content: `${promptThreats({ title: spec.meta.name, summary: spec.lore.summary, places, personas, rating, inspiration })}${extra}` }],

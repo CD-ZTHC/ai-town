@@ -25,7 +25,6 @@ const BUCKETS: Record<string, Bucket> = {
   vote: { user: [new Limiter(20, H)], ip: new Limiter(ipMax(() => 20), H), what: '投票' },
   proposal: { user: [new Limiter(2, H)], ip: new Limiter(ipMax(() => 2), H), what: '提建议' },
   avatar: { user: [new Limiter(6, H)], what: '现身' },
-  plugin: { user: [new Limiter(30, 60_000)], ip: new Limiter(ipMax(() => 30), 60_000), what: '使用插件' },
   report: { user: [new Limiter(10, H)], ip: new Limiter(ipMax(() => 10), H), what: '举报' },
   register: { ip: new Limiter(() => setting('REGISTER_PER_IP_HOUR'), H), what: '注册' },
   // 测试模型服务的连接（含保存凭据、世界 AI 设置后的自动测试）：防止被用来探测网络或刷上游

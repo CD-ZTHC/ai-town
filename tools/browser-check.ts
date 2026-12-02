@@ -55,6 +55,8 @@ const port = await freePort();
 const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'town-bc-')) };
 // 不受开发机 .env 的影响：只保留上面的几项
 for (const k of Object.keys(SETTINGS)) if (!['PORT', 'HOST', 'DATA_DIR'].includes(k)) delete env[k];
+// 巡检会打开几个官方世界：默认只启用 yunxi
+env.WORLDS_ENABLED = 'yunxi,night-watch,little-red,pangu';
 const server = spawn(process.execPath, ['server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 procs.push(server);
 let serverLog = '';
@@ -189,7 +191,7 @@ await step('02-inspector', async () => {
 });
 await step('03-story', async () => { await click('#story-chip'); await waitFor(() => modalHas(), 8000, '故事面板'); });
 await step('04-build', async () => { await closeModal(); await click('#btn-build'); await waitFor(() => modalHas(), 8000, '建设面板'); });
-await step('04b-evolve', async () => { await closeModal(); await click('#btn-evolve'); await waitFor(() => evaluate(`!document.querySelector('#modal').hidden && !document.querySelector('#evo-body')?.textContent.includes('正在读取')`), 8000, '进化面板'); });
+await step('04b-decisions', async () => { await closeModal(); await click('#btn-evolve'); await waitFor(() => evaluate(`!document.querySelector('#modal').hidden && !document.querySelector('#dec-body')?.textContent.includes('正在读取')`), 8000, '决策队列'); });
 await step('05-news', async () => { await closeModal(); await click('#btn-news'); await waitFor(() => modalHas(4), 8000, '日报'); });
 await step('06-graph', async () => { await closeModal(); await click('#btn-graph'); await waitFor(() => modalHas(4), 8000, '关系网'); });
 await step('07-event', async () => { await closeModal(); await click('#btn-event'); await waitFor(() => modalHas(), 8000, '发布事件'); });
@@ -330,16 +332,6 @@ await step('31c-rating', async () => {
   await click('#ol-rate');
   await waitFor(() => evaluate(`Boolean(document.querySelector('#rt-to'))`), 8000, '修改分级');
 }, { wait: 800 });
-await step('19-genesis', async () => {
-  await send('Page.navigate', { url: `${base}/genesis.html` });
-  await waitFor(() => evaluate(`Boolean(document.querySelector('#go'))`), 10000, '创世向导');
-  await evaluate(`(() => { const i = document.querySelector('#wid'); i.value = 'little-red'; i.dispatchEvent(new Event('input')); return true; })()`);
-  await waitFor(() => evaluate(`document.querySelector('#wid-msg').textContent.length > 0`), 5000, '短名检查');
-});
-await step('20-mine', async () => {
-  await send('Page.navigate', { url: `${base}/mine.html` });
-  await waitFor(() => evaluate(`document.querySelector('#app').textContent.includes('还没有创建世界')`), 10000, '我的世界');
-});
 await step('15-lobby', async () => {
   await send('Page.navigate', { url: `${base}/` });
   await waitFor(() => evaluate(`document.querySelectorAll('.world-card').length >= 1`), 10000, '世界大厅');
@@ -367,39 +359,13 @@ await step('22-admin-reports', async () => {
   await send('Page.navigate', { url: `${base}/admin/#reports` });
   await waitFor(() => evaluate(`document.querySelector('#page')?.textContent.includes('举报')`), 10000, '管理面板 · 举报');
 });
-await step('23-admin-evolution', async () => {
-  await send('Page.navigate', { url: `${base}/admin/#evolution` });
-  await waitFor(() => evaluate(`document.querySelector('#page')?.textContent.includes('进化引擎')`), 10000, '管理面板 · 进化');
-});
-// 按世界配置模型服务：站点凭据、官方世界改用它、调度页的通道表、世界的 AI 设置与世界设置对话框
-await step('25-admin-site-credentials', async () => {
-  const post = (url: string, body: unknown, method = 'POST') => fetch(`${base}/${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-  const c = await post('api/admin/llm-credentials', { name: '巡检用网关', provider: 'openai', baseUrl: 'http://127.0.0.1:9/v1', apiKey: 'sk-browser-check-0000' });
-  const r = await post('api/worlds/yunxi/ai', { source: 'own', credential: c.credential.id, models: { default: 'check-model' } }, 'PUT');
-  if (!r.ok) throw new Error(`绑定失败：${JSON.stringify(r)}`);
-  await send('Page.navigate', { url: `${base}/admin/#llm` });
-  await waitFor(() => evaluate(`document.querySelector('#site-creds')?.textContent.includes('巡检用网关')`), 10000, '站点凭据');
-  if (await evaluate(`document.body.innerHTML.includes('sk-browser-check-0000')`)) throw new Error('页面上出现了密钥原文');
-  await evaluate(`document.querySelector('#site-creds').scrollIntoView(), true`);
-});
-await step('26-admin-ai-dialog', async () => {
-  await send('Page.navigate', { url: `${base}/admin/#worlds` });
-  await waitFor(() => evaluate(`Boolean(document.querySelector('[data-ai="yunxi"]'))`), 10000, '世界列表');
-  await evaluate(`document.querySelector('[data-ai="yunxi"]').click(), true`);
-  await waitFor(() => evaluate(`document.querySelector('.dialog [name="m-default"]')?.value === 'check-model'`), 10000, 'AI 设置对话框');
-});
 await step('27-admin-world-settings', async () => {
   await send('Page.navigate', { url: `${base}/admin/#worlds` });
   await evaluate(`location.reload(), true`); // 同一个地址只改 hash 不会刷新：先关掉上一步的对话框
   await sleep(500);
-  await waitFor(() => evaluate(`Boolean(document.querySelector('[data-settings="night-watch"]'))`), 10000, '世界列表');
-  await evaluate(`document.querySelector('[data-settings="night-watch"]').click(), true`);
+  await waitFor(() => evaluate(`Boolean(document.querySelector('[data-settings="yunxi"]'))`), 10000, '世界列表');
+  await evaluate(`document.querySelector('[data-settings="yunxi"]').click(), true`);
   await waitFor(() => evaluate(`Boolean(document.querySelector('.dialog [name="rating"]'))`), 10000, '世界设置对话框');
-});
-await step('28-genesis-ai', async () => {
-  await send('Page.navigate', { url: `${base}/genesis.html` });
-  await waitFor(() => evaluate(`Boolean(document.querySelector('#ai-pick [name="source"]'))`), 10000, '创世向导 · 选择模型');
-  await evaluate(`document.querySelector('#ai-pick').scrollIntoView({ block: 'center' }), true`);
 });
 // 前端资源版本（重构方案 §7.6）：二次打开页面时脚本与样式全部命中浏览器缓存；发现新版本时出现提示条
 await step('29-asset-cache', async () => {

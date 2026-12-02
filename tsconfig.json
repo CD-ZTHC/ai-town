@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["server", "plugin-host", "evolution", "plugins/builtin", "tools", "test"]
+  "include": ["server", "plugin-host", "plugins/builtin", "tools", "test"]
 }

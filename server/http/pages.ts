@@ -20,6 +20,7 @@ export function worldPage({ c, id, registry, manager }: { c: Ctx; id: string; re
     if (w?.status === 'suspended') return { ok: false, status: 403, html: infoPage('这个世界已被下架', `<p class="muted">${esc(w.title)} 暂时无法访问。</p>`) };
     return { ok: false, status: 404, html: infoPage('没有找到这个世界', `<p class="muted">链接 <code>/w/${esc(id)}/</code> 没有对应的世界，也可能还没有发布。</p>`) };
   }
+  if (!manager.enabled(id)) return { ok: false, status: 404, html: infoPage('没有找到这个世界', `<p class="muted">这个世界没有启用。</p>`) };
   const cap = manager.canOpen(id);
   if (!cap.ok) {
     const min = Math.ceil(cap.retryAfter! / 60);

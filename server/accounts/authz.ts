@@ -17,9 +17,7 @@ const RULES: Record<string, Rule> = {
   interact: (who) => (who.user && !who.user.disabled ? true : '登录后才能和世界互动'),
   // 站点管理
   admin: (who) => (who.admin ? true : '只有管理员可以这样做'),
-  // 创世：需要 genesis 授予
-  genesis: (who, _w, ctx) => (who.admin || ctx?.grant?.('genesis') ? true : '需要管理员授予创世权限'),
-  // 管理某个世界（设置、暂停、归档、终审）：owner 或全站管理员
+  // 管理某个世界（设置、暂停、终审）：全站管理员；旧数据里有 owner 的世界，owner 也可以
   'world.manage': (who, w) => (who.admin || (who.user && w && w.ownerId === who.user.id) ? true : '只有这个世界的创建者可以这样做'),
   // 查看某个世界：公开的所有人可看；预览中 / 已下架的只有 owner 和管理员
   'world.view': (who, w) => {

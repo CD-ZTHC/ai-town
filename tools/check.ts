@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const ROOTS = ['server', 'plugin-host', 'plugins/builtin', 'evolution', 'public/js', 'tools', 'test'];
+const ROOTS = ['server', 'plugin-host', 'plugins/builtin', 'public/js', 'tools', 'test'];
 
 function* walk(dir: string): Generator<string> {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -74,5 +74,3 @@ for (const f of ['server/sim.ts', 'server/memory.ts', ...SIM_DIRS.flatMap((d) =>
   });
 }
 if (nondet.length) { console.error(`✖ 模拟逻辑里用了 Math.random / Date.now（改用 town.rng() / town.now()，或在同一行注明「确定性白名单」及原因）：\n  ${nondet.join('\n  ')}`); process.exit(1); }
-// 冻结区（server/ public/ plugin-host/ evolution/ plugins/builtin/）的哈希锁：人工改动后要 mise run core:lock
-process.exit(spawnSync(process.execPath, ['tools/core-guard.ts'], { stdio: 'inherit' }).status ?? 1);

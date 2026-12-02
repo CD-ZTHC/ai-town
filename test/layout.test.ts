@@ -42,7 +42,7 @@ test('布局求解：确定性；建筑不重叠、至少隔一格；每个地�
 
 test('手写的「小红帽」世界包可以运行：居民按规则兜底过完两天，没有人卡住；存档往返', async () => {
   const dir = tmp();
-  const town = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false, evolution: { dir: path.join(dir, 'evolution'), pluginsDir: path.join(dir, 'plugins') } });
+  const town = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false });
   assert.equal(town.spec.voice.name, '小红帽');
   assert.equal(town.world.W, 64);
   assert.ok(town.world.biomes);
@@ -62,7 +62,7 @@ test('手写的「小红帽」世界包可以运行：居民按规则兜底过�
   assert.equal(v.locId, 'village_square');
   town.save();
   town.stop();
-  const again = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false, evolution: { dir: path.join(dir, 'evolution'), pluginsDir: path.join(dir, 'plugins') } });
+  const again = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false });
   assert.equal(Math.round(again.t), Math.round(town.t));
   assert.equal(readWorldSave(dir).packHash, pack.hash);
   again.stop();
@@ -70,7 +70,7 @@ test('手写的「小红帽」世界包可以运行：居民按规则兜底过�
 
 test('运行中的世界：新增建筑在语义布局的地图上找得到位置；addRegion 开辟新区域，linkRegions 打通后居民能过去', async () => {
   const dir = tmp();
-  const town = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false, evolution: { dir: path.join(dir, 'evolution'), pluginsDir: path.join(dir, 'plugins') } });
+  const town = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false });
   const spot = findPlacement(town.spec, { id: 'tea_stall', name: '茶摊', w: 4, h: 3, near: 'village_square', within: 14 });
   assert.ok(!spot.error, spot.error!);
   town.applyWorldOp({ op: 'addBuilding', args: { id: 'tea_stall', name: '茶摊', kind: 'shop', x: spot.x, y: spot.y, w: 4, h: 3, roof: '#2e8b57' } }, { by: 'admin' });
@@ -97,7 +97,7 @@ test('运行中的世界：新增建筑在语义布局的地图上找得到位�
   town.save();
   town.stop();
   // 重放：操作历史里的新区域在读档后还在
-  const again = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false, evolution: { dir: path.join(dir, 'evolution'), pluginsDir: path.join(dir, 'plugins') } });
+  const again = new Town({ dataDir: dir, worldId: 'little-red', pack, instantTalk: true, pacing: false });
   assert.ok(again.regions.crystal_cave);
   again.stop();
 });

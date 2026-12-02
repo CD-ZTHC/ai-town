@@ -51,4 +51,4 @@ export function openModal(html, cls = '') {
   return card;
 }
 
-export function closeModal() { $('#modal').hidden = true; $('#modal-card').innerHTML = ''; ui.storyOpen = false; ui.buildOpen = false; ui.evoOpen = false; ui.panelOpen = false; }
+export function closeModal() { $('#modal').hidden = true; $('#modal-card').innerHTML = ''; ui.storyOpen = false; ui.buildOpen = false; ui.decOpen = false; }

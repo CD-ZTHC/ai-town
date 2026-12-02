@@ -16,10 +16,8 @@ COPY spec ./spec
 COPY worlds ./worlds
 COPY plugin-host ./plugin-host
 COPY plugins/builtin ./plugins/builtin
-COPY evolution ./evolution
-COPY core.lock ./
-# data/：账号、设置、各个世界的存档与 AI 插件（data/worlds/<id>/plugins/，进化引擎只能写开启进化的世界各自的目录）
-RUN mkdir -p /app/data /app/plugins/evolved && chown -R node:node /app/data /app/plugins/evolved
+# data/：账号、设置、各个世界的存档与快照
+RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 VOLUME ["/app/data"]
 EXPOSE 3000

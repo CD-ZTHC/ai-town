@@ -164,7 +164,6 @@ export class Renderer {
     this.drawTelegraphs(ctx, S);
     this.drawCombatFx(ctx);
     this.drawAdventureFx(ctx, S, dt);
-    this.drawPluginOverlay(ctx, S);
 
     this.updateParticles(dt, S, sky);
     this.drawWorldParticles(ctx, S, sky);

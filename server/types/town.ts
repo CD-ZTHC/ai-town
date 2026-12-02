@@ -36,8 +36,6 @@ export interface TownOptions {
   worldSettings?: Record<string, any> | null; // eslint-disable-line @typescript-eslint/no-explicit-any
   mods?: string[];
   modsDir?: string;
-  /** AI 插件（自主演化）的目录等 */
-  evolution?: Record<string, unknown>;
   now?: () => number;
   /** 只给威胁与迁徙系统用的随机数（测试用来固定它们的掷骰） */
   random?: () => number;

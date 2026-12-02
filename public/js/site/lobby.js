@@ -1,4 +1,4 @@
-// 世界大厅（多世界设计 §12）：世界卡片（简介、原著、在线人数、分级、创世者），官方世界置顶；登录 / 注册入口
+// 世界大厅（多世界设计 §12）：世界卡片（简介、原著、在线人数、分级），只列出管理员启用的世界；登录 / 注册入口
 import { api, esc, $, toast } from './api.js';
 import { loginDialog } from './auth.js';
 
@@ -8,10 +8,7 @@ let me = null;
 async function nav() {
   try { me = await api('api/me'); } catch { me = null; }
   const u = me?.user;
-  const canGenesis = me?.admin || me?.grants?.some((g) => g.cap === 'genesis');
   $('#nav').innerHTML = [
-    u && !u.local ? `<a href="mine.html">我的世界</a>` : '',
-    canGenesis ? '<a href="genesis.html">✨ 创世</a>' : '',
     me?.admin ? '<a href="admin/">管理</a>' : '',
     u ? `<span class="who">👤 ${esc(u.nickname)}</span>${u.local ? '' : '<button class="small" id="logout">退出</button>'}`
       : me?.accounts ? '<button class="small" id="login">登录</button><button class="small primary" id="register">注册</button>' : '',
@@ -30,7 +27,7 @@ async function list() {
       <div class="row"><h3 style="margin:0">${esc(w.title)}</h3>${w.official ? '<span class="pill good">官方</span>' : ''}<span class="pill">${RATING[w.rating] || esc(w.rating)}</span>${w.ended ? `<span class="pill" title="${esc(w.ended.title)}">📕 已完结</span>` : w.part > 1 ? `<span class="pill">第${w.part}部</span>` : ''}</div>
       ${w.sourceTitle ? `<div class="small muted">改编自《${esc(w.sourceTitle)}》</div>` : ''}
       <p class="small" style="color:var(--text)">${esc(w.summary).slice(0, 120)}${w.summary.length > 120 ? '…' : ''}</p>
-      <div class="small muted">${w.halted ? '<span class="pill bad">暂停中</span> ' : ''}${w.running ? `🟢 ${w.viewers} 人在看 · 第 ${w.day} 天` : '💤 休眠中，打开即唤醒'}${w.owner ? ` · 创世者 ${esc(w.owner)}` : ''}</div>
+      <div class="small muted">${w.running ? `🟢 ${w.viewers} 人在看 · 第 ${w.day} 天` : '💤 休眠中，打开即唤醒'}</div>
     </a>`).join('') || '<div class="empty">没有找到世界</div>';
 }
 

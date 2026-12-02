@@ -19,7 +19,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'town-http-'));
 
 function setup() {
   const dir = tmp();
-  const host = new WorldHost({ id: 'yunxi', makeTown: () => new Town({ dataDir: dir, evolution: { dir: path.join(dir, 'evolution') } }) });
+  const host = new WorldHost({ id: 'yunxi', makeTown: () => new Town({ dataDir: dir }) });
   host.dataRoot = dir;
   const app = createApp({ hostFor: () => host, publicDir: 'public' });
   return { app, host, dir };

@@ -25,7 +25,6 @@ const { get: setting } = await import('../server/settings/index.ts');
 const { useAbility } = await import('../server/kernel/abilities.ts');
 type Scene = import('../server/story/scene.ts').Scene;
 type ArchitectItem = import('../plugins/builtin/architect/architect.ts').ArchitectItem;
-type Gap = import('../plugins/builtin/architect/architect.ts').Gap;
 
 if (MOCK) {
   // 与无头回放测试共用同一份录制回复
@@ -93,15 +92,6 @@ const STEPS = {
   async newspaper() {
     const p = await town.makeNewspaper();
     return { ok: Boolean(p?.headline), out: `头条：${p?.headline}` };
-  },
-  async evolve() {
-    town.gaps = [{ id: 'gapS', need: '拆除新增的建筑', why: '想给新集市腾地方', by: 'visitor', intent: '把观星塔拆了建集市', count: 2, status: 'adopted' } as Gap];
-    town.save();
-    const { evolve } = await import('./evolve.ts');
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'town-smoke-rfc-'));
-    const r = await evolve({ data: dir, out, limit: 1 });
-    const w = r.written[0];
-    return { ok: Boolean(w?.byLlm), out: w ? `${w.file}（${w.byLlm ? '模型撰写' : '骨架'}）` : r.skipped.join('；') };
   },
 };
 

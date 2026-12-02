@@ -4,7 +4,7 @@ import { api, esc, $, fmtTime } from '../site/api.js';
 async function render(el) {
   el.innerHTML = `<div class="row" style="margin-bottom:12px">
       <input id="a-actor" placeholder="操作人账号 id" style="max-width:220px">
-      <select id="a-action"><option value="">全部类型</option>${['settings', 'user', 'grant', 'admin', 'world', 'report', 'server', 'genesis', 'decision'].map((x) => `<option>${x}</option>`).join('')}</select>
+      <select id="a-action"><option value="">全部类型</option>${['settings', 'user', 'grant', 'admin', 'world', 'report', 'server', 'decision'].map((x) => `<option>${x}</option>`).join('')}</select>
       <button id="a-go">筛选</button>
     </div><div class="card" id="a-list"></div>`;
   const load = async () => {
