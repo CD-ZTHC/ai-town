@@ -43,7 +43,7 @@ export class WorldRegistry {
     if (!r) return null;
     return {
       id: r.id, ownerId: r.owner_id, title: r.title, summary: r.summary, sourceTitle: r.source_title, status: r.status, visibility: r.visibility,
-      official: Boolean(r.official), rating: r.rating, packHash: r.pack_hash, evolution: Boolean(r.evolution),
+      official: Boolean(r.official), rating: r.rating, packHash: r.pack_hash,
       settings: parse(r.settings, {}), quota: parse(r.quota, {}), diskBytes: r.disk_bytes, disk: parse(r.disk_detail, {}),
       createdAt: r.created_at, publishedAt: r.published_at, statusReason: r.status_reason, statusAt: r.status_at, releasedAt: r.released_at,
     };
@@ -67,9 +67,9 @@ export class WorldRegistry {
   }
 
   /** 登记（官方世界在启动时登记；用户世界在提交创世时以唯一约束占用短名） */
-  create({ id, ownerId = null, title, summary = '', sourceTitle = '', status = 'drafting', official = false, rating = 'cozy', packHash = null, evolution = false, settings = {}, quota = {} }: {
+  create({ id, ownerId = null, title, summary = '', sourceTitle = '', status = 'drafting', official = false, rating = 'cozy', packHash = null, settings = {}, quota = {} }: {
     id: string; ownerId?: string | null; title: string; summary?: string; sourceTitle?: string; status?: WorldStatus; official?: boolean; rating?: string;
-    packHash?: string | null; evolution?: boolean; settings?: WorldSettings; quota?: object;
+    packHash?: string | null; settings?: WorldSettings; quota?: object;
   }): World {
     if (!official) { const p = this.idProblem(id); if (p) throw err(409, p); }
     const now = this.now();
@@ -78,7 +78,7 @@ export class WorldRegistry {
     try {
       this.db.prepare(`INSERT INTO worlds (id, owner_id, title, summary, source_title, status, official, rating, pack_hash, evolution, settings, quota, created_at, published_at, status_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, ownerId, String(title).slice(0, 40), String(summary).slice(0, 400), String(sourceTitle).slice(0, 60), status, official ? 1 : 0, rating, packHash, evolution ? 1 : 0, JSON.stringify(settings), JSON.stringify(quota), now, status === 'public' ? now : null, now);
+        .run(id, ownerId, String(title).slice(0, 40), String(summary).slice(0, 400), String(sourceTitle).slice(0, 60), status, official ? 1 : 0, rating, packHash, 0, JSON.stringify(settings), JSON.stringify(quota), now, status === 'public' ? now : null, now);
     } catch (e) {
       if (/UNIQUE|PRIMARY/.test((e as Error).message)) throw err(409, '这个短名已经被占用了');
       throw e;
@@ -103,12 +103,11 @@ export class WorldRegistry {
     return this.get(id)!;
   }
 
-  update(id: string, patch: Partial<Pick<World, 'title' | 'summary' | 'sourceTitle' | 'rating' | 'packHash' | 'visibility' | 'evolution' | 'settings' | 'quota'>>): World {
+  update(id: string, patch: Partial<Pick<World, 'title' | 'summary' | 'sourceTitle' | 'rating' | 'packHash' | 'visibility' | 'settings' | 'quota'>>): World {
     const w = this.get(id);
     if (!w) throw err(404, '世界不存在');
     const cols = { title: 'title', summary: 'summary', sourceTitle: 'source_title', rating: 'rating', packHash: 'pack_hash', visibility: 'visibility' };
     for (const [k, col] of Object.entries(cols)) if (patch[k as keyof typeof cols] !== undefined) this.db.prepare(`UPDATE worlds SET ${col} = ? WHERE id = ?`).run(patch[k as keyof typeof cols]!, id);
-    if (patch.evolution !== undefined) this.db.prepare('UPDATE worlds SET evolution = ? WHERE id = ?').run(patch.evolution ? 1 : 0, id);
     if (patch.settings) this.db.prepare('UPDATE worlds SET settings = ? WHERE id = ?').run(JSON.stringify({ ...w.settings, ...patch.settings }), id);
     if (patch.quota) this.db.prepare('UPDATE worlds SET quota = ? WHERE id = ?').run(JSON.stringify({ ...w.quota, ...patch.quota }), id);
     this.onChange?.(id);

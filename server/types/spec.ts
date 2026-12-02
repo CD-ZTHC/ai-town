@@ -4,7 +4,7 @@
 import type { Look } from './agent.ts';
 import type { EndingDef, EpicConfig, Outline } from './story.ts';
 
-export type Rating = 'cozy' | 'drama' | 'tragic' | 'dark' | (string & {});
+export type Rating = 'cozy' | 'adventure' | 'epic' | 'dark' | 'tragic' | (string & {});
 export type Storyteller = 'gentle' | 'voyage' | 'chaos' | 'horror';
 export type BuildingState = 'open' | 'closed' | 'damaged' | 'ruin' | (string & {});
 

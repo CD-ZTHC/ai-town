@@ -1,6 +1,6 @@
-// 快照文件名：dNNN-HH.db.gz（数据库快照）；升级前的 dNNN-HH.json.gz、dNNN-HH.json 仍然可以回溯和分叉。
+// 快照文件名：dNNN-HH.db.gz（数据库快照）。
 // 天数至少 3 位，第 1000 天起是 4 位及以上（d1000-00）——所以不能按字符串排序（"d1000" < "d998"），要按数值排。
-export const SNAP_RE = /^d(\d{3,})-(\d{2})\.(?:db\.gz|json(?:\.gz)?)$/;
+export const SNAP_RE = /^d(\d{3,})-(\d{2})\.db\.gz$/;
 
 /** 快照名对应的游戏时间（小时）；不是快照名时返回 NaN */
 function snapHour(name: string): number {

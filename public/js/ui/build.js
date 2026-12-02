@@ -116,21 +116,17 @@ async function renderBuild() {
     } else if (tab === 'gaps') {
       const d = await app.api('/api/proposals');
       const GS = { open: '待处理', adopted: '已采纳', ignored: '已忽略' };
-      html = `<div class="sub">叙事导演和世界架构师想做、但现有能力做不到的事。进化引擎会自动挑选这里的需求来实现（「采纳」的优先，「忽略」的不做），做好的插件在「🧬 进化」里表决上线。</div>` + ((d.gaps || []).map((g) => `<div class="gap ${g.status}">
-        <div><b>×${g.count}</b> ${esc(g.need)} <span class="badge">${g.rfc ? '📄 已有需求文档' : GS[g.status] || g.status}</span></div>
+      html = `<div class="sub">叙事导演和世界架构师想做、但现有能力做不到的事。可以当作后续开发的心愿单：「采纳」表示值得做，「忽略」表示不做。</div>` + ((d.gaps || []).map((g) => `<div class="gap ${g.status}">
+        <div><b>×${g.count}</b> ${esc(g.need)} <span class="badge">${GS[g.status] || g.status}</span></div>
         <small class="quota">${esc(g.why)}（起因：${esc(g.intent || '')}）</small>
-        ${g.rfc ? `<div class="quota">📄 ${esc(g.rfc)}</div>` : `<div class="pact">${g.status !== 'adopted' ? `<button class="mini adm" data-gap="${esc(g.id)}" data-st="adopted">✅ 采纳</button>` : ''}${g.status !== 'ignored' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="ignored">忽略</button>` : ''}${g.status !== 'open' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="open">重新打开</button>` : ''}</div>`}
+        ${`<div class="pact">${g.status !== 'adopted' ? `<button class="mini adm" data-gap="${esc(g.id)}" data-st="adopted">✅ 采纳</button>` : ''}${g.status !== 'ignored' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="ignored">忽略</button>` : ''}${g.status !== 'open' ? `<button class="mini" data-gap="${esc(g.id)}" data-st="open">重新打开</button>` : ''}</div>`}
       </div>`).join('') || '<div class="empty">暂时没有能力缺口。</div>');
     } else if (tab === 'regions') {
       html = `<div class="sub">异界是和小镇相连的口袋地图，居民经「月之渡口」往返。通常由剧情（《镜湖裂隙》的共存结局）打开，管理员也可以手动开关；关闭时还在那边的人会被送回渡口。</div>` +
         Object.entries(app.regionsOpen).filter(([k]) => k !== 'town').map(([k, r]) => `<div class="dec snap"><b>🌗 ${esc(r.name)}</b> <small class="quota">${r.open ? '已开放' : '未开放'}</small><button class="mini adm" data-region="${esc(k)}" data-open="${r.open ? 0 : 1}">${r.open ? '关闭通路' : '打开通路'}</button></div>`).join('');
     } else {
-      const [list, tl] = await Promise.all([app.api('/api/snapshots'), app.api('/api/timelines')]);
-      const cur = tl.list.find((t) => t.id === tl.active);
-      html = `<h3>🌿 时间线</h3><div class="sub">从任意整点快照（或此刻）分出一条新的世界线，各自独立发展，可以随时来回切换。当前：<b>${esc(cur?.name || tl.active)}</b></div>` +
-        tl.list.map((t) => `<div class="dec snap"><b>${t.id === tl.active ? '▶ ' : ''}${esc(t.name)}</b> <small class="quota">${t.from ? `从「${esc(tl.list.find((x) => x.id === t.from.timeline)?.name || t.from.timeline)}」第${t.from.day}天 ${String(t.from.hour).padStart(2, '0')}:00 分出` : '最初的世界'}</small>${t.id === tl.active ? '' : `<button class="mini adm" data-tl="${esc(t.id)}">切换过去</button>`}</div>`).join('') +
-        `<div class="pform"><input id="tl-name" maxlength="20" placeholder="新时间线的名字，例如：如果那天没有下雨"><button class="primary" id="tl-fork">从此刻分出新时间线 🌿</button></div>` +
-        `<h3>⏳ 快照</h3><div class="sub">「回到这里」会让当前时间线回到那个时刻（当前存档先自动备份）；「分出」则保留当前时间线，从那个时刻另开一条。</div>` + (list.map((s) => `<div class="dec snap"><b>第${s.day}天 ${String(s.hour).padStart(2, '0')}:00</b> <small class="quota">${Math.round(s.size / 1024)} KB</small><button class="mini" data-fork="${esc(s.name)}">🌿 分出</button><button class="mini adm" data-snap="${esc(s.name)}">回到这里</button></div>`).join('') || '<div class="empty">还没有快照（每个游戏小时自动保存一份，保留最近 24 份）。</div>');
+      const list = await app.api('/api/snapshots');
+      html = `<h3>⏳ 快照</h3><div class="sub">「回到这里」会让世界回到那个时刻（当前存档先自动备份）。</div>` + (list.map((s) => `<div class="dec snap"><b>第${s.day}天 ${String(s.hour).padStart(2, '0')}:00</b> <small class="quota">${Math.round(s.size / 1024)} KB</small><button class="mini adm" data-snap="${esc(s.name)}">回到这里</button></div>`).join('') || '<div class="empty">还没有快照（每个游戏小时自动保存一份）。</div>');
     }
   } catch (e) { html = `<div class="empty">⚠️ ${esc(e.message)}</div>`; }
   if (!$('#build-body')) return;
@@ -155,17 +151,6 @@ async function renderBuild() {
   $$('[data-region]', body).forEach((b) => b.addEventListener('click', async () => {
     try { await app.api('/api/region', { id: b.dataset.region, open: b.dataset.open === '1' }); renderBuild(); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
   }));
-  $$('[data-tl]', body).forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('切换到这条时间线？当前时间线会先存档。')) return;
-    try { await app.api('/api/timelines/switch', { id: b.dataset.tl }); closeModal(); toast('🌿 已切换时间线'); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
-  }));
-  const fork = async (snapshot) => {
-    const name = $('#tl-name', body)?.value.trim() || '';
-    try { const r = await app.api('/api/timelines/fork', { name, snapshot }); closeModal(); toast(`🌿 分出了新时间线「${esc(r.timeline.name)}」并切换过去`); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
-  };
-  const tf = $('#tl-fork', body);
-  if (tf) tf.onclick = () => fork(null);
-  $$('[data-fork]', body).forEach((b) => b.addEventListener('click', () => fork(b.dataset.fork)));
   $$('[data-snap]', body).forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('确定把小镇回溯到这个时刻吗？之后发生的一切都会消失（当前存档会备份）。')) return;
     try { await app.api('/api/rollback', { name: b.dataset.snap, confirm: 'ROLLBACK' }); closeModal(); toast('⏳ 时光倒流了……'); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }

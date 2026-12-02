@@ -147,6 +147,7 @@ export class MapPressure {
   /** 每天一次：算压力；压力明显时交给架构师一个意图（每两天最多一个；已经有地图相关的提案在处理时不交） */
   daily(): void {
     const town = this.town;
+    this.trim(); // 到访与走路按天记录：只留最近 KEEP_DAYS 天（旧存档里堆积的也在这里清掉）
     const p = this.compute();
     const t = this.top(p);
     if (!t || !town.architect || town.day - this.st.lastIntentDay < INTENT_GAP_DAYS) return;

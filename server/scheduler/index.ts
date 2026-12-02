@@ -1,11 +1,9 @@
-// 统一 AI 调度器（多世界设计 §7.3）：所有世界的居民、导演、日报、审核，以及创世、进化，全部经过这一个队列。
+// 统一 AI 调度器（多世界设计 §7.3）：所有世界的居民、导演、日报、审核，全部经过这一个队列。
 //
 // 每当有并发空位：
-//   按 P0 → P4 的顺序找第一个可以出队的级别；在这个级别内按世界轮转（加权），跳过当日额度已用完的世界
+//   按 P0 → P2 的顺序找第一个可以出队的级别；在这个级别内按世界轮转（加权），跳过当日额度已用完的世界
 // 保留规则：
 //   - 至少 1 个并发留给 P0（总并发为 1 时除外）
-//   - P3、P4 合计最多占 1 个并发，而且只在 P1 队列为空时才占
-//   - 防饿死：P3 / P4 任务等待超过 PRIORITY_AGING_MIN 后，每 10 次出队保底 1 次
 //   - 公平补偿：连续让路（导演看到队列忙就不做决策）N 次的世界，下次出队权重翻倍
 //   - 单个世界最多同时占 L-2 个并发（L≥3；L=2 时 1 个）——只在别的世界也有任务排队时生效，
 //     保证一个世界刷聊天时，别的世界的心跳仍然有空位（没有别的世界时不限制，不浪费容量）
@@ -16,14 +14,11 @@ type PerClass<T> = Record<LlmClass, T>;
 const perClass = <T>(f: () => T): PerClass<T> => Object.fromEntries(CLASSES.map((c) => [c, f()])) as PerClass<T>;
 
 const YIELD_BOOST = 3;
-const AGING_EVERY = 10;
 const NO_WORLD = '-';
 
 export interface SchedulerOptions {
   /** 当前并发上限 */
   limit: () => number;
-  /** 防饿死阈值（毫秒） */
-  agingMs?: () => number;
   /** 出队前的额度检查（按世界、按级别）；返回理由则拒绝这个任务 */
   allow?: AllowFn;
   now?: () => number;
@@ -40,7 +35,6 @@ export interface ClassView {
 
 export class Scheduler {
   limit: () => number;
-  agingMs: () => number;
   allow: AllowFn;
   now: () => number;
   /** 级别 → 世界 → 任务[] */
@@ -56,9 +50,8 @@ export class Scheduler {
   /** 出队时的等待时间（观测用） */
   waits: PerClass<{ n: number; ms: number }>;
 
-  constructor({ limit, agingMs = () => 30 * 60_000, allow = () => true, now = () => Date.now() }: SchedulerOptions) {
+  constructor({ limit, allow = () => true, now = () => Date.now() }: SchedulerOptions) {
     this.limit = limit;
-    this.agingMs = agingMs;
     this.allow = allow;
     this.now = now;
     this.queues = perClass(() => new Map());
@@ -100,25 +93,16 @@ export class Scheduler {
     const I = this.totalInflight();
     if (I >= L) return null;
     const reserveForP0 = L > 1 && I >= L - 1; // 只剩最后一个空位：留给 P0
-    const bgBusy = this.inflight.P3 + this.inflight.P4 > 0;
-    // 防饿死：每 AGING_EVERY 次出队，给等太久的 P3 / P4 一次机会（仍然不占 P0 的保留位）
-    if (!reserveForP0 && !bgBusy && this.dequeues % AGING_EVERY === AGING_EVERY - 1) {
-      for (const cls of ['P3', 'P4'] as const) {
-        const j = this.take(cls, (job) => this.now() - (job.at ?? 0) > this.agingMs());
-        if (j) return j;
-      }
-    }
     for (const cls of CLASSES) {
       if (cls !== 'P0' && reserveForP0) break;
-      if ((cls === 'P3' || cls === 'P4') && (bgBusy || this.queued('P1') > 0)) continue;
       const j = this.take(cls);
       if (j) return j;
     }
     return null;
   }
 
-  /** 在一个级别内按世界轮转取任务；filter 只取满足条件的任务 */
-  take(cls: LlmClass, filter: ((job: Job) => boolean) | null = null): Job | null {
+  /** 在一个级别内按世界轮转取任务 */
+  take(cls: LlmClass): Job | null {
     const order = this.rr[cls];
     const q = this.queues[cls];
     let visited = 0;
@@ -126,8 +110,8 @@ export class Scheduler {
       const w = order[0];
       const list = q.get(w);
       if (!list?.length) { order.shift(); q.delete(w); this.credit.delete(`${cls}|${w}`); continue; }
-      const idx = filter ? list.findIndex(filter) : 0;
-      if (idx < 0 || this.overCap(w)) { order.push(order.shift()!); visited++; continue; }
+      const idx = 0;
+      if (this.overCap(w)) { order.push(order.shift()!); visited++; continue; }
       const job = list[idx];
       list.splice(idx, 1);
       const ok = this.allow(job);

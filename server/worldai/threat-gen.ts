@@ -1,13 +1,12 @@
-// 创世：威胁生成（黑暗叙事设计 §4.12）。让模型设计这个世界里按规律行事的威胁，把规律编译成内核的表达式，
-// 逐个校验；不合法的带着错误让模型改一次，还不合法的丢掉。改编模式与参考模式都可以用。
+// 威胁生成（黑暗叙事设计 §4.12）：分级修改（worldai/rerate.ts）时让模型设计按规律行事的威胁，把规律编译成内核的表达式，
+// 逐个校验；不合法的丢掉。
 import { validateThreat, validateBurden, POSTURES } from '../kernel/threat-spec.ts';
 import { EXPR_FN_DOCS, EFFECTS } from '../kernel/effects.ts';
 import { validateAbility } from '../kernel/abilities.ts';
 import { packSpec } from '../worlds/pack.ts';
 import type { ModelJSON } from '../llm.ts';
 import type { ThreatType, WorldSpec } from '../types/spec.ts';
-import type { PackWorld } from '../types/world.ts';
-import type { GenMap } from './assemble.ts';
+import type { Pack, PackWorld } from '../types/world.ts';
 
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- 模型给的威胁、物品等，逐个校验后才使用
 /** assembleThreats 整理出的、可以合进世界包的内容 */
@@ -65,7 +64,7 @@ ${lethal ? '' : '（这个分级下不要用 kill。）\n'}对抗方式 counters
 }
 
 /** 把模型的输出整理成世界包字段并逐个校验。返回 { add, errors }；add 可以直接合进 world */
-export function assembleThreats(raw: ModelJSON, world: PackWorld, map: GenMap): { add: ThreatAdd; errors: string[] } {
+export function assembleThreats(raw: ModelJSON, world: PackWorld, map: Pack['map']): { add: ThreatAdd; errors: string[] } {
   const items: Record<string, Raw> = {}, structures: Record<string, Raw> = {}, burdens: Record<string, Raw> = {}, threats: Record<string, Raw> = {};
   const errors: string[] = [];
   for (const [id, it] of Object.entries<Raw>(raw?.items || {}).slice(0, 8)) {
@@ -105,19 +104,4 @@ export function assembleThreats(raw: ModelJSON, world: PackWorld, map: GenMap): 
   }
   const start: string[] = (Array.isArray(raw?.start) ? raw.start : []).filter((id: string) => threats[id]).slice(0, 2);
   return { add: { items, structures, burdens, abilities, threats, hosts, start: start.length ? start : Object.keys(threats).slice(0, 1) }, errors };
-}
-
-/** 把整理好的威胁合进世界包 */
-export function mergeThreats(world: PackWorld, add: ThreatAdd): PackWorld {
-  world.items = { ...world.items, ...add.items };
-  world.structures = { ...(world.structures || {}), ...add.structures };
-  world.burdens = { ...(world.burdens || {}), ...add.burdens };
-  world.abilities = [...(world.abilities || []), ...add.abilities];
-  world.threats = { ...(world.threats || {}), ...add.threats };
-  for (const h of add.hosts) {
-    const p = world.personas.find((x: Raw) => x.id === h.id);
-    p.start = { ...(p.start || {}), hosted: [h.threat], burdens: { [h.burden]: h.value } };
-  }
-  if (Object.keys(world.threats).length) world.incidents = { start: add.start.map((threat) => ({ threat })), autoEveryDays: 2 };
-  return world;
 }

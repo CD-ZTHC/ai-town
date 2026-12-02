@@ -1,21 +1,19 @@
 // LLM 客户端：并发队列、重试、模型分档与自动校正、JSON 提取、统计。发请求交给 provider（见 llm-providers.js）
 //
-// 通道与配置档（按世界配置模型服务，设计见 docs/design/world-llm.md §5）：
-//   通道（Lane）    一把钥匙一条通道：provider、调度队列、并发、限流退避、JSON 模式降级、模型名纠正都属于通道。
-//                   服务器的模型是 'server' 通道；世界自带的模型服务按凭据各有一条通道，互不影响。
-//   配置档（Profile）某个世界用哪条通道、哪三档模型、多长超时、要不要 JSON 模式。
-// 每次调用按调用上下文（scheduler/context.js 的 worldId）解析配置档：由服务入口 setProfileResolver 注入；
-// 没有注入解析器时一律用服务器的配置档，行为与只有一个模型时完全一样。审核类调用永远用服务器（SERVER_ONLY）。
+// 通道与配置档：
+//   通道（Lane）    provider、调度队列、并发、限流退避、JSON 模式降级、模型名纠正都属于通道。只有服务器的 'server' 一条。
+//   配置档（Profile）用哪条通道、哪三档模型、多长超时、要不要 JSON 模式。
 import fs from 'node:fs';
 import { createProvider } from './llm-providers.ts';
 import { get as setting, env as settingsEnv } from './settings/index.ts';
 import { Scheduler } from './scheduler/index.ts';
-import { classOf, SERVER_ONLY } from './scheduler/classes.ts';
+import { classOf } from './scheduler/classes.ts';
 import { currentContext } from './scheduler/context.ts';
-import { scrub } from './secrets.ts';
+import { scrub } from './scrub.ts';
 import type { ChatMessage, JsonSchemaSpec, Provider } from './types/llm.ts';
 import type { CallContext, Job, LlmClass } from './types/scheduler.ts';
-import type { Billing } from './scheduler/budget.ts';
+/** 计费来源：只有服务器（usage 表的 billing 列保留旧数据里的 own） */
+type Billing = 'server';
 
 export type Tier = 'default' | 'fast' | 'smart';
 
@@ -112,7 +110,7 @@ export class Lane {
     this.netFails = 0;
     this.netFailSince = 0;
     this.stats = { calls: 0, ok: 0, errors: 0, tokens: 0, lastError: '' };
-    this.sched = new Scheduler({ limit: () => this.limit(), agingMs: () => setting('PRIORITY_AGING_MIN') * 60_000, allow: (job) => budgetPolicy(job as LlmJob) });
+    this.sched = new Scheduler({ limit: () => this.limit(), allow: (job) => budgetPolicy(job as LlmJob) });
   }
 
   get provider(): Provider { return this.getProvider(); }
@@ -159,45 +157,11 @@ const wanted = (profile: Profile, tier: Tier): string => {
 };
 const modelFor = (profile: Profile, tier: Tier): string => { const w = wanted(profile, tier); return profile.lane.fixes[w] || w; };
 
-// ---- 世界的配置档（由服务入口注入）----
-/** 返回配置档；返回 null 用服务器的；返回 { blocked, code } 的配置档表示这个世界现在不能调用模型（例如已暂停） */
-export type ProfileResolver = (q: { worldId: string | null; userId: string | null; label: string }) => Profile | null;
-let resolver: ProfileResolver | null = null;
-export function setProfileResolver(fn: ProfileResolver | null | undefined): void { resolver = fn || null; }
-
-function resolve(ctx: CallContext = currentContext(), label = ''): Profile {
-  if (!resolver || SERVER_ONLY.has(label)) return serverProfile;
-  return resolver({ worldId: ctx.worldId || null, userId: ctx.userId || null, label }) || serverProfile;
-}
-
-/** 建（或取回）一条通道；同一把钥匙的世界共用一条 */
-export function lane(key: string, make: () => Omit<LaneOptions, 'key' | 'billing'>): Lane {
-  let l = lanes.get(key);
-  if (!l) { l = new Lane({ key, billing: 'own', jsonMode: true, schemaMode: true, ...make() }); lanes.set(key, l); }
-  l.lastUsed = Date.now();
-  return l;
-}
-
-/** 回收通道：拒绝还在排队的任务（在途的请求让它自然结束） */
-export function dropLane(key: string, reason = '模型服务已更换'): void {
-  const l = lanes.get(key);
-  if (!l || l === serverLane) return;
-  l.sched.drop(() => true, Object.assign(new Error(reason), { code: 'HALTED', status: 503 }));
-  lanes.delete(key);
-  notify();
-}
-
-/** 拒绝某些世界在所有通道里排队的任务（世界暂停时） */
-export function dropWorld(worldId: string, reason: string): void {
-  for (const l of lanes.values()) l.sched.drop((job) => job.worldId === worldId, Object.assign(new Error(reason), { code: 'HALTED', status: 503 }));
-}
-
-/** 回收空闲的自带通道（空闲 idleMs 以上、没有排队也没有在途） */
-export function sweepLanes(idleMs = 10 * 60_000, keep: (key: string) => boolean = () => false): void {
-  for (const [k, l] of lanes) if (l !== serverLane && !l.inflight && !l.queued() && Date.now() - l.lastUsed > idleMs && !keep(k)) lanes.delete(k);
-}
+/** 每次调用用的配置档：只有服务器的一份 */
+function resolve(_ctx: CallContext = currentContext(), _label = ''): Profile { return serverProfile; }
 
 // ---- 统计 ----
+
 export const stats = {
   get enabled() { return Boolean(mock) || serverLane.provider.enabled; },
   get model() { return modelFor(serverProfile, 'default'); },
@@ -279,8 +243,7 @@ const totalQueued = () => [...lanes.values()].reduce((s, l) => s + l.queued(), 0
 /** 队列长度：不传世界时是全局（排队 + 进行中），传世界时是这个世界在它的通道里的积压（按世界调速用） */
 export const queueSize = (worldId: string | null = null): number => {
   if (!worldId) return totalQueued() + stats.inflight;
-  const p = resolver ? resolve({ worldId }) : serverProfile;
-  return (p.lane || serverLane).sched.backlog(worldId);
+  return serverLane.sched.backlog(worldId);
 };
 
 async function ensureModel(profile: Profile): Promise<void> {
@@ -313,9 +276,6 @@ async function ensureModel(profile: Profile): Promise<void> {
 // ---- 统一调度（多世界设计 §7）：每条通道一个队列、一个并发上限；按级别与世界出队，带自适应限流 ----
 // 服务器通道的调度器（测试会拦截它的 push）
 export const sched = serverLane.sched;
-// 所有自带通道合计的在途上限（0 = 不限），防止大量自带世界占满服务器的连接
-let ownInflight = 0;
-const ownCap = () => { try { return setting('USER_LLM_TOTAL_CONCURRENCY'); } catch { return 0; } };
 
 /** 队列忙：调用点（导演、独白、群体心智）据此让路；让路记在当前世界上，作为公平补偿的依据 */
 export const isBusy = (): boolean => {
@@ -333,17 +293,14 @@ function pumpLane(l: Lane): void {
     if (!l.pumpTimer) l.pumpTimer = setTimeout(() => { l.pumpTimer = null; pump(); }, wait);
     return;
   }
-  const cap = l.billing === 'own' ? ownCap() : 0;
-  for (let job = cap && ownInflight >= cap ? null : l.sched.next(); job; job = cap && ownInflight >= cap ? null : l.sched.next()) {
+  for (let job = l.sched.next(); job; job = l.sched.next()) {
     l.sched.started(job);
     l.inflight++;
     stats.inflight++;
-    if (l.billing === 'own') ownInflight++;
     (job.run() as Promise<unknown>).finally(() => {
       l.sched.finished(job);
       l.inflight--;
       stats.inflight--;
-      if (l.billing === 'own') ownInflight--;
       pump();
       notify();
     });
@@ -371,9 +328,6 @@ const usageListeners = new Set<(u: UsageEvent) => void>();
 export function onUsage(fn: (u: UsageEvent) => void): () => boolean { usageListeners.add(fn); return () => usageListeners.delete(fn); }
 
 // ---- 故障：自带通道的致命错误交给服务入口（暂停世界、标记凭据，见设计 §5.4）----
-export interface FailureEvent { lane: Lane; kind: FailureKind; error: unknown; worldId: string | null; profile: Profile; model: string }
-let failureHook: ((f: FailureEvent) => void) | null = null;
-export function onFailure(fn: ((f: FailureEvent) => void) | null | undefined): void { failureHook = fn || null; }
 
 /**
  * 错误分类：rate 限流（退避重试）；balance 余额不足、auth 鉴权失败、model 模型不存在、address 地址被拒（致命，不重试）；
@@ -475,10 +429,6 @@ async function rawChat(profile: Profile, messages: ChatMessage[], { maxTokens = 
     stats.lastError = l.stats.lastError = scrub(String((lastErr as Error)?.message || lastErr)).slice(0, 200);
     pushRecent({ label, agent, ms: Date.now() - started, ok: false });
     labelStats(label).fails++;
-    const kind = failureKind(lastErr);
-    if (l.billing === 'own' && failureHook && (FATAL.has(kind) || kind === 'net')) {
-      try { failureHook({ lane: l, kind, error: lastErr, worldId: ctx.worldId || null, profile, model }); } catch (e) { console.warn('[llm] 故障处理失败：', (e as Error).message); }
-    }
     throw lastErr;
   } finally {
     stats.active = stats.active.filter((a) => a.id !== id);

@@ -35,8 +35,7 @@ test('相似度：相同为 1，无关为 0', () => {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MEMORY_CAP, condenseCandidate, ruleSummary, replaceWithSummary, cosine } from '../server/memory.ts';
-import { createEmbedder } from '../server/embeddings.ts';
+import { MEMORY_CAP, condenseCandidate, ruleSummary, replaceWithSummary } from '../server/memory.ts';
 import type { Memory } from '../server/types/agent.ts';
 
 test('记忆满了：最早一天的琐事压缩成一条摘要，而不是直接删掉；重要记忆与反思不动', () => {
@@ -96,69 +95,4 @@ test('每晚整理：有模型时用模型的第一人称概括，失败时用�
   assert.match(s2!.text, /^第2天的零碎记忆：/, '失败时用规则摘要');
   assert.equal(a.memories.length, 370 - 60 - 60 + 2);
   assert.equal(await town.condenseMemories(a), null, '剩下的不到 300 条，不再整理');
-});
-
-test('embedding：向量按文本缓存（node:sqlite），重启后不用重算；语义相近的记忆排到前面', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-embed-'));
-  // 假 embedding：同一个「主题」的文本得到相近的向量
-  const topic = (s: string) => (/湖|水|紫光/.test(s) ? [1, 0.1, 0] : /咖啡|拿铁/.test(s) ? [0, 1, 0.1] : [0.1, 0, 1]);
-  let calls = 0;
-  const embed = async (texts: string[]) => { calls++; return { vectors: texts.map(topic), tokens: texts.length }; };
-  const e1 = createEmbedder({ dir, embed });
-  const a = agent();
-  addMemory(a, { t: 0, text: '清晨去码头看紫光', importance: 3 });
-  addMemory(a, { t: 0, text: '给客人做了一杯拿铁', importance: 4 }); // 只看双字组时它排第一
-  addMemory(a, { t: 0, text: '去工坊修椅子', importance: 3 });
-  assert.equal(await e1.ensure(['湖水', ...a.memories.map((m) => m.text)]), true);
-  assert.equal(calls, 1);
-  if (e1.persistent) {
-    e1.close();
-    const e2 = createEmbedder({ dir, embed });
-    t.after(() => e2.close());
-    assert.equal(await e2.ensure(a.memories.map((m) => m.text)), true);
-    assert.equal(calls, 1, '重启后直接读 sqlite 缓存');
-    assert.deepEqual([...e2.vec('清晨去码头看紫光')!].map((x) => Math.round(x * 10) / 10), [1, 0.1, 0]);
-  } else {
-    t.diagnostic('当前 Node 不支持 node:sqlite，只验证了内存缓存');
-    t.after(() => e1.close());
-  }
-  // 「湖水」和「紫光」没有共同的双字，只有语义检索能找到
-  assert.equal(retrieve(a, '湖水', 0, 1)[0].text, '给客人做了一杯拿铁');
-  const q = e1.vec('湖水') || topic('湖水');
-  assert.equal(retrieve(a, '湖水', 0, 1, { qvec: q, vecOf: (m) => topic(m.text) })[0].text, '清晨去码头看紫光');
-  assert.ok(cosine([1, 0], [1, 0]) > 0.99 && Math.abs(cosine([1, 0], [0, 1])) < 1e-9);
-});
-
-test('embedding：超时或出错时不抛错，这次退回双字组；没配置时不启用', async () => {
-  const slow = createEmbedder({ env: { EMBED_TIMEOUT_MS: '30' }, embed: () => new Promise((r) => setTimeout(() => r({ vectors: [[1]] }), 200)) });
-  assert.equal(await slow.ensure(['a']), false);
-  assert.equal(slow.stats.timeouts, 1);
-  const bad = createEmbedder({ embed: async () => { throw new Error('boom'); } });
-  assert.equal(await bad.ensure(['a']), false);
-  assert.equal(bad.stats.errors, 1);
-  assert.equal(createEmbedder({ env: {} }).enabled, false);
-  assert.equal(createEmbedder({ env: { EMBED_MODEL: 'e', BASE_URL: 'http://x', API_KEY: 'k' } }).enabled, true);
-  await new Promise((r) => setTimeout(r, 250)); // 让超时的请求在后台结束
-});
-
-test('接进小镇：配置了 embedding 时，语义相关的记忆会出现在提示词里', async (t) => {
-  const { Town } = await import('../server/sim.ts');
-  const llm = await import('../server/llm.ts');
-  const topic = (s: string) => (/湖|水|紫光|涟漪/.test(s) ? [1, 0, 0] : [0, 1, 0]);
-  const embedder = createEmbedder({ embed: async (texts) => ({ vectors: texts.map(topic) }) });
-  const town = new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-recall-')), embedder });
-  t.after(() => { town.stop(); llm.setMock(null); });
-  const a = town.byId.lin;
-  a.memories = [];
-  addMemory(a, { t: 0, text: '清晨看见湖面泛起紫色涟漪', importance: 2 });
-  for (let i = 0; i < 30; i++) addMemory(a, { t: 60 + i, text: `帮客人结账第${i}次`, importance: 4 });
-  const plain = town.memBlock(a, '想去看看水边', 5);
-  assert.doesNotMatch(plain, /紫色涟漪/, '只看双字组时找不到');
-  const withEmbed = await town.recall(a, '想去看看水边', 5);
-  assert.match(withEmbed, /紫色涟漪/);
-  // 真实的提示词链路：重新规划
-  let prompt = '';
-  llm.setMock((messages) => { prompt = messages.at(-1)!.content; return '{"reaction":"好","thought":"嗯","schedule":[]}'; });
-  await town.replan(a, '有人说水边出现了怪事');
-  assert.match(prompt, /紫色涟漪/);
 });

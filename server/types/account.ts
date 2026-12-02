@@ -14,16 +14,6 @@ export interface User {
   nicknameChangedAt: number | null;
 }
 
-/** 一项授予（例如 genesis 创世权限）及其配额 */
-export interface Grant {
-  cap: string;
-  quota: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- 存成 JSON 的配额，字段按 cap 不同
-  grantedBy: string | null;
-  at: number;
-  expiresAt: number | null;
-  note: string;
-}
-
 /** 请求者（http/identity 解析）：登录的用户、是否管理员、网络地址 */
 export interface Who {
   user?: User | null;

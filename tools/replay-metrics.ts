@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const root = process.cwd();
-for (const k of ['BASE_URL', 'API_KEY', 'MODEL', 'MODEL_FAST', 'MODEL_SMART', 'DATA_DIR', 'STORY_RATING', 'STORYTELLER', 'MODS', 'PUBLIC_MODE', 'EMBED_MODEL']) delete process.env[k];
+for (const k of ['BASE_URL', 'API_KEY', 'MODEL', 'MODEL_FAST', 'MODEL_SMART', 'DATA_DIR', 'STORY_RATING', 'STORYTELLER', 'MODS', 'PUBLIC_MODE']) delete process.env[k];
 const { Town } = await import(`${root}/server/sim.ts`);
 const llm = await import(`${root}/server/llm.ts`);
 const { fixtureMock } = await import(`${root}/test/fixtures/llm/index.ts`);

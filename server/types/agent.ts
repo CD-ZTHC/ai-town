@@ -225,4 +225,3 @@ export interface AgentRuntime {
 export type LiveAgent = Agent & AgentRuntime;
 
 /** 存档时排除的字段名（与 AgentRuntime 保持一致） */
-export type RuntimeKey = keyof AgentRuntime;

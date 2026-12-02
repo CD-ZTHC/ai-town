@@ -20,7 +20,6 @@ import { EpicSystem, freshEpic } from './story/epic.ts';
 import { OutlineSystem } from './story/outline.ts';
 import { EndingSystem, freshEnd } from './story/endings.ts';
 import { freshAdventure } from './sim/adventure-state.ts';
-import { Sequel } from './story/sequel.ts';
 import { Rerate } from './worldai/rerate.ts';
 import { AiJobs } from './worldai/review-gate.ts';
 import { AvatarSystem } from './avatars.ts';
@@ -30,12 +29,10 @@ import { MapPressure } from './worldai/pressure.ts';
 import { HookBus } from './kernel/hooks.ts';
 import { DecisionQueue } from './kernel/decisions.ts';
 import { PluginHost } from '../plugin-host/index.ts';
-import { EvolvedManager } from '../plugin-host/evolved.ts';
 import { findAbility } from './kernel/abilities.ts';
 import { applyOp, replay, OpJournal, OPS, OpError } from './kernel/ops.ts';
 import { checkPlacement } from './kernel/placement.ts';
 import { applyMods } from './kernel/mods.ts';
-import { createEmbedder } from './embeddings.ts';
 import { clamp, rand } from './sim/util.ts';
 import { Regions } from './sim/regions.ts';
 import { Movement } from './sim/movement.ts';
@@ -65,7 +62,6 @@ import { Dormancy } from './sim/dormancy.ts';
 import { Adventure } from './sim/adventure.ts';
 import { Populace, freshPopulace } from './sim/populace.ts';
 import { get as setting } from './settings/index.ts';
-import type { Embedder } from './embeddings.ts';
 import type { WorldSpec, Params, Persona } from './types/spec.ts';
 import type { OpRecord } from './types/ops.ts';
 import type { Cell, GenWorld } from './types/map.ts';
@@ -100,12 +96,10 @@ export class Town extends EventEmitter {
   // ---- 配置与存档 ----
   declare opts: TownOptions;
   declare dataDir: string;
-  declare saveFile: string;
   declare instantTalk: boolean;
   declare pacing: boolean;
   declare queueSize: (() => number) | null;
   declare journal: OpJournal;
-  declare embedder: Embedder;
   declare worldId: string;
   declare pack: TownOptions['pack'];
   declare packHash: string;
@@ -116,7 +110,6 @@ export class Town extends EventEmitter {
   declare baseSpec: WorldSpec;
   declare spec: WorldSpec;
   /** 插件带来的数据内容（自主演化 §5.2 T0/T1） */
-  declare overlays: Array<{ id: string; ops: Array<{ op: string; args?: Record<string, unknown> }> }>;
   declare regions: Record<string, GenWorld>;
   declare world: GenWorld;
   // ---- 时间与天气 ----
@@ -160,7 +153,6 @@ export class Town extends EventEmitter {
   declare epicSys: EpicSystem;
   declare outlineSys: OutlineSystem;
   declare endings: EndingSystem;
-  declare sequel: Sequel;
   declare rerate: Rerate;
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
@@ -169,7 +161,6 @@ export class Town extends EventEmitter {
   declare mapPressure: MapPressure;
   declare hooks: HookBus;
   declare plugins: PluginHost;
-  declare evolved: EvolvedManager;
   // ---- 主循环与托管方设置的状态（worlds/host.ts、worlds/manager.ts） ----
   declare timer: NodeJS.Timeout | null;
   declare acc?: { convo: number; snapshot: number; save: number };
@@ -179,9 +170,6 @@ export class Town extends EventEmitter {
   declare stopped?: boolean;
   /** 无人观看，休眠中 */
   declare idle?: boolean;
-  /** 世界自带的模型服务出了致命错误，世界暂停（world-llm） */
-  declare halted?: { code: string; text: string } | null;
-  declare diskFull?: boolean;
   declare nightSkip?: boolean;
   declare paced: number;
   declare wantsSnapshot?: () => boolean;
@@ -197,8 +185,6 @@ export class Town extends EventEmitter {
   declare rng: Rng;
   /** 存档数据库（第一次存盘或读档时打开，stop() 时关闭） */
   declare store?: WorldStore | null;
-  /** 读的是升级前的 save.json：第一次存盘后改名备份 */
-  declare legacySave?: boolean;
   /** 正在写的整点快照 */
   declare snapWriting?: Promise<void> | null;
 
@@ -206,14 +192,11 @@ export class Town extends EventEmitter {
     super();
     this.state = {} as TownState; // 先于任何状态字段的赋值（它们经访问器写进这里）
     this.dataDir = path.resolve(opts.dataDir || setting('DATA_DIR'));
-    this.saveFile = path.join(this.dataDir, 'save.json');
     this.instantTalk = Boolean(opts.instantTalk);
     this.pacing = opts.pacing ?? setting('PACE_WITH_LLM');
     this.queueSize = opts.queueSize || null; // 测试可注入
     this.journal = new OpJournal(path.join(this.dataDir, 'ops.jsonl'));
-    // 可选的 embedding（EMBED_MODEL）：记忆检索参考语义相似度；向量缓存在 <数据目录>/embeddings.db
     this.opts = opts;
-    this.embedder = opts.embedder || createEmbedder({ dir: this.dataDir, worldId: opts.worldId || 'yunxi' });
     const saved = this.readSave();
     // 模拟里的随机数（重构方案 P7）：种子与当前状态写在存档里，读档后从断点继续；opts.seed 用于回放与测试
     this.rng = rngFromSave(saved?.rng, opts.seed);
@@ -236,13 +219,8 @@ export class Town extends EventEmitter {
     for (const k of m.skipped) console.warn(`[mod] ${k.mod}${k.op ? ` / ${k.op}` : ''}：${k.error}`);
     if (m.loaded.length) console.log(`[mod] 已加载：${m.loaded.map((x) => `${x.name}（${x.ops} 项）`).join('、')}`);
     this.mods = m.loaded;
-    this.baseSpec = m.spec; // 默认规格 + Mod：之后叠加插件内容与存档中的操作历史
-    // 自主演化：AI 插件在重放操作历史之前加载（T2 的效果要先注册，T0 / T1 的内容作为覆盖层）
-    this.evolved = new EvolvedManager(this, opts.evolution);
-    this.overlays = this.evolved.preload(); // 插件带来的数据内容 [{ id, ops }]（自主演化 §5.2 T0/T1）
-    let withPlugins = m.spec;
-    for (const o of this.overlays) withPlugins = replay(withPlugins, o.ops.map((x, i) => ({ seq: i + 1, ...x }))).spec;
-    const { spec, skipped } = replay(withPlugins, this.specOps);
+    this.baseSpec = m.spec; // 默认规格 + Mod：之后重放存档中的操作历史
+    const { spec, skipped } = replay(m.spec, this.specOps);
     for (const k of skipped) console.warn(`[spec] 跳过无法重放的操作 #${k.seq} ${k.op}：${k.error}`);
     this.spec = this.withWorldRating(spec);
     // 区域：主地图（id 为 town）+ 其他区域（例如暗月界，口袋地图，默认关闭，由剧情或管理员打开）
@@ -275,7 +253,7 @@ export class Town extends EventEmitter {
     this.paramMods = []; // 效果原语 paramMod 带来的临时参数调整
     this.ruleState = { every: {}, at: {} };
     this.rules = new RuleEngine(this);
-    // P2 / P3：叙事与异界
+    // 叙事与异界
     this.threadState = {};
     this.crisis = { morale: 70, supplies: 80 };
     this.discovered = [];
@@ -307,19 +285,17 @@ export class Town extends EventEmitter {
     this.epicSys = new EpicSystem(this);
     this.outlineSys = new OutlineSystem(this);
     this.endings = new EndingSystem(this);
-    this.sequel = new Sequel(this);
     this.rerate = new Rerate(this);
     this.aiJobs = new AiJobs(() => this.now());
     this.avatars = new AvatarSystem(this);
-    // P4：建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
+    // 建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
     this.proposalSystem = new ProposalSystem(this);
     this.council = new Council(this); // 拆除的议事（地图演变 §3.4）
     this.mapPressure = new MapPressure(this); // 地图压力表（地图演变 §6.1）
     this.architect = null;
-    // 自主演化 E0：钩子总线 + 插件宿主
+    // 钩子总线 + 内置插件
     this.hooks = new HookBus();
     this.plugins = new PluginHost(this, { disable: opts.disablePlugins });
-    this.evolved.init();
     this.load(saved);
     this.syncAgents(false);
     this.threats.init();
@@ -441,10 +417,9 @@ export class Town extends EventEmitter {
   /** 推进一次模拟（dtReal 为真实秒数）。主循环与无头测试共用。 */
   advance(dtReal: number): void {
     const acc = (this.acc ||= { convo: 0, snapshot: 0, save: 0 });
-    // halted：世界自带的模型服务出了致命错误，世界暂停（{ code, text }，见 world-llm.js），和休眠一样停在原地
     // 故事完结（docs/design/epic-outline.md §4）：世界冻结，只等史诗写完大结局
-    if (this.endState.ended && !this.halted) this.epicSys.finaleTick();
-    if (!this.paused && !this.idle && !this.halted && !this.endState.ended) {
+    if (this.endState.ended) this.epicSys.finaleTick();
+    if (!this.paused && !this.idle && !this.endState.ended) {
       // 深夜全员熟睡时自动快进，避免漫长的空白夜晚
       this.nightSkip = this.convos.size === 0 && this.agents.every((a) => a.status === 'sleeping');
       // 随 AI 负载放慢：模型排队太长时时间流速按比例降低，避免游戏时间跑在思考前面（最低 1/4）
@@ -481,7 +456,6 @@ export class Town extends EventEmitter {
       this.proposalSystem.tick();
       this.council.tick();
       this.decisions.tick();
-      this.evolved.tick();
       this.hooks.emit('tick', dtGame);
       this.hourHooks();
       this.crisisTick();
@@ -516,16 +490,14 @@ export class Town extends EventEmitter {
     this.hooks.emit('hour', { day: this.day, hour: hour % 24 });
   }
 
-  /** 停下并释放（重构方案 §6.5）：主循环、对话等待的计时器、插件沙箱、embedding 数据库、事件监听 */
+  /** 停下并释放（重构方案 §6.5）：主循环、对话等待的计时器、插件、事件监听 */
   stop(): void {
     this.plugins?.stop();
-    this.evolved?.stop();
     clearInterval(this.timer ?? undefined);
     this.timer = null;
     for (const done of [...(this.sleepers || [])]) done();
     this.removeAllListeners();
     this.stopped = true;
-    if (!this.opts?.embedder) this.embedder?.close();
     this.store?.close();
     this.store = null;
   }
@@ -763,17 +735,10 @@ export class Town extends EventEmitter {
   }
 
   /**
-   * 重新计算世界规格：默认规格 + Mod + 插件内容覆盖层 + 操作历史。
-   * 插件被停用 / 回滚、或撤销某个提案时使用；返回重放时被跳过的操作数。
+   * 重新计算世界规格：默认规格 + Mod + 操作历史。撤销某个提案时使用；返回重放时被跳过的操作数。
    */
   rebuildSpec(): number {
-    let spec = this.baseSpec;
-    for (const o of this.overlays) {
-      const r = replay(spec, o.ops.map((x, i) => ({ seq: i + 1, op: x.op, args: x.args })));
-      spec = r.spec;
-      for (const k of r.skipped) console.warn(`[plugin] ${o.id} 的内容 ${k.op} 无法应用：${k.error}`);
-    }
-    const r = replay(spec, this.specOps);
+    const r = replay(this.baseSpec, this.specOps);
     const hadBuildings = JSON.stringify(this.spec.buildings);
     const hadRegions = JSON.stringify(this.spec.regions);
     this.spec = this.withWorldRating(r.spec);
@@ -793,13 +758,6 @@ export class Town extends EventEmitter {
     for (const r of removed) this.journal.append({ op: 'revert', seq: r.seq, cause: r.cause, at: new Date().toISOString() });
     if (removed.length) this.rebuildSpec();
     return before - this.specOps.length;
-  }
-
-  /** 设置插件内容覆盖层（null 表示移除）并重算规格 */
-  setOverlay(id: string, ops: Town['overlays'][number]['ops'] | null): void {
-    this.overlays = this.overlays.filter((o) => o.id !== id);
-    if (ops) this.overlays.push({ id, ops });
-    this.rebuildSpec();
   }
 
   /**

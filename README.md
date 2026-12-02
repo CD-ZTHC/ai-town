@@ -2,7 +2,7 @@
 
 由大语言模型驱动的**生成式智能体世界**（灵感来自 Stanford *Generative Agents*）。
 每个世界里的居民拥有自己的记忆、秘密、人际关系与目标——他们会自己规划一天、相遇交谈、传播八卦、达成约定并赴约、反思成长、写日记，世界每晚写下自己的编年。
-官方世界「云溪镇」有 8 位居民，每晚出版一期《云溪日报》；被授予创世权限的用户可以把一篇童话或小说变成一个新的世界（见 [多世界、创世与账号](#多世界创世与账号)）。
+这是一个**可玩的 RPG**：官方世界「云溪镇」有 8 位居民，每晚出版一期《云溪日报》；你可以现身走进世界、和居民面对面聊天、组队冒险、参加战斗与远征。世界由管理员启用和设为常驻（见 [多世界与账号](#多世界与账号)）。
 
 ## 快速开始
 
@@ -17,9 +17,6 @@ mise run check      # 语法检查
 mise run typecheck  # 类型检查（服务端逐步迁移到原生 TypeScript，Node 直接剥离类型运行，不编译）
 mise run test       # 运行测试（不调用 LLM；含用录制回复跑 7 个游戏日的无头回放）
 mise run spec       # 打印默认世界规格
-mise run evolve     # 让进化引擎处理一个需求（需求文档 → 评审 → 实施 → 多轮评审 → 试运行 → 提交表决）
-mise run evolve:rfc # 把 AI 心愿单里的能力缺口整理成给人看的需求文档（docs/rfcs/）
-mise run core:lock  # 人工修改冻结区之后更新 core.lock
 mise run manifest   # 重新生成能力清单 docs/capabilities.md
 mise run settings:doc  # 由设置声明表重新生成 docs/settings.md
 mise run browser-check  # 前端改动后：无头 Chrome 打开各个面板与模式，检查控制台错误并截图
@@ -28,29 +25,27 @@ mise run smoke      # 接入新模型时的快速验收：每个 AI 模块真实
 
 ### 设置
 
-所有设置在**管理面板 `/admin` → 设置**里修改：按组编辑，保存前校验取值范围，模型相关的改动可以先「测试连接」，每次保存生成一个版本（可以查看历史、一键恢复）。只有 7 项「启动必需」的设置必须用环境变量（`PORT`、`HOST`、`DATA_DIR`、`PUBLIC_MODE`、`TRUST_PROXY`、`ADMIN_TOKEN`、`SECRETS_KEY`，见 `.env.example`）。
+所有设置在**管理面板 `/admin` → 设置**里修改：按组编辑，保存前校验取值范围，模型相关的改动可以先「测试连接」，每次保存生成一个版本（可以查看历史、一键恢复）。只有 6 项「启动必需」的设置必须用环境变量（`PORT`、`HOST`、`DATA_DIR`、`PUBLIC_MODE`、`TRUST_PROXY`、`ADMIN_TOKEN`，见 `.env.example`）。
 
-- 值的来源：**面板保存的值（`data/settings.json`）> 环境变量（只作初始值）> 默认值**。环境变量只在还没保存过时作为初始值导入设置文件，之后一律以保存的值为准，面板上没有被环境变量锁定的项；再改 `.env` 不会生效（启动日志与面板会提示「已忽略」）。从旧版本升级时，`.env` 里的值会在第一次启动时导入。
-- 大部分设置保存后立即生效；少数（例如服务类型、embedding）需要重启——面板顶部会提示，点「立即重启」即可。服务由守护进程 `server/main.ts` 拉起：新设置如果连续两次启动失败，会自动回退到上一个正常的版本。
+- 值的来源：**面板保存的值（`data/settings.json`）> 环境变量（只作初始值）> 默认值**。环境变量只在还没保存过时作为初始值导入设置文件，之后一律以保存的值为准；再改 `.env` 不会生效（启动日志与面板会提示「已忽略」）。所以 `.env` 里**只需要留启动必需的几项**，模型地址、密钥、预算等导入一次之后就可以从 `.env` 删掉。已经删除的功能留下的设置项（进化、创世、embedding……）启动时会列出来，保存的值不再读取。
+- 大部分设置保存后立即生效；少数（例如服务类型、启用的世界）需要重启——面板顶部会提示，点「立即重启」即可。服务由守护进程 `server/main.ts` 拉起：新设置如果连续两次启动失败，会自动回退到上一个正常的版本。
 - 全部设置项、默认值与取值范围见 [docs/settings.md](docs/settings.md)（由 `mise run settings:doc` 从声明表生成）。
 
 依赖保持很少：`hono`（路由与中间件）、`zod`（校验）；账号与账本用 Node 内置的 `node:sqlite`。默认的 OpenAI 兼容接口零依赖；Anthropic、Google 等其他服务商经 [Vercel AI SDK](https://ai-sdk.dev)（`ai` + `@ai-sdk/*`，可选依赖，默认安装）接入，只在用到时加载。`LLM_PROVIDER=aisdk` 时模型名写成「服务商/模型」，不同档位可以混用多家；旧的 `LLM_PROVIDER=pi` 自动按 `aisdk` 处理。前端是原生 Canvas + ES Modules，没有构建步骤，所有像素美术均为程序化生成。
 
-也可以用 [Bun](https://bun.sh) 把游戏服务跑起来（`mise run start:bun`、`npm run start:bun` 或 `bun server/main.ts`，需要本机已有 `bun` 和 `node`）。HTTP、世界循环和 `node:sqlite` 走 Bun；插件沙箱和进化引擎仍由 Node 拉起，因为它们用的是 Node 的 `--permission` 和 `node:module` 的 `registerHooks`（Bun 没有后者，也会忽略权限开关）。类型检查仍用 `mise run typecheck`。测试的正式入口是 `mise run test`（Node，每个文件一个进程）。`bun test --isolate`（`npm run test:bun`）也能跑同一套：必须加 `--isolate`，否则多个测试文件共用一份模块状态，限流和模型替身会串。
+也可以用 [Bun](https://bun.sh) 把游戏服务跑起来（`mise run start:bun`、`npm run start:bun` 或 `bun server/main.ts`）。类型检查仍用 `mise run typecheck`。测试的正式入口是 `mise run test`（Node，每个文件一个进程）。`bun test --isolate`（`npm run test:bun`）也能跑同一套：必须加 `--isolate`，否则多个测试文件共用一份模块状态，限流和模型替身会串。
 
-## 多世界、创世与账号
+## 多世界与账号
 
-详见 [多世界设计方案](docs/design/multi-world.md) 与 [实施汇报](docs/reports/2026-09-27-multi-world.md)。
+详见 [多世界设计方案](docs/design/multi-world.md)（其中的创世、按世界配置模型服务等部分已经删除）。
 
-- **世界是数据**：一个世界 = 世界包（`world.json` 设定与居民、`map.json` 语义布局、`arcs/` 剧情弧、`bible.json` 世界圣经）+ 操作历史。官方世界在仓库的 `worlds/`（云溪镇、手写的示例「小红帽」、黑暗题材的示例「夜巡」），用户创世的在 `data/worlds/<id>/pack/`。
-- **多世界运行时**：`/` 是世界大厅，`/w/<短名>/` 是世界页面。世界按需加载，同时运行的上限 `MAX_ACTIVE_WORLDS`（默认 4）；无人观看先休眠、再卸载（不消耗 token），都有人在看时显示「世界满员」页；`PINNED_WORLDS` 常驻。每个世界的磁盘有上限（全局 → 授予 → 按世界），超出时先回收旧快照。
+- **世界是数据**：一个世界 = 世界包（`world.json` 设定与居民、`map.json` 语义布局、`arcs/` 剧情弧、`bible.json` 世界圣经）+ 操作历史。官方世界包在仓库的 `worlds/`：云溪镇、示例「小红帽」、黑暗题材「夜巡」、冒险远征「破晓远征」、「开天」。
+- **世界由管理员启用**：`WORLDS_ENABLED`（默认只有 `yunxi`）决定 `worlds/` 里哪些世界包登记和运行；没启用的世界不进大厅、打不开、不调用模型。以前的登记与存档原样保留，加回列表、重启后接着运行。`PINNED_WORLDS` 设为常驻（不休眠、不卸载）。
+- **多世界运行时**：`/` 是世界大厅，`/w/<短名>/` 是世界页面。世界按需加载，同时运行的上限 `MAX_ACTIVE_WORLDS`（默认 4）；无人观看先休眠、再卸载（不消耗 token），都有人在看时显示「世界满员」页。
 - **账号**：公网模式下公开注册（用户名、昵称、密码）；游客只能观看，点任何互动入口时弹出登录框，登录后自动继续。昵称全站唯一，居民记住的是账号（改名后仍然认得）。互动额度按账号计，另有按 IP 的兜底。首次部署后用 `ADMIN_TOKEN` 把自己的账号认领为超级管理员（管理面板里操作）。本地模式不需要注册。
-- **创世**（需要管理员授予，带配额）：`/genesis.html` 上传原文或写一段设定 → 阅读、整理世界圣经、确定改编方案、生成地图 / 居民 / 剧情线、考据与无头试跑 → 预览（人物卡、地点、设定可以编辑或「重新生成这一项」）→ 发布时自动审核（结构、文本、试跑、分级）→ 公开。创世的模型调用走统一队列、从创世额度里扣。
-- **治理**：世界里的决策由创建者终审（超时交给 AI 裁决官），全站管理员可以否决和撤销；用户可以举报，多人举报自动转为不公开；管理员一键下架；公开的世界会被低比例抽样审核。
-- **统一 AI 调度**：所有世界、创世与进化只有一个队列、一个并发上限、一本账（`usage` 表）。调用按用途分成 P0 交互 / P1 心跳 / P2 叙事 / P3 创世 / P4 进化，按世界轮转，一个世界刷屏不会饿死别的世界；并发里始终留 1 个名额给交互（后台调用最多同时用「`LLM_CONCURRENCY` − 1」个，想要后台 N 个并行就设 N + 1），创世与进化合计最多占 1 个；每个用户世界有日额度，用到 80% 停叙事、用完退回规则驱动。
-- **按世界配置模型服务**（[设计方案](docs/design/world-llm.md)）：创世者可以在「我的世界」里保存自己的模型服务（OpenAI 兼容接口 / Anthropic / Google：接口地址、密钥），让世界改用它；之后世界里的**所有**模型调用都用它（居民、导演、旅人和居民的对话、创世、进化评审、语义检索），不占站点额度，只受自己设的每日上限约束。内容审核永远用站点的模型。密钥用 AES-256-GCM 加密存放、只写不读（谁都只能看到末 4 位）；用户填写的地址在建立连接时校验，不能访问内网。密钥失效、余额不足、模型不存在、持续连不上时，**世界暂停**并标出原因，修好后自动恢复。每把钥匙一条独立通道：一个用户的网关限流或不支持 JSON 模式，不影响别的世界。
-- **进化**：一台进化引擎服务所有开启进化的世界（官方世界看 `EVOLVE`，用户世界在创世时或设置里打开），插件按世界隔离在 `data/worlds/<id>/plugins/`。
-- **管理面板 `/admin`**：概览、设置、用户（授予创世权限与配额、停用、密码重置链接）、世界（任何世界——包括官方世界——的全部世界级设置与 AI 设置、官方世界的公开 / 不公开 / 暂停、磁盘、配额、下架 / 恢复）、举报、调度（含自带模型服务的通道与只给官方世界用的站点凭据）、进化、审计。
+- **治理**：世界里的决策（建设提案、剧情抉择）由管理员在「⚖️ 决策」里终审，超时交给 AI 裁决官；用户可以举报，多人举报自动转为不公开；管理员一键下架。
+- **统一 AI 调度**：所有世界只有一个队列、一个并发上限、一本账（`usage` 表）。调用按用途分成 P0 交互 / P1 心跳 / P2 叙事，按世界轮转，一个世界刷屏不会饿死别的世界；并发里始终留 1 个名额给交互（后台调用最多同时用「`LLM_CONCURRENCY` − 1」个）。常驻 / 官方世界只受全站预算 `LLM_DAILY_TOKENS` 约束；其他世界每天 `WORLD_DAILY_TOKENS`（管理员可以单独设），用到 80% 停叙事、用完退回规则驱动。
+- **管理面板 `/admin`**：概览、设置、用户（停用、密码重置链接、管理员）、世界（启用 / 常驻、全部世界级设置、公开 / 不公开 / 暂停、磁盘、日额度、下架 / 恢复）、举报、调度、审计。
 
 ## 发布到个人网站
 
@@ -63,7 +58,6 @@ cp .env.example .env      # 启动必需的几项；模型地址与密钥也可�
 mise run token            # 生成管理员令牌，把输出的 ADMIN_TOKEN=... 写进 .env
 ```
 
-世界自带模型服务的凭据用主密钥 `SECRETS_KEY` 加密。不配置时首次启动会自动生成 `data/secret.key`：**务必备份它**，丢了所有凭据都要重填；生产环境建议改用环境变量提供（`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`）。更换主密钥：停服务后运行 `node tools/rotate-secrets.ts`。
 
 **2A. Docker 部署（推荐）**
 
@@ -71,9 +65,9 @@ mise run token            # 生成管理员令牌，把输出的 ADMIN_TOKEN=...
 docker compose up -d --build     # 仅监听 127.0.0.1:3000，存档在 town-data 卷
 ```
 
-容器以非 root 用户运行，根文件系统只读，并丢弃所有 capabilities。
+容器以非 root 用户运行，根文件系统只读，并丢弃所有 capabilities。镜像里只有游戏服务本身（没有子进程、没有插件沙箱），默认只运行云溪镇；想多开官方世界，在 `/admin → 设置 → 世界 → 启用的世界` 里加上它们的短名并重启。
 
-**2B. 直接用 Node 部署**：参考 `deploy/ai-town.service`（systemd，带沙箱加固与整个进程组的内存上限，直接启动 `node`、不经过 mise）。原来用 `nohup mise run start` 运行的，用 `deploy/migrate-to-systemd.sh` 一次性迁到 `/opt/ai-town`；之后 `tools/deploy.sh` 会自动识别 systemd 方式。`tools/deploy.sh` 在本机装好生产依赖、打包上传，线上不再 `npm ci`。
+**2B. 直接用 Node 部署**：参考 `deploy/ai-town.service`（systemd，带沙箱加固与整个进程组的内存上限，直接启动 `node`、不经过 mise）；`tools/deploy.sh` 会自动识别 systemd 方式，在本机装好生产依赖、打包上传，线上不再 `npm ci`。
 
 **3. 反向代理**：`deploy/Caddyfile` 和 `deploy/nginx.conf` 给出了**独立子域名**和**子路径**（如 `https://example.com/town/`）两种写法。页面使用相对路径，挂在任意子路径下都能用。注意：
 - 设置 `TRUST_PROXY=1`（compose 与 systemd 模板里已设置），否则所有访客会共用反向代理的 IP 和限流额度；
@@ -82,7 +76,7 @@ docker compose up -d --build     # 仅监听 127.0.0.1:3000，存档在 town-dat
 
 **4. 管理**：先在首页注册一个账号，然后打开 `/admin`，用 `ADMIN_TOKEN` 把这个账号认领为超级管理员；之后用这个账号登录即可管理（令牌保留为应急入口，每次使用都写审计）。世界页面里管理员可以调速、暂停、立即出版号外和重置世界。
 
-> 从单世界版本升级：首次启动会自动把 `data/` 下的存档移到 `data/worlds/yunxi/`、把 `plugins/evolved/` 移到 `data/worlds/yunxi/plugins/`（都先完整备份），旧的 `/api/*` 路径继续指向云溪镇。
+> 从旧版本升级：自主进化、创世、按世界配置模型服务、时间线分支、续作、embedding 都已删除。旧的 `data/evolution/`、各世界的 `plugins/` 与 `evolution/`、`secret.key`、`timelines/`、`*.json` 快照会被忽略（不会自动删除，确认不需要后可以手动清理）；账号库里的凭据、授予表也原样保留但不再读取。`PINNED_WORLDS` 里没有出现在 `WORLDS_ENABLED` 的世界不再运行。
 
 ## 安全与防滥用
 
@@ -94,7 +88,7 @@ docker compose up -d --build     # 仅监听 127.0.0.1:3000，存档在 town-dat
 | 以旅人身份现身、搭话 / 化作心声 | ❌（点了会弹出登录框） | ✅ 每账号 45 句/小时、4 句/分钟 | ✅ 不限 |
 | 发布事件 | ❌ | ✅ 每账号 4 个/小时，世界内间隔 ≥ 2 分钟，每条都经 AI 审核 | ✅ 仍需审核 |
 | 改变天气、投票、举报 | ❌ | ✅ | ✅ |
-| 终审本世界的决策 | ❌ | 世界的创建者 | ✅ |
+| 终审决策 | ❌ | ❌ | ✅ |
 | 调速、暂停、跳时间、立即出版号外、重置 | ❌ | ❌ | ✅（重置需二次确认，旧存档自动备份） |
 
 **防止无限制的指令下发**
@@ -125,7 +119,7 @@ docker compose up -d --build     # 仅监听 127.0.0.1:3000，存档在 town-dat
 | 📰 日报 | 每晚 22:45 或手动 | 汇总全镇对话与事件，生成一份报纸 |
 | 🏮 能力与行动 | 规划、重新规划、内心独白时 | 居民可以使用能力、送东西、传授本事、在图书馆研究新能力（见下文） |
 
-记忆检索 = 时近性（指数衰减）+ 重要性 + 相关性（中文双字组相似度；配置了 `EMBED_MODEL` 时再取语义相似度中较高的一个）。
+记忆检索 = 时近性（指数衰减）+ 重要性 + 相关性（中文双字组相似度）。
 
 记忆整理：每人最多 400 条。每晚写完日记后，记忆超过 300 条的居民会把前天以前最早一天的琐事交给快模型浓缩成一条第一人称的摘要；满 400 条时当场按规则把最早一天的琐事合并成一条摘要。反思、日记与重要的记忆不会被合并。
 
@@ -181,33 +175,27 @@ docker compose up -d --build     # 仅监听 127.0.0.1:3000，存档在 town-dat
 - **设定考据官**：先做规则检查（重名、违背「温馨、没有人会死亡」的支柱设定），再由模型对照相关设定判断是否矛盾，明显矛盾的补丁直接驳回。
 - **审批**：本地模式小改自动通过、大改等管理员确认；公网模式（设置了管理员令牌）小改和大改都先征求访客意见 1 小时，再由管理员终审，24 小时无人终审则作废。微调（如写一条设定）直接通过。每个游戏日最多落地 3 个小改、1 个大改，超出的排到第二天。
 - **施工**：新建筑会先出现工地 🚧，指定的居民去施工，到时完工。
-- **时光回溯**：每个游戏小时自动保存一份快照（保留 24 份）；管理员可以在「🛠 建设 → ⏳ 时光回溯」把整个小镇恢复到某个整点，当前存档会先备份。
+- **时光回溯**：每个游戏小时自动保存一份快照（保留 `SNAPSHOT_KEEP` 份，默认 24）；管理员可以在「🛠 建设 → ⏳ 时光回溯」把整个小镇恢复到某个整点，当前存档会先备份。
 - 接口：`GET /api/proposals`、`POST /api/proposals`（提建议）、`POST /api/proposals/vote`；管理员 `POST /api/proposals/direct`（直接提交补丁）、`POST /api/proposals/decide`、`GET /api/snapshots`、`POST /api/rollback`。
 
-## 异界、时间线、访客化身与 Mod
+## 异界、访客化身与 Mod
 
 - **暗月界**：和小镇相连的口袋地图（36×26 的浮岛：暗月广场、月光花园、星坠崖、月之渡口·彼岸）。《镜湖裂隙》走到「双月当空」结局时打开，也可以由管理员在「🛠 建设 → 🌗 区域」开关。开放后，居民的日程、约定、节日都可以写异界地点，他们会先走到镜湖的渡口，穿过去再继续走；第一次过去的人会记住这段经历。那边住着三只友善的小影灵。顶栏的「🌗」按钮切换查看的区域；跟随某位居民时，画面会跟着他穿过渡口。
   - **当地的手艺**：居民第一次走到月光花园、星坠崖、暗月广场时，影灵会把当地的能力教给来人——🌸 采月露 / 💧 赠月露、🌙 拾月石 / ✨ 星坠许愿（傍晚后，一天一次）、🔨 扎双月灯（两块月石）/ 🌗 放双月灯（码头、渡口或星坠崖，18 点后）。月光花园待着会安神；深夜在暗月界身边没灯会有点发怵。
   - **双月节**：共存结局定下的双月节现在分两段：19:00–21:00 在码头放双月灯（镇上挂节日灯笼），21:00 起穿过渡口去星坠崖「双月夜游」。
-- **时间线分支**：管理员可以在「🛠 建设 → ⏳ 时间线」从此刻或任意整点快照分出一条新时间线（最多 12 条），各自独立存档（`data/worlds/<id>/timelines/tl-N/`），随时切换。「回到这里」仍然是在当前时间线上回溯。
 - **访客化身**：登录的用户进入「🎮 游戏模式」挑件衣服（名字就是账号昵称），就会以旅人的样子出现在中央广场，可以走到任意可达的格子，或用「🧭」直接前往任何开放的公共地点（包括异界）。化身按真实时间行走，不受调速和暂停影响。居民看得见身边的旅人，认识的人会打招呼；和居民聊天时，对方知道是谁在说话、是不是就站在面前，记忆里记下的是这个账号（改名后仍然认得）。化身不进存档，每个账号在每个世界里只有一个（多个标签页是同一个），20 分钟不操作自动离开，不消耗模型额度。
 - **Mod**：`mise run export-mod` 把存档里 AI 创造的内容导出成 Mod，别的小镇用 `MODS=` 加载。详见 [spec/mods/README.md](spec/mods/README.md)。
 - **AI 负载调速与用量**：模型排队过长时自动放慢时间，顶栏会显示「🧠 大家在思考，时间放慢了」；AI 大脑面板显示最近几个游戏日的平均 token 用量（`GET /api/usage` 有按模块的明细）。
 - **AI 表现指标**：约定兑现率、对话重复率、剧情线程回收率、JSON 修复 / 失败率、规划与对话的兜底率，AI 大脑面板显示主要几项，`GET /api/metrics` 有完整数据（JSON 按模块细分）；按游戏日记进存档，换模型时拿来对比。无头回放测试也会输出这组指标。
-- 接口：`POST /api/avatar`（`{"name":"小满","color":"#64b5f6"}`）、`POST /api/avatar/move`（`{"location":"pier"}`）、`POST /api/avatar/goto`（`{"x":24,"y":30}`）、`POST /api/avatar/leave`；管理员 `POST /api/region`（`{"id":"moonrealm","open":true}`）、`GET /api/timelines`、`POST /api/timelines/fork`（`{"name":"…","snapshot":"d003-10.json"}`，不填快照则从此刻分叉）、`POST /api/timelines/switch`（`{"id":"tl-1"}`）。
+- 接口：`POST /api/avatar`（`{"name":"小满","color":"#64b5f6"}`）、`POST /api/avatar/move`（`{"location":"pier"}`）、`POST /api/avatar/goto`（`{"x":24,"y":30}`）、`POST /api/avatar/leave`；管理员 `POST /api/region`（`{"id":"moonrealm","open":true}`）。
 
-## 自主进化：小镇自己长出新功能
+## 决策队列与 AI 心愿单
 
-详见 [自主演化设计方案](docs/design/autonomous-evolution.md) 与 [实施汇报](docs/reports/2026-09-26-autonomous-evolution.md)。
-
-- **内核冻结 + 插件**：内核（`server/`、`public/`）只开放钩子；所有功能都是插件。人维护的在 `plugins/builtin/`（世界架构师、施工、go-to），AI 生成的在各个世界自己的 `data/worlds/<世界>/plugins/<id>@<版本>/`（为 A 世界生成的插件不会被 B 世界加载）。`mise run check` 会校验冻结区与 `core.lock` 一致；人工修改冻结区后运行 `mise run core:lock`。
-- **进化引擎**（`evolution/`，有世界开启进化时由服务器自动启动的独立进程，只能写开启进化的世界各自的 `plugins/` 与 `evolution/`，以及 `data/evolution/`；不联网，模型调用经 IPC 交给服务器的统一队列）：在开启进化的世界之间轮转，从 AI 心愿单、被回滚的插件、或自己的点子里挑需求 → 写需求文档 → **需求评审 Agent** → **实施 Agent** ⇄ **自动闸门**（静态检查、插件自带测试、宿主契约测试）→ **安全 / 正确性 / 世界观三位审查员**多轮评审 → **安全终审**（全新上下文、去注释代码；代码插件两次）→ 锁定内容哈希 → **影子试运行**（在当前存档的副本上装/不装各跑一遍比较）→ 提交表决。需要改内核的需求只写需求文档（`data/evolution/rfcs/`）。`mise run evolve` 手动处理一个需求。
-- **插件级别**：T0 数据（新建筑、物品、节日……）、T1 规则（能力、世界法则）、T2 代码（新效果、钩子逻辑、接口、面板、地图覆盖层）。T2 在沙箱子进程里运行：只读自己的目录、不能写文件 / 启动进程 / 联网 / eval、拿不到任何密钥，改变世界只能返回已有的效果原语。
-- **上线**：插件先进「🧬 进化 → 🧩 AI 插件」给访客表决，管理员（用户世界是世界的创建者）终审；超时后由 **AI 裁决官**决定。采纳后先**灰度**，期间出错自动**熔断回滚**，灰度期满才转正；长期没人用的插件会提议退役。
-- **AI 裁决官**（统一决策队列，也管建设提案和剧情抉择）：管理员窗口（小改 6 小时、大改与代码插件 24 小时）超时后裁决；硬规则由代码执行——闸门不过只能驳回、访客明确反对不能采纳、代码插件要「守护者」和「推动者」都同意、没把握延期一次、模型不可用时按确定性规则兜底；所有裁决公示，管理员可以撤销；最近采纳的回滚率超过 30% 会自动收紧。
-- **AI 心愿单**：世界架构师做不到的点子、叙事导演想用却不存在的剧情动作，都会记为「能力缺口」，相似的自动合并计数；进化引擎自动处理（管理员「采纳」的优先、「忽略」的不做）。
-- **能力清单**：由代码自动生成（`docs/capabilities.md`，也用于架构师与进化引擎的提示词），插件上线后 AI 立刻能用。
-- 接口：`GET /api/evolution`、`POST /api/evolution/vote`（`{"key":"id@1.0.0","yes":true}`）、管理员 `POST /api/evolution/action`（`{"key":…,"action":"rollback/disable/enable"}`）、`GET /api/decisions`、管理员 `POST /api/decisions/decide`（`{"id":"d12","adopt":true}`）/ `POST /api/decisions/undo`；插件接口 `POST /api/p/<插件id>/<接口名>`。
+- **内置插件**：世界架构师、施工、go-to 在 `plugins/builtin/`，通过钩子接入内核（`PLUGINS_DISABLE` 可以关掉）。
+- **AI 裁决官**（统一决策队列：建设提案和剧情抉择）：管理员窗口（小改 6 小时、大改 24 小时）超时后裁决；硬规则由代码执行——访客明确反对不能采纳、没把握延期一次、模型不可用时按确定性规则兜底；所有裁决公示，管理员可以撤销；最近采纳的回滚率超过 30% 会自动收紧。
+- **AI 心愿单**：世界架构师做不到的点子、叙事导演想用却不存在的剧情动作，都会记为「能力缺口」，相似的自动合并计数，给维护者参考（「🛠 建设 → 心愿单」）。
+- **能力清单**：由代码自动生成（`docs/capabilities.md`，也用于架构师的提示词）。
+- 接口：`GET /api/decisions`、管理员 `POST /api/decisions/decide`（`{"id":"d12","adopt":true}`）/ `POST /api/decisions/undo`。
 
 ## 能力、行动与世界法则
 
@@ -264,25 +252,22 @@ server/
   story/beats.ts  剧情节拍（导演与剧情弧共用的剧情动作）；story/scene.ts 多人场景；story/votes.ts 投票
   kernel/placement.ts 新建筑的语义化选址与连通性校验
   worldai/manifest.ts 能力清单（自动生成）
-  kernel/mods.ts  Mod 导出与加载；timelines.ts 时间线分支；avatars.ts 访客化身
+  kernel/mods.ts  Mod 导出与加载；avatars.ts 访客化身
   main.js         守护进程：拉起服务、请求重启（退出码 75）、设置导致启动失败时回退
   settings/       设置中心：schema.ts 声明表（唯一出处）、index.ts 三层来源、版本与回退
   http/           Hono 应用：app.js 路由与中间件、identity.js 身份、world-api.js 世界接口、auth-api.js 账号、
-                  admin-api.js 管理、worlds-api.js 大厅与世界管理、genesis-api.js 创世、pages.js 满员 / 下架页
+                  admin-api.js 管理、worlds-api.js 大厅与世界管理、pages.js 满员 / 下架页
   accounts/       账号：db.js（node:sqlite）、passwords.js、nickname.js、authz.js 授权、quota.js 配额、refs.js 记忆里的账号引用
   worlds/         pack.js 世界包、registry.js 世界登记与状态机、manager.js 世界管理器、host.js 单个世界的托管、
-                  disk.js 磁盘上限、review.js 发布审核与抽样审核、migrate.js 数据迁移
+                  disk.js 磁盘用量、enabled.ts 启用的世界
   worldgen/       地图生成器：index.ts 注册表、layout.ts 语义布局（layout-v1）
   scheduler/      统一 AI 调度：classes.ts 级别表、index.ts 调度器、budget.ts 账本与分层预算、context.ts 调用归属
-  genesis/        创世：source.js 原文、pipeline.js G1~G5、assemble.js 组装、jobs.js 任务、shadow.js 无头试跑
   ext/            扩展点：registry.js 注册表、index.js 加载器、go-to.js（RFC 0001）
   worldai/architect.js 世界架构师；worldai/proposals.ts 提案与审批；worldai/canon.ts 设定考据官
   story/arcs.ts   剧情弧引擎；story/creatures.ts 异界生物
-  llm.ts       LLM 客户端：按通道（一把钥匙一条）排队、自适应限流、重试、预算与统计、JSON 提取、回复录制
+  llm.ts       LLM 客户端：排队、自适应限流、重试、预算与统计、JSON 提取、回复录制
   llm-providers.ts 模型服务接口与默认的 OpenAI 兼容实现；llm-aisdk.ts Vercel AI SDK 适配器（anthropic / google / aisdk）
-  world-llm.ts 按世界配置模型服务：世界 → 通道的解析、暂停与恢复、测试连接；secrets.ts 凭据加密；net/safe-fetch.ts 防 SSRF 的请求
-  memory.ts    记忆流：写入、压缩成摘要、检索（双字组 + 可选的语义相似度）
-  embeddings.ts 可选的 embedding（EMBED_MODEL）与向量缓存（node:sqlite）
+  memory.ts    记忆流：写入、压缩成摘要、检索（双字组相似度）
   world.ts     手工布局的地图生成器（云溪镇 yunxi-v1、暗月界 moonrealm-v1）与 A* 寻路
 public/
   js/render.js 世界渲染器：数据更新、坐标换算、每帧调度；render/ 下是 terrain 静态层、objects 物体与角色、
@@ -296,21 +281,18 @@ public/
   js/immerse.js 沉浸模式：导演镜头、字幕、章节卡
   js/play.js   游戏模式：化身移动、面对面对话
   style.css, modes.css  样式（modes.css 为 Dock、各模式与手机布局）
-  lobby.html, genesis.html, draft.html, mine.html, reset.html, admin/  大厅、创世向导、预览与编辑、我的世界、密码重置、管理面板
+  lobby.html, reset.html, admin/  大厅、密码重置、管理面板
   site.css, js/site/, js/admin/  这些表单类页面的样式与脚本（原生 ES Modules，没有构建步骤）
-worlds/        官方世界包：yunxi/（云溪镇）、little-red/（手写的示例世界「小红帽」）、night-watch/（黑暗分级的示例世界「夜巡」，见 docs/design/night-watch.md）
+worlds/        官方世界包：yunxi/（云溪镇）、little-red/（小红帽）、night-watch/（夜巡，见 docs/design/night-watch.md）、dawn-march/（破晓远征）、pangu/（开天）；默认只启用 yunxi
 deploy/        Caddy / Nginx / systemd 部署模板
 Dockerfile, docker-compose.yml, .env.example
-plugin-host/   插件宿主：内置插件加载、AI 插件（哈希锁定、覆盖层、沙箱、灰度与熔断）、静态检查、沙箱运行器
+plugin-host/   插件宿主：内置插件加载与钩子
 plugins/       builtin/（人维护的插件：架构师、施工、go-to）
-evolution/     进化引擎：需求发现、各个 Agent、自动闸门、影子试运行、流水线、守护进程
-core.lock      冻结区文件哈希（tools/core-guard.ts）
-tools/         rotate-secrets.js（更换凭据加密主密钥）、evolve.js（能力缺口 → 需求文档）、manifest.js（生成能力清单）、export-mod.js（导出 Mod）、smoke-llm.js（真实模型验收）、check.js（语法检查 + 冻结区校验）、browser-check.js（无头 Chrome 冒烟检查）、core-guard.js（冻结区校验）
+tools/         manifest.ts（生成能力清单）、export-mod.ts（导出 Mod）、smoke-llm.ts（真实模型验收）、check.ts（语法检查）、browser-check.ts（无头 Chrome 冒烟检查）、deploy.sh（部署）
 spec/mods/     Mod（AI 创造的内容包）
 test/          node:test 测试（AI SDK 相关的在没装时跳过）；replay.test.ts 无头回放，fixtures/llm/ 录制的模型回复
 .github/       CI：Node 22.18（不装可选依赖）/ Node 26（装上 AI SDK）跑语法检查、测试与 smoke --mock；Node 26 另跑类型检查与无头 Chrome 冒烟检查
 docs/design/   设计方案；docs/settings.md 全部设置项（自动生成）
-data/          accounts.db 账号 / 世界登记 / 举报 / 用量账本 / 审计 / 模型服务凭据（加密）；secret.key 凭据加密主密钥（没有用 SECRETS_KEY 时）；settings.json 面板保存的设置（版本）；evolution/ 进化引擎的任务与账本；
-               genesis/ 创世任务；worlds/<id>/ 每个世界：world.db 存档（SQLite，每 20 秒只写变化的部分；`mise run export-save` 可导出成 save.json）、ops.jsonl 世界变更日志、snapshots/ 每小时快照、
-               timelines/ 分支时间线、plugins/ 与 evolution/ 这个世界的 AI 插件、pack/ 用户世界的世界包
+data/          accounts.db 账号 / 世界登记 / 举报 / 用量账本 / 审计；settings.json 面板保存的设置（版本）；
+               worlds/<id>/ 每个世界：world.db 存档（SQLite，每 20 秒只写变化的部分）、ops.jsonl 世界变更日志、snapshots/ 每小时快照（.db.gz）
 ```

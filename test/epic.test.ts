@@ -267,7 +267,7 @@ test('防剧透：其他人只看得到已经发生的幕和当前幕的标题�
   assert.deepEqual([...town.outlineSys.publicBeats()], ['lane_first_death']);
 });
 
-test('结局：条件达成 → 终幕（导演停下）→ 冻结（时间不再推进、写大结局）→ 开启第二部；坏结局要连续满足若干天', async (t) => {
+test('结局：条件达成 → 终幕（导演停下）→ 冻结（时间不再推进、写大结局）；坏结局要连续满足若干天', async (t) => {
   t.after(() => llm.setMock(null));
   const town = mk(NW, 'night-watch');
   const ends: unknown[] = [];
@@ -299,26 +299,6 @@ test('结局：条件达成 → 终幕（导演停下）→ 冻结（时间不�
   const t0 = town.t;
   town.advance(0.5);
   assert.equal(town.t, t0, '冻结后时间不再推进');
-  // 第二部
-  mock({
-    大纲修改: () => ({ title: '余烬', premise: '十年后镇匣开裂', acts: [{ title: '开裂', plan: '镇匣一个接一个地开裂', beats: [{ text: '第一只镇匣开裂' }] }, { title: '回声', plan: 'p', beats: [] }], endings: [{ id: 'dawn2', title: '再次天亮', kind: 'good', when: "flag('dawn2')" }] }),
-    设定评审: () => ({ verdict: 'pass', summary: 'ok', issues: [] }),
-  });
-  const plan = await town.sequel.plan({ direction: '十年后镇匣开裂', by: 'u1' });
-  assert.ok(plan.planId);
-  const r = town.sequel.apply(plan.planId!, { by: 'u1' });
-  assert.equal(r.part, 2);
-  assert.equal(town.endState.ended, null);
-  assert.equal(town.epic.part, 2);
-  assert.equal(town.epic.partTitle, '余烬');
-  const o = town.outline!;
-  assert.equal(o.parts[0]!.status, 'done');
-  assert.equal(o.parts.at(-1)!.status, 'active');
-  assert.equal(o.parts.at(-1)!.acts[0]!.status, 'active');
-  assert.deepEqual(o.endings.map((e) => e.id), ['dawn2']);
-  assert.equal(ends.at(-1), null);
-  town.advance(0.5);
-  assert.ok(town.t > t0, '第二部开始后世界继续推进');
 });
 
 test('分级修改：冒险级的小红帽 → 黑暗级；AI 适配支柱、反派与威胁，评审后作为世界操作应用，重启后按操作历史重放', async (t) => {

@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 import { SNAP_RE, llmPublic, listSnapshots, restoreSnapshot } from '../sim.ts';
 import { backupSave, removeSave } from '../storage/save-io.ts';
 import { ADMIN_OPS } from '../worldai/proposals.ts';
-import { registry, forkTimeline, setActive } from '../timelines.ts';
 import * as llm from '../llm.ts';
 import { useAbility } from '../kernel/abilities.ts';
 import { checkStage } from '../sim/stage.ts';
@@ -71,8 +70,8 @@ const worldCtx = (t: Town) => ({ name: t.spec.meta.name, place: t.spec.voice?.pl
 /** 当前请求的旅人身份：账号 id + 当前昵称 */
 const visitor = (c: Ctx) => ({ id: c.get('vid')!, name: c.get('user')?.nickname || null });
 
-/** engineStatus：进化引擎状态（管理员可见）；openStream：SSE */
-export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (worldId?: string) => object | null; openStream: (c: Ctx, host: WorldHost) => Response }): Hono<AppEnv> {
+/** openStream：SSE */
+export function worldApi(deps: { accounts?: Accounts | null; openStream: (c: Ctx, host: WorldHost) => Response }): Hono<AppEnv> {
   const api = new Hono<AppEnv>();
   const town = (c: Ctx) => c.get('host').town;
 
@@ -82,7 +81,6 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     return c.json({
       admin, publicMode: config.publicMode, needToken: Boolean(config.adminToken), accounts: Boolean(deps.accounts),
       user: user ? { id: user.id, username: user.username, nickname: user.nickname, role: user.role, local: user.id === 'u_local' } : null,
-      grants: user && deps.accounts ? deps.accounts.grantsOf(user.id) : [],
       interaction: (config.allowInteraction || admin) && Boolean(user || admin),
       // 游戏模式的低延迟操作（docs/design/realtime.md）：off / move / on
       realtime: setting('REALTIME'),
@@ -119,13 +117,8 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
   api.get('/world/history', (c) => c.json(town(c).worldHistory().slice(-200)));
   api.get('/story', (c) => c.json({ ...town(c).storyView(c.get('vid') || '-'), admin: Boolean(reviewer(c)) }));
   api.get('/proposals', (c) => c.json({ ...town(c).proposalsView(c.get('vid') || '-', Boolean(reviewer(c))), admin: Boolean(reviewer(c)) }));
-  api.get('/evolution', (c) => {
-    const t = town(c), admin = Boolean(reviewer(c));
-    return c.json({ ...t.evolved.view(admin), builtin: t.plugins.view(), decisions: t.decisions.view(admin), engine: c.get('admin') || reviewer(c) === 'owner' ? deps.engineStatus?.(c.get('host').id) : undefined, admin });
-  });
   api.get('/decisions', (c) => c.json({ ...town(c).decisions.view(Boolean(reviewer(c))), admin: Boolean(reviewer(c)) }));
   api.get('/snapshots', (c) => { requireAdmin(c); return c.json(listSnapshots(town(c).dataDir)); });
-  api.get('/timelines', (c) => { requireAdmin(c); return c.json(registry(c.get('host').dataRoot!)); });
 
   // ---------- 写接口（请求体已由上层中间件解析为 c.get('body')）----------
   api.post('/chat', async (c) => {
@@ -282,31 +275,6 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     return c.json({ ok: true });
   });
 
-  // AI 插件：访客投票（每人一票）、管理员停用 / 回滚 / 启用
-  api.post('/evolution/vote', (c) => {
-    voteGate(c);
-    const b = c.get('body');
-    const err = town(c).evolved.vote(String(b.key || ''), c.get('vid')!, Boolean(b.yes));
-    if (err) throw new HttpError(409, err);
-    return c.json({ ok: true });
-  });
-  api.post('/evolution/action', (c) => {
-    requireReviewer(c);
-    const b = c.get('body');
-    const err = town(c).evolved.adminAction(String(b.key || ''), String(b.action || ''));
-    if (err) throw new HttpError(409, err);
-    return c.json({ ok: true });
-  });
-  // AI 插件自己的接口：/api/p/<插件id>/<接口名>
-  api.post('/p/:id/:name', async (c) => {
-    const id = c.req.param('id'), name = c.req.param('name');
-    if (!/^[a-z][a-z0-9-]{2,31}$/.test(id) || !/^[a-z][a-z0-9-]{1,23}$/.test(name)) throw new HttpError(404, '不存在');
-    requireUser(c);
-    take(c, 'plugin');
-    const result = await town(c).evolved.route(id, name, c.get('body').body ?? null);
-    return c.json({ ok: true, result });
-  });
-
   // 统一决策队列：管理员直接拍板 / 撤销 AI 的裁决
   api.post('/decisions/decide', (c) => {
     requireReviewer(c);
@@ -347,23 +315,6 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     host.replace(host.makeTown());
     console.log(`[rollback] ${c.get('ip')} 把 ${host.id} 回溯到 ${name}，原存档备份为 ${bak}`);
     return c.json({ ok: true, backup: bak });
-  });
-
-  // 时间线分支：从快照（或此刻）分出新时间线，可选择立即切换过去
-  api.post('/timelines/fork', (c) => {
-    requireAdmin(c);
-    const host = c.get('host'), b = c.get('body');
-    if (host.diskFull) throw new HttpError(409, '这个世界的磁盘空间已经用满了，删掉一些时间线或联系管理员放宽上限后再分支');
-    const fromId = registry(host.dataRoot!).active;
-    if (!b.snapshot) host.town.save();
-    const entry = forkTimeline(host.dataRoot!, { fromId, snapshot: b.snapshot ? String(b.snapshot) : null, name: sanitize(b.name, 20) });
-    if (b.switch !== false) switchTimeline(host, entry.id, c.get('ip'));
-    return c.json({ ok: true, timeline: entry });
-  });
-  api.post('/timelines/switch', (c) => {
-    requireAdmin(c);
-    switchTimeline(c.get('host'), String(c.get('body').id || ''), c.get('ip'));
-    return c.json({ ok: true });
   });
 
   // 访客化身：现身 / 走动 / 离开（不调用模型）
@@ -496,7 +447,7 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     // 大纲的进度从头开始；史诗、居民的经历都清空
     const carry = carryOver(host.town);
     host.town.stop();
-    // 不直接删除：旧存档先备份，可手动恢复（数据库和升级前的 save.json 都要移走，否则新小镇会把它读回来）
+    // 不直接删除：旧存档先备份，可手动恢复（数据库要移走，否则新小镇会把它读回来）
     const bak = backupSave(host.town.dataDir, 'reset');
     removeSave(host.town.dataDir);
     if (bak) console.log(`[reset] 旧存档已备份为 ${bak}`);
@@ -506,7 +457,7 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     return c.json({ ok: true, kept });
   });
 
-  storyRoutes(api, { reviewer, accounts: deps.accounts });
+  storyRoutes(api, { reviewer });
 
   return api;
 }
@@ -525,17 +476,6 @@ function restoreCarry(t: Town, carry: ReturnType<typeof carryOver>): { ops: numb
 function voteGate(c: Ctx): void {
   requireUser(c);
   take(c, 'vote');
-}
-
-/** 切换到另一条时间线：当前小镇存盘停下，换成目标时间线的小镇 */
-function switchTimeline(host: WorldHost, id: string, ip: string): void {
-  const r = registry(host.dataRoot!);
-  if (!r.list.some((t) => t.id === id)) throw new HttpError(404, '时间线不存在');
-  host.town.save();
-  host.town.stop();
-  setActive(host.dataRoot!, id);
-  host.replace(host.makeTown());
-  console.log(`[timeline] ${ip} 把 ${host.id} 切换到时间线 ${id}`);
 }
 
 export { llmPublic };

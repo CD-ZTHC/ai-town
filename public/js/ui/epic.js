@@ -40,7 +40,6 @@ const DONE = {
     refresh('outline', '📝 大纲草稿已经好了（已自动评审）：打开 🎭 故事 → 🗺️ 大纲 查看并保存');
   },
   rating: (r, m) => { ui.ratingPlan = { to: m.to, direction: m.direction, plan: r }; ui.outlinePanel = 'rating'; refresh('outline', '⚖️ 分级适配计划已经好了：打开 🎭 故事 → 🗺️ 大纲 查看'); },
-  sequel: (r, m) => { ui.sequelPlan = { direction: m.direction, threats: m.threats, plan: r }; ui.outlinePanel = 'sequel'; refresh('outline', '📖 下一部的计划已经好了：打开 🎭 故事 → 🗺️ 大纲 查看'); },
   epic: () => { toast('📜 新的一章写好了'); refresh('epic'); },
 };
 
@@ -153,7 +152,7 @@ export async function renderOutline(body) {
   try { d = await app.api('/api/outline'); } catch (e) { body.innerHTML = `<div class="empty">⚠️ ${esc(e.message)}</div>`; return; }
   if (!body.isConnected) return;
   if (ui.outlineEdit && d.full) return renderEditor(body, d);
-  if (ui.outlinePanel && d.full) return ui.outlinePanel === 'rating' ? renderRating(body) : renderSequel(body, d);
+  if (ui.outlinePanel && d.full) return renderRating(body);
   const end = d.ending || {};
   const banner = end.ended ? `<div class="ol-end ${end.ended.kind}">📕 故事完结：「${esc(end.ended.title)}」${end.part > 1 ? `（第${end.part}部）` : ''}<small>世界已经停止演进，可以在「📜 史诗」里读到大结局。</small></div>`
     : end.triggered ? `<div class="ol-end ${end.triggered.kind}">🎬 终幕：「${esc(end.triggered.title)}」<small>故事正在走向结局。</small></div>` : '';
@@ -181,7 +180,7 @@ export async function renderOutline(body) {
       <div class="ol-bar"><button class="mini adm" id="ol-ask-go">让 AI 修改</button><button class="mini" id="ol-ask-x">取消</button></div></div>` : ''}
     <div class="ol-bar">
       ${d.exists ? `<button class="mini adm" id="ol-ai" ${running ? 'disabled' : ''}>🤖 AI 修改</button><button class="mini adm" id="ol-edit">✏️ 手动编辑</button>` : `<button class="mini adm" id="ol-gen" ${running ? 'disabled' : ''}>🤖 生成大纲</button>`}
-      ${end.ended ? '<button class="mini adm" id="ol-seq">📖 开启下一部</button>' : '<button class="mini adm" id="ol-rate">⚖️ 修改分级</button>'}
+      ${end.ended ? '' : '<button class="mini adm" id="ol-rate">⚖️ 修改分级</button>'}
       ${d.exists ? `<label class="mini-check"><input type="checkbox" id="ol-auto" ${o.autoAdjust ? 'checked' : ''}> 让 AI 按世界的走向调整未来</label>` : ''}</div>
     <div class="sub">🔒 完整的大纲只有你能看到；其他人只能看到已经发生的部分。大纲是故事的方向：导演会往这里安排局面，结果仍由世界自己决定。AI 生成或修改的内容先成为草稿，评审通过后保存才会生效。</div>
     ${d.exists ? `${o.premise ? `<div class="ol-premise">${esc(o.premise)}${o.theme ? `<small>主题：${esc(o.theme)}</small>` : ''}</div>` : ''}
@@ -220,8 +219,6 @@ export async function renderOutline(body) {
   if (auto) auto.onchange = async () => { try { await app.api('/api/outline/auto', { on: auto.checked }); toast(auto.checked ? '已开启自动调整' : '已关闭自动调整'); } catch (e) { toast(`⚠️ ${esc(e.message)}`); auto.checked = !auto.checked; } };
   const rate = $('#ol-rate', body);
   if (rate) rate.onclick = () => { ui.outlinePanel = 'rating'; renderOutline(body); };
-  const seq = $('#ol-seq', body);
-  if (seq) seq.onclick = () => { ui.outlinePanel = 'sequel'; renderOutline(body); };
   $$('[data-rev]', body).forEach((b) => b.addEventListener('click', async () => {
     try { const r = await app.api(`/api/outline/revisions/${b.dataset.rev}`); openFromDraft({ draft: r.snapshot, base, source: 'revision', summary: `从 v${r.v} 载入（已经发生的部分会按现在的大纲校验）` }); renderOutline(body); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
   }));
@@ -441,32 +438,3 @@ function bindApply(body, path, plan, done) {
   if (f) f.onclick = () => confirm('跳过评审直接应用吗？这会记入审计日志。') && go(true);
 }
 
-// ---------- 开启下一部 ----------
-function renderSequel(body, d) {
-  const st = ui.sequelPlan;
-  const n = (d.ending?.part || 1) + 1;
-  const running = Boolean(ui.jobs.sequel);
-  body.innerHTML = `<div class="ol-bar"><b>📖 开启第${n}部</b><button class="mini" id="sq-x">返回</button></div>
-    <div class="sub">上一部的结局是「${esc(d.ending?.ended?.title || '')}」。写一句第${n}部的方向，AI 会规划新的一部和新的结局；评审通过后应用，世界会继续演进，史诗另起一部。</div>
-    <textarea id="sq-dir" rows="2" maxlength="300" placeholder="例如：十年后，镇匣开始一个接一个地开裂">${esc(st?.direction || '')}</textarea>
-    <div class="ol-row"><label class="mini-check"><input type="checkbox" id="sq-th" ${st?.threats ? 'checked' : ''}> 为世界补充新的威胁（黑暗 / 悲剧分级）</label></div>
-    <div class="ol-bar"><button class="mini adm" id="sq-plan" ${running ? 'disabled' : ''}>🤖 规划第${n}部</button></div>
-    ${jobBar('sequel')}
-    ${st?.plan && !running ? `<div class="ol-plan"><h3>第${n}部「${esc(st.plan.title)}」</h3>
-      ${(st.plan.draft.parts.at(-1)?.acts || []).map((a) => `<div class="ol-act planned"><b>${esc(a.title)}</b><p>${esc(a.plan)}</p>${a.beats.map((b) => `<div class="ol-beat">○ ${esc(b.text)}</div>`).join('')}</div>`).join('')}
-      <h3>新的结局</h3>${st.plan.draft.endings.map((e) => `<div class="dec">${e.kind === 'bad' ? '🌑' : '🌅'} <b>${esc(e.title)}</b> <code>${esc(e.when)}</code>${e.for ? ` · 连续 ${e.for} 天` : ''}</div>`).join('') || '<div class="sub">没有结局</div>'}
-      ${st.plan.content.threats.length ? `<div class="dec"><b>新的威胁</b> ${st.plan.content.threats.map(esc).join('、')}</div>` : ''}
-      ${reviewHTML(st.plan.review)}
-      <div class="ol-bar"><button class="mini adm" id="pl-apply" ${st.plan.review.issues.some((i) => i.severity === 'major') || !st.plan.planId ? 'disabled' : ''}>✅ 开启第${n}部</button>${app.perms.admin && st.plan.planId ? '<button class="mini" id="pl-force">跳过评审应用</button>' : ''}</div></div>` : ''}`;
-  $('#sq-x', body).onclick = () => { ui.outlinePanel = null; ui.sequelPlan = null; renderOutline(body); };
-  const go = $('#sq-plan', body);
-  go.onclick = async () => {
-    const direction = $('#sq-dir', body).value.trim();
-    if (!direction) { toast('请写一句方向'); return; }
-    const threats = $('#sq-th', body).checked;
-    go.disabled = true;
-    ui.sequelPlan = { direction, threats, plan: null };
-    if (await startJob('sequel', `AI 正在规划第${n}部`, '/api/story/sequel', { direction, threats }, { direction, threats })) renderSequel(body, d); else go.disabled = false;
-  };
-  bindApply(body, '/api/story/sequel/apply', st?.plan, (r) => { ui.sequelPlan = null; ui.outlinePanel = null; toast(`📖 第${r.part}部「${esc(r.title)}」开始了`); renderOutline(body); });
-}

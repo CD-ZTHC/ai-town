@@ -1,4 +1,4 @@
-// 多世界运行时（多世界设计 §6、§13）：世界登记与状态机、世界管理器（按需加载、上限、卸载）、磁盘上限、数据迁移、按世界路由
+// 多世界运行时（多世界设计 §6、§13）：世界登记与状态机、世界管理器（按需加载、上限、卸载）、启用的世界、磁盘用量、按世界路由
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,10 +13,9 @@ const { openDb } = await import('../server/accounts/db.ts');
 const { Accounts } = await import('../server/accounts/index.ts');
 const { WorldRegistry } = await import('../server/worlds/registry.ts');
 const { WorldManager, WorldFullError } = await import('../server/worlds/manager.ts');
-const { migrateLegacy, needsMigration } = await import('../server/worlds/migrate.ts');
 const { officialPack, loadPack, writePack } = await import('../server/worlds/pack.ts');
-const { diskUsage, reclaim } = await import('../server/worlds/disk.ts');
-const { activeDir } = await import('../server/timelines.ts');
+const { diskUsage } = await import('../server/worlds/disk.ts');
+const { enabledOfficial } = await import('../server/worlds/enabled.ts');
 const { createApp } = await import('../server/http/app.ts');
 const { worldPage } = await import('../server/http/pages.ts');
 const { authorize } = await import('../server/accounts/authz.ts');
@@ -70,7 +69,7 @@ function twoWorlds(t: import('node:test').TestContext, { max = 4 } = {}) {
   let now = 1_000_000;
   const manager = new WorldManager({
     data, registry: reg, now: () => now,
-    makeTown: (w, root) => new Town({ dataDir: activeDir(root), worldId: w.id, pack: w.official ? officialPack(w.id) : loadPack(path.join(root, 'pack')), evolution: { dir: path.join(root, 'evolution'), pluginsDir: path.join(root, 'plugins') }, instantTalk: true, pacing: false }),
+    makeTown: (w, root) => new Town({ dataDir: root, worldId: w.id, pack: w.official ? officialPack(w.id) : loadPack(path.join(root, 'pack')), instantTalk: true, pacing: false }),
   });
   t.after(() => { manager.closeAll(); settings._setForTest({}); });
   return { data, reg, manager, advance: (ms: number) => { now += ms; }, ids: made };
@@ -169,58 +168,40 @@ test('下架立即停止运行；暂停的世界不推进时间', (t) => {
   assert.equal(s.town.paused, true);
 });
 
-test('磁盘上限：超过后先回收旧快照（每条时间线留最近 1 个），仍然超限则标记 diskFull，存档照常写入', (t) => {
+test('磁盘用量：加载 / 卸载时统计并记到登记表（快照单独一类），不再按配额拦截存档', (t) => {
   const { manager, reg, data } = twoWorlds(t);
   const root = path.join(data, 'worlds', 'moon-town');
   const snaps = path.join(root, 'snapshots');
   fs.mkdirSync(snaps, { recursive: true });
-  for (let h = 0; h < 6; h++) fs.writeFileSync(path.join(snaps, `d001-${String(h).padStart(2, '0')}.json.gz`), Buffer.alloc(300 * 1024));
-  const tl = path.join(root, 'timelines', 'tl-1', 'snapshots');
-  fs.mkdirSync(tl, { recursive: true });
-  fs.writeFileSync(path.join(tl, 'd001-00.json.gz'), Buffer.alloc(300 * 1024));
-  const u = diskUsage(root);
-  assert.equal(u.snapshots, 6 * 300 * 1024);
-  assert.equal(u.timelines, 300 * 1024);
-  reclaim(root, 0);
-  assert.deepEqual(fs.readdirSync(snaps), ['d001-05.json.gz'], '主时间线留最近的 1 个');
-  assert.equal(fs.readdirSync(tl).length, 1, '分支也至少留 1 个');
-
-  reg.update('moon-town', { quota: { diskMB: 1 } });
-  fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(2 * 1024 * 1024)); // 不可回收的大文件
+  for (let h = 0; h < 3; h++) fs.writeFileSync(path.join(snaps, `d001-${String(h).padStart(2, '0')}.db.gz`), Buffer.alloc(100 * 1024));
+  assert.equal(diskUsage(root).snapshots, 3 * 100 * 1024);
+  fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(2 * 1024 * 1024));
   const h = manager.open('moon-town');
-  assert.equal(h.diskFull, true);
-  assert.equal(h.town.diskFull, true);
   h.town.save();
   assert.ok(fs.existsSync(path.join(root, 'world.db')), '存档照常写入');
   assert.equal(reg.get('moon-town')!.diskBytes > 2 * 1024 * 1024, true);
-  // 官方世界不受限制
-  reg.update('yunxi', { quota: { diskMB: 1 } });
-  assert.equal(manager.checkDisk('yunxi', { force: true })!.full, false);
 });
 
-test('数据迁移：旧的 data/ 存档移到 data/worlds/yunxi/，先备份；迁移后读出的世界与迁移前一致', () => {
-  const data = tmp();
-  const old = new Town({ dataDir: data, instantTalk: true, pacing: false });
-  old.speed = 30;
-  for (let i = 0; i < 40; i++) old.advance(0.5);
-  old.applyWorldOp({ op: 'addItem', args: { id: 'star_shard', name: '星星碎片', emoji: '⭐', desc: '测试' } }, { by: 'admin' });
-  old.save();
-  old.stop();
-  const before = new Town({ dataDir: data, instantTalk: true, pacing: false });
-  const snap = { t: before.t, spec: before.spec, agents: before.agents.map((a) => [a.id, a.x, a.y, a.memories.length]) };
-  before.stop();
-  fs.writeFileSync(path.join(data, 'accounts.db'), 'keep'); // 全站的文件留在原处
-
-  assert.equal(needsMigration(data), true);
-  const r = migrateLegacy(data);
-  assert.ok(r!.moved.includes('world.db') && r!.moved.includes('ops.jsonl'));
-  assert.ok(fs.existsSync(path.join(r!.backup, 'world.db')), '完整备份');
-  assert.ok(!fs.existsSync(path.join(data, 'world.db')));
-  assert.ok(fs.existsSync(path.join(data, 'accounts.db')));
-  assert.equal(needsMigration(data), false, '只迁移一次');
-  const after = new Town({ dataDir: path.join(data, 'worlds', 'yunxi'), instantTalk: true, pacing: false });
-  assert.deepEqual({ t: after.t, spec: after.spec, agents: after.agents.map((a) => [a.id, a.x, a.y, a.memories.length]) }, snap);
-  after.stop();
+test('启用的世界：WORLDS_ENABLED 过滤官方世界包；没启用的世界不进大厅、打不开', async (t) => {
+  assert.deepEqual(enabledOfficial(['yunxi', 'night-watch', 'dawn-march'], ['yunxi']), { ids: ['yunxi'], unknown: [] });
+  assert.deepEqual(enabledOfficial(['yunxi', 'night-watch'], ['yunxi', 'night-watch', 'nope', 'yunxi']), { ids: ['yunxi', 'night-watch'], unknown: ['nope'] });
+  settings._setForTest({ MAX_ACTIVE_WORLDS: 4, PINNED_WORLDS: [] });
+  const reg = new WorldRegistry(openDb(':memory:'));
+  reg.ensureOfficial('yunxi', { title: '云溪镇', summary: '', packHash: 'x', settings: {} });
+  reg.ensureOfficial('night-watch', { title: '夜巡', summary: '', packHash: 'x', settings: {} });
+  const enabled = ['yunxi'];
+  const manager = new WorldManager({
+    data: tmp(), registry: reg, canOpen: (w) => !w.official || enabled.includes(w.id),
+    makeTown: (w, root) => new Town({ dataDir: root, worldId: w.id, pack: officialPack(w.id), instantTalk: true, pacing: false }),
+  });
+  t.after(() => { manager.closeAll(); settings._setForTest({}); });
+  assert.equal(manager.enabled('yunxi'), true);
+  assert.equal(manager.enabled('night-watch'), false);
+  assert.throws(() => manager.open('night-watch'), /不存在/);
+  const { worldsApi } = await import('../server/http/worlds-api.ts');
+  const lobby = await (await worldsApi({ registry: reg, manager }).request('/')).json();
+  assert.deepEqual(lobby.list.map((w: { id: string }) => w.id), ['yunxi'], '大厅只列出启用的世界');
+  assert.equal(reg.get('night-watch')!.status, 'public', '登记与存档保持原样，重新启用即可');
 });
 
 test('路由：/api/w/:world/*、/w/:world/api/*、旧路径 /api/* 映射到默认世界；预览中的世界只有 owner 能看', async (t) => {

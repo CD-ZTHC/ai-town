@@ -1,7 +1,5 @@
 // 查询：推送给前端的快照与各面板的视图
 // 每次推送里居民的一帧（agentFrame）是只依赖显式输入的函数（重构方案 P6 第三步，测试见 test/social-rules.test.ts）；其余视图由 Views mixin 汇总。
-import fs from 'node:fs';
-import path from 'node:path';
 import * as llm from '../llm.ts';
 import { fmtTime, fmtStamp } from '../memory.ts';
 import { publicSpec } from '../kernel/spec.ts';
@@ -16,7 +14,6 @@ import type { Ability, Persona } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 import type { StoryState } from '../story/director.ts';
 
 /** 推送给前端的居民一帧：坐标保留 3 位小数；气泡过了显示时间（now，真实毫秒）就不再下发；满血、没有标记时省略对应字段 */
@@ -36,7 +33,7 @@ export class Views {
   snapshot(this: Town) {
     const now = this.now();
     return {
-      t: this.t, speed: this.speed, paced: this.paced < 1 ? +this.paced.toFixed(2) : null, paused: this.paused, idle: !!this.idle, halted: this.halted || null, weather: this.weather, nightSkip: !!this.nightSkip,
+      t: this.t, speed: this.speed, paced: this.paced < 1 ? +this.paced.toFixed(2) : null, paused: this.paused, idle: !!this.idle, weather: this.weather, nightSkip: !!this.nightSkip,
       agents: this.hasAdventure() ? this.agents.map((a) => ({ ...agentFrame(a, now), ...this.gearView(a) })) : this.agents.map((a) => agentFrame(a, now)),
       convos: [...this.convos.values()].map((c) => ({ id: c.id, a: c.a, b: c.b, state: c.state })),
       entities: [
@@ -50,7 +47,6 @@ export class Views {
       avatars: this.avatars.view(),
       ...(this.fights?.length ? { fights: this.fightsView() } : {}),
       ...(this.hasAdventure() ? { adv: this.adventureView() } : {}),
-      overlay: this.evolved.snapshotExtra(),
       story: { tension: this.story?.now?.value ?? null, arc: this.arcs.active()?.phase || null, vote: this.votes.list.some((v) => v.status !== 'closed') },
     };
   }
@@ -162,11 +158,9 @@ export class Views {
     return { days, avgPerDay: avg, byLabel: llm.stats.byLabel, metrics: this.metricsView() };
   }
 
-  /** 心愿单 + 已生成的需求文档（mise run evolve 写在 data/evolve.json 里） */
-  gapsWithRfc(this: Town) {
-    let rfcs: Record<string, { file?: string }> = {};
-    try { rfcs = JSON.parse(fs.readFileSync(path.join(this.dataDir, 'evolve.json'), 'utf8')).gaps || {}; } catch {}
-    return [...(this.gaps || [])].sort((a, b) => b.count - a.count).map((g) => ({ ...g, status: g.status || 'open', rfc: rfcs[g.id]?.file || null }));
+  /** 心愿单：现有能力做不到的事，按出现次数排 */
+  gapsView(this: Town) {
+    return [...(this.gaps || [])].sort((a, b) => b.count - a.count).map((g) => ({ ...g, status: g.status || 'open' }));
   }
 
   proposalsView(this: Town, key: string | null = null, admin = false) {
@@ -175,7 +169,7 @@ export class Views {
       proposals: ps.list.slice(-20).reverse().map((p) => ps.view(p, key)),
       queue: (this.architectQueue || []).map((q) => ({ intent: q.intent, origin: ps.originText(q.origin) })),
       thinking: Boolean(this.architect?.busy),
-      gaps: admin ? this.gapsWithRfc() : undefined,
+      gaps: admin ? this.gapsView() : undefined,
       requireAdmin: ps.requireAdmin,
       pressure: this.mapPressure?.view() || null,
     };

@@ -5,10 +5,10 @@
 //   tick()     每个世界各自计算「无人观看」时长：先休眠（IDLE_PAUSE_SEC，不推进时间、不调用模型），再卸载（WORLD_UNLOAD_SEC）
 // 常驻世界（PINNED_WORLDS）不休眠、不会被卸载，但计入上限。
 import fs from 'node:fs';
+import path from 'node:path';
 import { WorldHost } from './host.ts';
 import { WorldRegistry } from './registry.ts';
-import { worldRoot } from './migrate.ts';
-import { checkDisk, diskLimit } from './disk.ts';
+import { diskUsage } from './disk.ts';
 import { get as setting } from '../settings/index.ts';
 import type { Town } from '../sim.ts';
 import type { World } from '../types/world.ts';
@@ -25,23 +25,23 @@ export class WorldManager {
   declare registry: WorldRegistry;
   declare makeTownFor: (world: World, root: string) => Town;
   declare onWire: ((world: World, town: Town) => void) | null;
-  declare ownerGrant: (world: World) => { quota?: { diskMB?: number } } | null;
+  declare canOpenWorld: (world: World) => boolean;
   declare now: () => number;
   declare loaded: Map<string, WorldHost>;
   declare lastDiskCheck: Map<string, number>;
   /**
    * data：数据根目录；makeTown：按世界登记项创建 Town（root = data/worlds/<id>/）；
-   * onWire：新 Town 接线时的额外设置（例如决策的终审人）；ownerGrant：世界创建者的 genesis 授予（磁盘上限用）
+   * onWire：新 Town 接线时的额外设置（例如决策的终审人）；canOpen：这个世界现在能不能打开（没启用的官方世界包不能）
    */
-  constructor({ data, registry, makeTown, onWire = null, ownerGrant = () => null, now = () => Date.now() }: {
+  constructor({ data, registry, makeTown, onWire = null, canOpen = () => true, now = () => Date.now() }: {
     data: string; registry: WorldRegistry; makeTown: (world: World, root: string) => Town; onWire?: ((world: World, town: Town) => void) | null;
-    ownerGrant?: (world: World) => { quota?: { diskMB?: number } } | null; now?: () => number;
+    canOpen?: (world: World) => boolean; now?: () => number;
   }) {
     this.data = data;
     this.registry = registry;
     this.makeTownFor = makeTown;
     this.onWire = onWire;
-    this.ownerGrant = ownerGrant;
+    this.canOpenWorld = canOpen;
     this.now = now;
     this.loaded = new Map();
     this.lastDiskCheck = new Map();
@@ -50,14 +50,16 @@ export class WorldManager {
   pinned(): Set<string> { return new Set(setting('PINNED_WORLDS')); }
   isPinned(id: string): boolean { return this.pinned().has(id); }
   get(id: string): WorldHost | null { return this.loaded.get(id) || null; }
-  root(id: string): string { return worldRoot(this.data, id); }
+  root(id: string): string { return path.join(this.data, 'worlds', id); }
+  /** 登记过、可以运行、并且启用了 */
+  enabled(id: string): boolean { const w = this.registry.get(id); return WorldRegistry.runnable(w) && this.canOpenWorld(w!); }
 
   /** 加载（或返回已加载的）世界 */
   open(id: string): WorldHost {
     const hit = this.loaded.get(id);
     if (hit) return hit;
     const w = this.registry.get(id);
-    if (!WorldRegistry.runnable(w)) throw Object.assign(new Error('世界不存在'), { status: 404 });
+    if (!this.enabled(id)) throw Object.assign(new Error('世界不存在'), { status: 404 });
     this.makeRoom();
     const root = this.root(id);
     fs.mkdirSync(root, { recursive: true });
@@ -67,7 +69,6 @@ export class WorldManager {
       makeTown: () => this.makeTownFor(this.registry.get(id) || w!, root),
       onWire: (t) => {
         t.paused = t.paused || this.registry.get(id)?.status === 'paused';
-        t.diskFull = (host as WorldHost | null)?.diskFull || false;
         this.onWire?.(this.registry.get(id) || w!, t);
       },
       idlePauseSec: () => (this.isPinned(id) ? 0 : setting('IDLE_PAUSE_SEC')),
@@ -141,29 +142,19 @@ export class WorldManager {
     }
   }
 
-  /** 统计磁盘（每小时一次，加载 / 卸载时立即）；超限先回收，仍然超限就标记 diskFull */
-  checkDisk(id: string, { force = false }: { force?: boolean } = {}): ReturnType<typeof checkDisk> | null {
+  /** 统计磁盘占用（每小时一次，加载 / 卸载时立即），记在世界登记里给管理面板看 */
+  checkDisk(id: string, { force = false }: { force?: boolean } = {}): ReturnType<typeof diskUsage> | null {
     const last = this.lastDiskCheck.get(id) || 0;
     if (!force && this.now() - last < 3600_000) return null;
     this.lastDiskCheck.set(id, this.now());
-    const w = this.registry.get(id);
-    if (!w) return null;
-    const r = checkDisk(this.root(id), diskLimit(w, this.ownerGrant(w)));
-    this.registry.setDisk(id, r.bytes, r.detail);
-    const h = this.loaded.get(id);
-    if (h) {
-      if (Boolean(h.diskFull) !== r.full) console.log(`[disk] ${id}：${r.full ? '超出磁盘上限，暂停新建时间线、快照与新插件' : '磁盘占用恢复正常'}`);
-      h.diskFull = r.full;
-      if (h.town) h.town.diskFull = r.full;
-    }
+    if (!this.registry.get(id)) return null;
+    const r = diskUsage(this.root(id));
+    this.registry.setDisk(id, r.total, r);
     return r;
   }
 
-  /** 所有用户世界加起来的磁盘占用（字节） */
-  userDiskTotal(): number { return this.registry.list({ official: 0 }).reduce((s, w) => s + (w.diskBytes || 0), 0); }
-
   view() {
-    return [...this.loaded.values()].map((h) => ({ id: h.id, viewers: h.clients.size, idle: Boolean(h.town.idle), pinned: this.isPinned(h.id), day: h.town.day, lastViewer: h.lastViewer, diskFull: Boolean(h.diskFull) }));
+    return [...this.loaded.values()].map((h) => ({ id: h.id, viewers: h.clients.size, idle: Boolean(h.town.idle), pinned: this.isPinned(h.id), day: h.town.day, lastViewer: h.lastViewer }));
   }
 
   closeAll(): void { for (const id of [...this.loaded.keys()]) this.close(id, '服务器停止'); }

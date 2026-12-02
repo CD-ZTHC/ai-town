@@ -9,8 +9,6 @@ export interface WorldSettings {
   rating?: string;
   storyteller?: string;
   mods?: string[];
-  /** 按世界配置的模型服务（world-llm.ts 的 normalizeAi 规范化） */
-  ai?: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- 用户提交的原始配置，由 normalizeAi 逐项裁剪
   aiPaused?: boolean;
   migration?: boolean;
   /** 世界史诗（docs/design/epic-outline.md）：false 时这个世界不写史诗 */
@@ -41,7 +39,6 @@ export interface World {
   official: boolean;
   rating: string;
   packHash: string | null;
-  evolution: boolean;
   settings: WorldSettings;
   quota: WorldQuota;
   diskBytes: number;

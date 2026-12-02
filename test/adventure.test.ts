@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Town as TownT } from '../server/sim.ts';
 import type { GrowthDef, WorldSpec } from '../server/types/spec.ts';
-import type { GenMap } from '../server/genesis/assemble.ts';
 
 const { SETTINGS } = await import('../server/settings/schema.ts');
 for (const k of Object.keys(SETTINGS)) delete process.env[k];
@@ -429,35 +428,4 @@ test('没有 recovery 的旧世界：送诊所的行为不变', (t) => {
   town.sendToClinic(a);
   assert.equal(a.resting, undefined);
   assert.ok(a.schedule.some((e) => e.location === 'clinic' && e.activity === '在诊所休息'));
-});
-
-test('创世的冒险步骤：模型给的队伍、风格、土地拼成相邻地图、远征、野怪与首领，整体通过校验', async () => {
-  const { assembleAdventure } = await import('../server/genesis/adventure.ts');
-  const { checkPack } = await import('../server/genesis/pipeline.ts');
-  const pack = loadPack(path.resolve('worlds/little-red'));
-  const ids = pack.world.personas.map((p: { id: string }) => p.id);
-  const raw = {
-    party: { name: '护送小队', leader: ids[0], members: [ids[1], 'nobody'] },
-    styles: { [ids[0]!]: 'attack', [ids[1]!]: 'heal' },
-    lands: [
-      { id: 'wolf_wood', name: '狼林', biome: 'forest', title: '第一章 狼林', intro: '林子里全是狼', places: [{ id: 'den', kind: 'clearing', name: '狼窝', emoji: '🐺', desc: '狼窝' }, { id: 'rest', kind: 'camp', name: '猎人营地', emoji: '🏕️', desc: '' }],
-        monsters: [{ id: 'wolf', name: '灰狼', emoji: '🐺', bodyPlan: 'beast', palette: { body: '#777777', eyes: 'bad' }, hp: 40, atk: 6 }],
-        boss: { id: 'big_wolf', name: '大灰狼', emoji: '🐺', bodyPlan: 'beast', hp: 400, atk: 12, rage: '大灰狼仰天长嚎' } },
-      { id: 'dark_hill', name: '暗丘', biome: 'nowhere', places: [{ id: 'hill', kind: 'house', name: '山丘' }], monsters: [], boss: { name: '影子', bodyPlan: 'unknown' } },
-    ],
-  };
-  const r = assembleAdventure(raw, pack.world, pack.map as unknown as GenMap);
-  assert.deepEqual(r.errors, []);
-  assert.deepEqual(checkPack(r.world, r.map), [], '拼出来的世界包通过完整校验');
-  assert.equal(r.map.regions.length, pack.map.regions.length + 2);
-  const land2 = r.map.regions.at(-1)!;
-  assert.equal(land2.biome, 'meadow', '不认识的地貌换成默认的');
-  assert.ok(land2.areas[0]!.places.some((p) => p.kind === 'camp'), '没写营地时补一个');
-  assert.equal(r.world.expedition.stages.length, 2);
-  assert.deepEqual(r.world.expedition.stages[0].unlock, ['s2']);
-  assert.equal(r.world.threats.wolf.look.palette.eyes, undefined, '不合法的颜色丢掉');
-  assert.ok(r.world.threats.big_wolf.boss);
-  assert.deepEqual(Object.keys(r.world.parties), ['party']);
-  assert.equal(r.world.personas.find((p: { id: string }) => p.id === ids[0]).plotArmor, true);
-  assert.equal(pack.map.regions.length, r.map.regions.length - 2, '不改原来的地图（在副本上拼）');
 });

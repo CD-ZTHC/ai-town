@@ -1,6 +1,6 @@
-// 存档：保存、每小时快照、读档与旧存档迁移
+// 存档：保存、每小时快照、读档
 // 以 Town 的方法形式挂载（见 sim.js 末尾的 mixin），方法里的 this 就是 Town。
-// 存档在 <数据目录>/world.db（重构方案 P5）：每 20 秒只写变化的部分；升级前的 save.json 在第一次启动时导入，之后改名备份。
+// 存档在 <数据目录>/world.db（重构方案 P5）：每 20 秒只写变化的部分。
 import fs from 'node:fs';
 import path from 'node:path';
 import * as llm from '../llm.ts';
@@ -15,14 +15,14 @@ import type { Persona } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 import { DB_FILE, WorldStore } from '../storage/world-store.ts';
 import { loadState, saveState } from './state.ts';
-import { LEGACY_FILE, backupSave, readSnapshotFile, restoreSnapshotFile } from '../storage/save-io.ts';
+import { backupSave, readSnapshotFile, restoreSnapshotFile } from '../storage/save-io.ts';
 import { SNAP_RE, sortSnapshots } from '../storage/snapshot-name.ts';
+import { get as setting } from '../settings/index.ts';
+import { capDiary } from './util.ts';
 
 const SAVE_VERSION = 2;
-const SNAPSHOT_KEEP = 24; // 保留最近 24 个游戏小时的快照
 
 export class Persistence {
   /** 打开存档数据库（第一次用到时）；数据库损坏时改名留存，换一个新的 */
@@ -50,16 +50,7 @@ export class Persistence {
         return null;
       }
     }
-    // 升级前的存档：读出来，第一次存盘时整体写进数据库，然后把 save.json 改名备份
-    if (!fs.existsSync(this.saveFile)) return null;
-    try {
-      const d = JSON.parse(fs.readFileSync(this.saveFile, 'utf8'));
-      this.legacySave = true;
-      return d;
-    } catch (e) {
-      console.warn('[save] 存档损坏，重新开始：', (e as Error).message);
-      return null;
-    }
+    return null;
   }
 
   save(this: Town) {
@@ -67,20 +58,13 @@ export class Persistence {
     try {
       fs.mkdirSync(this.dataDir, { recursive: true });
       this.worldStore().write(this.saveData());
-      if (this.legacySave) {
-        // 已经完整写进数据库：旧存档改名留作备份（不删除）
-        this.legacySave = false;
-        const bak = `save-imported-${new Date().toISOString().replace(/[:.]/g, '-')}.bak.json`;
-        if (fs.existsSync(this.saveFile)) fs.renameSync(this.saveFile, path.join(this.dataDir, bak));
-        console.log(`[save] 旧存档 ${LEGACY_FILE} 已导入 ${DB_FILE}，原文件备份为 ${bak}`);
-      }
       this.snapshotHourly();
     } catch (e) {
       console.warn('[save] 失败：', (e as Error).message);
     }
   }
 
-  /** 要存盘的全部内容（结构即 SaveV2；工具 export-save 导出的 save.json 也是它） */
+  /** 要存盘的全部内容（结构即 SaveV2） */
   saveData(this: Town) {
     // 临时字段在运行时对象里（sim/runtime.ts），居民对象上只是不可枚举的访问器：展开时自然不包含
     const agents = [...this.agents, ...this.away].map((a) => ({ ...a }));
@@ -91,12 +75,11 @@ export class Persistence {
   }
 
   /**
-   * 每个游戏小时保留一份快照（<数据目录>/snapshots/dNNN-HH.db.gz），供「时光回溯」与分叉使用。
+   * 每个游戏小时保留一份快照（<数据目录>/snapshots/dNNN-HH.db.gz），供「时光回溯」使用。
    * 数据库先 VACUUM INTO 复制一份（同步、很快），再流式压缩（不阻塞主循环）；上一份还没写完时跳过这一次。
    */
   snapshotHourly(this: Town) {
-    // 超出磁盘上限（多世界设计 §6.4）：暂停新快照，存档照常写入
-    if (this.diskFull || this.snapWriting) return;
+    if (this.snapWriting) return;
     const hour = Math.floor(this.t / 60);
     if (this.lastSnapHour === hour) return;
     this.lastSnapHour = hour;
@@ -105,21 +88,14 @@ export class Persistence {
     const base = `d${String(this.day).padStart(3, '0')}-${String(Math.floor(this.minute / 60)).padStart(2, '0')}`;
     const file = path.join(dir, `${base}.db.gz`);
     this.snapWriting = this.worldStore().snapshotTo(file).then(() => {
-      // 同一个整点的旧格式快照（升级前写的）被新的取代
-      for (const ext of ['.json', '.json.gz']) fs.rmSync(path.join(dir, base + ext), { force: true });
       const files = sortSnapshots(fs.readdirSync(dir).filter((f) => SNAP_RE.test(f)));
-      for (const f of files.slice(0, Math.max(0, files.length - SNAPSHOT_KEEP))) fs.rmSync(path.join(dir, f), { force: true });
+      for (const f of files.slice(0, Math.max(0, files.length - setting('SNAPSHOT_KEEP')))) fs.rmSync(path.join(dir, f), { force: true });
     }).catch((e) => console.warn('[save] 快照失败：', (e as Error).message)).finally(() => { this.snapWriting = null; });
   }
 
   load(this: Town, d: SaveData) {
     if (!d) return;
     try {
-      if ((d.v || 1) < SAVE_VERSION) {
-        // v1 → v2：结构兼容，只需补齐新组件（createAgent 已给出默认值）；首次迁移前备份旧存档
-        const bak = backupSave(this.dataDir, `v${d.v || 1}`);
-        console.log(`[save] 旧版存档已备份为 ${bak}，将升级到 v${SAVE_VERSION}`);
-      }
       // 世界状态按 sim/state.ts 的表读（缺失的用初值，结构不对的告警后用初值）
       loadState(this, d);
       this.nextWeatherT = this.t + 60;
@@ -134,18 +110,12 @@ export class Persistence {
         const a = this.byId[saved.id];
         if (!a) continue;
         const p = personas[saved.id];
-        const kit = { inventory: { ...a.inventory }, abilities: [...a.abilities] };
         // 基础人设以世界规格为准；经历带来的变化记录在 growth 里，不会被覆盖
         Object.assign(a, saved, { look: p.look, persona: p.persona, role: p.role, home: p.home, work: p.work });
-        if (!saved.kit) {
-          // 早于 P1 的存档：补发初始物品与能力
-          for (const [k, n] of Object.entries(kit.inventory)) a.inventory[k] = (a.inventory[k] || 0) + n;
-          a.abilities = [...new Set([...(a.abilities || []), ...kit.abilities])];
-          a.kit = 1;
-        }
         a.cooldowns ||= {};
         a.abilities = a.abilities.filter((id) => findAbility(this.spec, id));
         a.visitorChats ||= {};
+        if (Array.isArray(a.diary)) capDiary(a.diary); else a.diary = [];
         delete a.visitorChat;
         Object.assign(a, { chatBusy: false, path: [], dest: null, curKey: null, thinking: 0, thinkingLabel: '', convoId: null, bubble: null, reflecting: false });
         if (a.status === 'walking' || a.status === 'chatting') { a.status = 'idle'; a.locId = null; a.x = Math.round(a.x); a.y = Math.round(a.y); }

@@ -83,7 +83,7 @@ export function accountModal() {
     return;
   }
   const card = openModal(`<h2>👤 ${esc(u.nickname)}</h2>
-    <div class="sub">用户名 <b>${esc(u.username)}</b>${u.role !== 'user' ? ` · ${u.role === 'super' ? '超级管理员' : '管理员'}` : ''}${app.perms.grants?.some((g) => g.cap === 'genesis') ? ' · ✨ 拥有创世权限' : ''}</div>
+    <div class="sub">用户名 <b>${esc(u.username)}</b>${u.role !== 'user' ? ` · ${u.role === 'super' ? '超级管理员' : '管理员'}` : ''}</div>
     <form id="acc-nick" class="chatin"><input name="nickname" maxlength="8" placeholder="新昵称（每 30 天可以改一次）"><button class="send">改昵称</button></form>
     <form id="acc-pw" class="auth-form">
       <label>原密码<input name="old" type="password" autocomplete="current-password"></label>

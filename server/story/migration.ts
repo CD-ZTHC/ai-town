@@ -6,7 +6,7 @@ import * as llm from '../llm.ts';
 import { addMemory } from '../memory.ts';
 import { keywordCheck } from '../guard.ts';
 import { ruleCheck } from '../worldai/canon.ts';
-import { normalizeLook } from '../genesis/assemble.ts';
+import { normalizeLook } from '../kernel/look.ts';
 import { get as setting } from '../settings/index.ts';
 import { MAX_PERSONAS, livingCount } from '../kernel/spec.ts';
 import { reviewRating } from '../kernel/ratings.ts';

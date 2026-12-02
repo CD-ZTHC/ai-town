@@ -7,7 +7,6 @@ import { HttpError } from './util.ts';
 import type { AppEnv, Ctx } from '../types/http.ts';
 import type { Accounts } from '../accounts/index.ts';
 import type { AuditEntry } from '../types/account.ts';
-import type { World } from '../types/world.ts';
 import type { WorldRegistry } from '../worlds/registry.ts';
 import type { WorldManager } from '../worlds/manager.ts';
 import type { SettingKey } from '../settings/index.ts';
@@ -28,10 +27,9 @@ export interface AdminDeps {
   manager?: WorldManager;
   registry?: WorldRegistry;
   llmView?: () => object;
-  engineStatus?: () => object | null;
   memory?: () => object;
-  siteCredentials?: Hono<AppEnv>;
-  aiSummary?: (w: World) => object | null;
+  /** 启用的官方世界包（WORLDS_ENABLED 过滤后） */
+  enabledWorlds?: () => string[];
   [k: string]: unknown;
 }
 
@@ -100,16 +98,8 @@ export function adminApi(deps: AdminDeps): Hono<AppEnv> {
   api.get('/users', (c) => c.json({ total: acc().count(), list: acc().list({ q: String(c.req.query('q') || '').slice(0, 40), offset: Number(c.req.query('offset') || 0) }) }));
   api.get('/users/:id', (c) => {
     const u = userOr404(c.req.param('id'));
-    return c.json({ ...u, grants: accounts!.grantsOf(u.id), sessions: accounts!.sessionsOf(u.id), audit: accounts!.auditLog({ actor: u.id, limit: 30 }) });
+    return c.json({ ...u, sessions: accounts!.sessionsOf(u.id), audit: accounts!.auditLog({ actor: u.id, limit: 30 }) });
   });
-  api.post('/users/:id/grants', (c) => {
-    const b = c.get('body');
-    const u = userOr404(c.req.param('id'));
-    const quota = b.quota && typeof b.quota === 'object' ? b.quota : {};
-    const expiresAt = b.expiresAt ? Date.parse(b.expiresAt) || Number(b.expiresAt) || null : null;
-    return c.json({ ok: true, grant: accounts!.setGrant(u.id, { cap: String(b.cap || ''), quota, expiresAt, note: String(b.note || '') }, actor(c)) });
-  });
-  api.delete('/users/:id/grants/:cap', (c) => c.json({ ok: acc().revokeGrant(c.req.param('id'), c.req.param('cap'), actor(c)) }));
   api.post('/users/:id/disable', (c) => { acc().setDisabled(c.req.param('id'), true, actor(c), String(c.get('body').reason || '')); return c.json({ ok: true }); });
   api.post('/users/:id/enable', (c) => { acc().setDisabled(c.req.param('id'), false, actor(c)); return c.json({ ok: true }); });
   api.post('/users/:id/reset-link', (c) => c.json({ ok: true, token: acc().createResetToken(userOr404(c.req.param('id')).id, actor(c)) }));
@@ -124,17 +114,18 @@ export function adminApi(deps: AdminDeps): Hono<AppEnv> {
   api.get('/worlds', (c) => {
     const status = c.req.query('status') || null;
     const running = new Map((deps.manager?.view() || []).map((w) => [w.id, w]));
-    const list = reg().list({ status }).map((w) => {
-      const grant = w.ownerId && accounts ? accounts.grant(w.ownerId, 'genesis') : null;
-      const limitMB = w.official ? null : w.quota?.diskMB ?? grant?.quota?.diskMB ?? settings.get('WORLD_DISK_MB');
-      return { ...w, owner: w.ownerId ? accounts?.get(w.ownerId)?.nickname || w.ownerId : null, runtime: running.get(w.id) || null, diskLimitMB: limitMB, ai: deps.aiSummary?.(w) || null };
-    }).sort((a, b) => b.diskBytes - a.diskBytes);
-    return c.json({ list, running: running.size, max: settings.get('MAX_ACTIVE_WORLDS') });
+    const enabled = new Set(deps.enabledWorlds?.() || []);
+    const pinned = new Set(settings.get('PINNED_WORLDS'));
+    const list = reg().list({ status }).map((w) => ({
+      ...w, owner: w.ownerId ? accounts?.get(w.ownerId)?.nickname || w.ownerId : null, runtime: running.get(w.id) || null,
+      enabled: !w.official || enabled.has(w.id), pinned: pinned.has(w.id),
+    })).sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.diskBytes - a.diskBytes);
+    return c.json({ list, running: running.size, max: settings.get('MAX_ACTIVE_WORLDS'), enabled: [...enabled], pinned: [...pinned] });
   });
   api.post('/worlds/:id/quota', (c) => {
     const b = c.get('body');
     const q: Record<string, number | undefined> = {};
-    for (const k of ['dailyWorldTokens', 'diskMB']) if (b[k] !== undefined) q[k] = b[k] === null || b[k] === '' ? undefined : Math.max(0, Number(b[k]) || 0);
+    for (const k of ['dailyWorldTokens']) if (b[k] !== undefined) q[k] = b[k] === null || b[k] === '' ? undefined : Math.max(0, Number(b[k]) || 0);
     const w = reg().update(c.req.param('id'), { quota: q });
     deps.manager?.checkDisk(w.id, { force: true });
     deps.audit?.({ actor: actor(c), action: 'world.quota', target: w.id, detail: q });
@@ -190,21 +181,11 @@ export function adminApi(deps: AdminDeps): Hono<AppEnv> {
     return c.json({ ok: Boolean(n) });
   });
 
-  // ---------- 进化（§9）：引擎状态与全部任务；运行中的世界各自的 AI 插件 ----------
-  api.get('/evolution', (c) => {
-    const worlds = [...(deps.manager?.loaded.values() || [])].map((h) => ({
-      id: h.id, title: deps.registry?.get(h.id)?.title || h.id,
-      plugins: h.town.evolved.view(true).plugins,
-      pending: h.town.decisions.list.filter((d: { kind: string; status: string }) => d.kind === 'plugin' && d.status === 'waiting').length,
-    }));
-    return c.json({ engine: deps.engineStatus?.() || null, worlds });
-  });
-
   // ---------- 概览 ----------
   api.get('/overview', (c) => {
     const view = deps.manager?.view() || [];
     const openReports = deps.registry ? (reg().db.prepare('SELECT COUNT(*) AS n FROM reports WHERE handled_at IS NULL').get() as { n: number }).n : 0;
-    const alerts = accounts ? accounts.auditLog({ limit: 200 }).filter((a) => /^(world\.(unlisted|suspend|sample-hit|publish-rejected)|settings\.rollback|disk\.full|genesis\.failed|admin\.token|memory\.high)/.test(a.action)).slice(0, 12) : [];
+    const alerts = accounts ? accounts.auditLog({ limit: 200 }).filter((a) => /^(world\.(unlisted|suspend)|settings\.rollback|admin\.token|memory\.high)/.test(a.action)).slice(0, 12) : [];
     const rb = settings.lastRollback();
     return c.json({
       online: view.reduce((s, w) => s + w.viewers, 0), running: view, max: settings.get('MAX_ACTIVE_WORLDS'),
@@ -215,9 +196,6 @@ export function adminApi(deps: AdminDeps): Hono<AppEnv> {
   });
 
   api.post('/worlds/:id/unload', (c) => c.json({ ok: Boolean(deps.manager?.close(c.req.param('id'), '管理员卸载')) }));
-
-  // ---------- 站点凭据（按世界配置模型服务设计 §9.3）：只给官方世界用 ----------
-  if (deps.siteCredentials) api.route('/llm-credentials', deps.siteCredentials);
 
   // ---------- 调度（§7.6）----------
   api.get('/llm', (c) => c.json(deps.llmView ? deps.llmView() : {}));

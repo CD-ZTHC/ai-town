@@ -93,12 +93,12 @@ echo "▶ 停止旧版本（会先存档）"
 stop "$DIR"
 # 存档备份（只保留最近 5 份）
 mkdir -p "$(dirname "$DIR")/ai-town-backups"
-# 连同 AI 插件一起备份：新版本首次启动会把旧目录迁移到 data/worlds/<世界>/，回滚时要从这份备份恢复
+# 新版本首次启动可能迁移存档结构，回滚时要从这份备份恢复
 BACKUP="$(dirname "$DIR")/ai-town-backups/data-$TS.tgz"
-tar -czf "$BACKUP" -C "$DIR" data $( [ -d "$DIR/plugins/evolved" ] && echo plugins/evolved )
+tar -czf "$BACKUP" -C "$DIR" data
 ls -t "$(dirname "$DIR")"/ai-town-backups/data-*.tgz | tail -n +6 | xargs -r rm -f
 # 运行时产生、不在 git 里的东西：挪进新目录
-for f in data data.* plugins/evolved spec/mods/local .env.bak-* server.log*; do
+for f in data data.* spec/mods/local .env.bak-* server.log*; do
   for src in "$DIR"/$f; do
     [ -e "$src" ] || continue
     rel=${src#"$DIR"/}
@@ -123,8 +123,8 @@ else
   echo "✖ 新版本没有正常响应，切回旧版本"
   if [ "$MODE" = systemd ]; then journalctl -u ai-town -n 30 --no-pager || true; else tail -30 "$DIR/server.log" || true; fi
   stop "$DIR"
-  # 存档与插件从部署前的备份恢复（新版本可能已经把它们迁移成了新的目录结构）
-  rm -rf "$DIR/data" "$DIR/plugins/evolved"
+  # 存档从部署前的备份恢复（新版本可能已经把它们迁移成了新的目录结构）
+  rm -rf "$DIR/data"
   tar -xzf "$BACKUP" -C "$OLD"
   [ "$MODE" = systemd ] && chown -R aitown:aitown "$OLD/data"
   for f in data.* spec/mods/local .env.bak-*; do

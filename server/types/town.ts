@@ -29,7 +29,6 @@ export interface TownOptions {
   pacing?: boolean;
   /** 测试可注入：本世界在模型队列里的积压 */
   queueSize?: (() => number) | null;
-  embedder?: import('../embeddings.ts').Embedder | null;
   worldId?: string;
   /** 世界包；不传时是官方世界云溪镇 */
   pack?: import('./world.ts').Pack | null;
@@ -37,8 +36,6 @@ export interface TownOptions {
   worldSettings?: Record<string, any> | null; // eslint-disable-line @typescript-eslint/no-explicit-any
   mods?: string[];
   modsDir?: string;
-  /** AI 插件（自主演化）的目录等 */
-  evolution?: Record<string, unknown>;
   now?: () => number;
   /** 只给威胁与迁徙系统用的随机数（测试用来固定它们的掷骰） */
   random?: () => number;

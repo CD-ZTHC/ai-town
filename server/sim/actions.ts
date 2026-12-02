@@ -13,7 +13,6 @@ import type { Persona, WorldSpec } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { EffectArgs, Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 
 // ---------- 规则（只依赖显式输入） ----------
 /** 校验并规范化模型给出的行动；不合法返回 undefined（该条日程照常执行，只是没有行动）。hostile：这个世界里有没有人会动手 */

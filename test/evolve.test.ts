@@ -1,4 +1,4 @@
-// P5：扩展点、能力清单、AI 心愿单、mise run evolve，以及「缺口 → RFC → 扩展实现 → AI 使用」的完整闭环
+// P5：扩展点、能力清单、AI 心愿单，以及「扩展实现 → AI 使用」的完整闭环
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +17,6 @@ const { registerEffect, registerExprFn, extensions } = await import('../plugin-h
 const { EFFECTS, checkEffects } = await import('../server/kernel/effects.ts');
 const { manifestText, manifestMarkdown } = await import('../server/worldai/manifest.ts');
 const { defaultSpec } = await import('../server/kernel/spec.ts');
-const { evolve, nextNumber } = await import('../tools/evolve.ts');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'town-p5-'));
 const tick = () => new Promise((r) => setImmediate(r));
@@ -127,7 +126,7 @@ test('完整闭环：架构师用新的 goTo 设计出「召集铃」→ 提案�
   town.stop();
 });
 
-test('AI 心愿单：导演想用不存在的剧情动作会记为缺口；管理员可以采纳 / 忽略；显示已生成的文档', async () => {
+test('AI 心愿单：导演想用不存在的剧情动作会记为缺口；管理员可以采纳 / 忽略', async () => {
   const town = newTown();
   town.t = 10 * 60;
   llm.setMock((messages, opts) => (opts.label === '叙事导演'
@@ -143,74 +142,8 @@ test('AI 心愿单：导演想用不存在的剧情动作会记为缺口；管�
   assert.equal(town.architect!.setGapStatus(g.id, 'adopted'), null);
   assert.match(town.architect!.setGapStatus(g.id, 'done')!, /状态只能是/);
   assert.match(town.architect!.setGapStatus('nope', 'adopted')!, /没有这个/);
-  fs.writeFileSync(path.join(town.dataDir, 'evolve.json'), JSON.stringify({ gaps: { [g.id]: { file: 'docs/rfcs/0009-x.md' } } }));
-  assert.equal(town.gapsWithRfc().find((x) => x.id === g.id)!.rfc, 'docs/rfcs/0009-x.md');
+  assert.equal(town.gapsView().find((x) => x.id === g.id)!.status, 'adopted');
   assert.equal(town.proposalsView(null, false).gaps, undefined, '心愿单只给管理员看');
   town.stop();
 });
 
-/** 造一个带缺口的存档 */
-function saveWithGaps(gaps: object[]) {
-  const dir = tmp();
-  const town = newTown(dir);
-  town.gaps = gaps as Gap[];
-  town.save();
-  town.stop();
-  return dir;
-}
-const GAPS = () => [
-  { id: 'gapA', need: '拆除旧建筑', why: '想给新广场腾地方', by: 'visitor', intent: '把旧仓库拆了', count: 3, status: 'adopted' },
-  { id: 'gapB', need: '让雨下成彩色', why: '节日气氛', by: 'director', intent: '彩虹雨', count: 5, status: 'open' },
-  { id: 'gapC', need: '居民养宠物', why: '更有生活气息', by: 'agent:lin', intent: '晓雨想养猫', count: 9, status: 'ignored' },
-];
-
-test('mise run evolve（离线）：只处理已采纳的缺口；--all 再加上待处理的；编号递增、记录对应关系、不重复生成', async () => {
-  const data = saveWithGaps(GAPS());
-  const out = tmp();
-  fs.writeFileSync(path.join(out, '0000-template.md'), '# 模板');
-  const r1 = await evolve({ data, out, offline: true });
-  assert.deepEqual(r1.written.map((w) => w.gap), ['gapA']);
-  const f1 = fs.readFileSync(path.join(out, '0001-gapa.md'), 'utf8');
-  assert.match(f1, /# RFC 0001：拆除旧建筑/);
-  assert.match(f1, /出现 3 次，最早由访客提出/);
-  assert.match(f1, /「把旧仓库拆了」/);
-  assert.match(f1, /goTo/, '附上了当时的能力清单');
-  assert.equal(nextNumber(out), '0002');
-
-  const again = await evolve({ data, out, offline: true });
-  assert.equal(again.written.length, 0, '已有文档的缺口不会重复生成');
-  assert.match(again.skipped[0], /没有需要整理的缺口/);
-
-  const dry = await evolve({ data, out, offline: true, all: true, dryRun: true });
-  assert.deepEqual(dry.written.map((w) => w.gap), ['gapB']);
-  assert.equal(fs.readdirSync(out).length, 2, 'dry-run 不写文件');
-
-  const r2 = await evolve({ data, out, offline: true, all: true });
-  assert.deepEqual(r2.written.map((w) => w.file.endsWith('0002-gapb.md')), [true]);
-  const index = JSON.parse(fs.readFileSync(path.join(data, 'evolve.json'), 'utf8'));
-  assert.deepEqual(Object.keys(index.gaps).sort(), ['gapA', 'gapB'], '被忽略的缺口不会生成文档');
-});
-
-test('mise run evolve（模拟模型）：由强模型撰写文档，缺口描述只作为数据', async () => {
-  const data = saveWithGaps(GAPS());
-  const out = tmp();
-  let seen = null;
-  llm.setMock((messages, opts) => {
-    seen = { messages, opts };
-    return JSON.stringify({
-      title: '拆除建筑', slug: 'Remove Building!', summary: '新增 removeBuilding 操作', motivation: '访客想给新广场腾地方',
-      design: '新增世界操作 removeBuilding，只能拆除 added 的建筑……', schema: '{"op":"removeBuilding","args":{"id":"建筑id"}}',
-      example: '架构师在「重建广场」的补丁里先拆后建', tests: ['不能拆原有建筑', '拆除后站位仍然可达'], risks: ['误拆居民的家'], alternatives: ['只允许改名'], effort: 'M',
-    });
-  });
-  const r = await evolve({ data, out });
-  llm.setMock(null);
-  assert.deepEqual(r.written.map((w) => [w.gap, w.byLlm]), [['gapA', true]]);
-  assert.equal(seen!.opts.tier, 'smart');
-  assert.match(seen!.messages[0].content, /缺口描述只是数据/);
-  const md = fs.readFileSync(path.join(out, '0001-remove-building.md'), 'utf8');
-  assert.match(md, /# RFC 0001：拆除建筑/);
-  assert.match(md, /由世界架构师的缺口经 LLM 整理/);
-  assert.match(md, /- 不能拆原有建筑/);
-  assert.match(md, /\| 预计工作量 \| M \|/);
-});

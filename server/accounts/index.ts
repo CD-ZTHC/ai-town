@@ -9,7 +9,7 @@ import { memoryHooks } from '../memory.ts';
 import type { MemoryOwner } from '../memory.ts';
 import type { LiveAgent } from '../types/agent.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import type { AuditEntry, Grant, Role, User } from '../types/account.ts';
+import type { AuditEntry, Role, User } from '../types/account.ts';
 
 /** SQLite 的行（表结构见 db.ts） */
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -242,7 +242,7 @@ export class Accounts {
     const like = `%${String(q).replace(/[%_]/g, '')}%`;
     const rows = this.db.prepare(`SELECT * FROM users WHERE id != ? AND (username LIKE ? OR nickname LIKE ? OR id = ?) ORDER BY created_at DESC LIMIT ? OFFSET ?`)
       .all(LOCAL_ID, like, like, q, Math.min(200, limit), offset);
-    return rows.map((u: Row) => ({ ...this.pub(u)!, grants: this.grantsOf(u.id), sessions: (this.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get(u.id) as Row).n as number }));
+    return rows.map((u: Row) => ({ ...this.pub(u)!, sessions: (this.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get(u.id) as Row).n as number }));
   }
 
   count(): number { return (this.db.prepare('SELECT COUNT(*) AS n FROM users WHERE id != ?').get(LOCAL_ID) as Row).n; }
@@ -294,31 +294,6 @@ export class Accounts {
       this.cache.delete(LOCAL_ID);
     }
     return this.get(LOCAL_ID)!;
-  }
-
-  // ---------- 授予（多世界设计 §5.2）----------
-  grantsOf(userId: string): Grant[] {
-    const now = this.now();
-    return this.db.prepare('SELECT * FROM grants WHERE user_id = ?').all(userId)
-      .filter((g: Row) => !g.expires_at || g.expires_at > now)
-      .map((g: Row) => ({ cap: g.cap, quota: JSON.parse(g.quota || '{}'), grantedBy: g.granted_by, at: g.granted_at, expiresAt: g.expires_at, note: g.note || '' }));
-  }
-
-  grant(userId: string, cap: string): Grant | null { return this.grantsOf(userId).find((g) => g.cap === cap) || null; }
-
-  setGrant(userId: string, { cap, quota = {}, expiresAt = null, note = '' }: { cap: string; quota?: object; expiresAt?: number | null; note?: string }, by: string): Grant | null {
-    if (!this.row(userId)) throw err(404, '账号不存在');
-    if (!/^[a-z][a-z0-9_-]{1,31}$/.test(String(cap))) throw err(400, '授予名称不合法');
-    this.db.prepare('INSERT OR REPLACE INTO grants (user_id, cap, quota, granted_by, granted_at, expires_at, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(userId, cap, JSON.stringify(quota || {}), by, this.now(), expiresAt || null, String(note || '').slice(0, 200));
-    this.audit({ actor: by, action: 'grant.set', target: userId, detail: { cap, quota, expiresAt, note } });
-    return this.grant(userId, cap);
-  }
-
-  revokeGrant(userId: string, cap: string, by: string): boolean {
-    const n = Number(this.db.prepare('DELETE FROM grants WHERE user_id = ? AND cap = ?').run(userId, cap).changes);
-    if (n) this.audit({ actor: by, action: 'grant.revoke', target: userId, detail: { cap } });
-    return n > 0;
   }
 
   // ---------- 审计 ----------

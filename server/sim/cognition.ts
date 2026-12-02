@@ -3,7 +3,7 @@
 import * as llm from '../llm.ts';
 import { addMemory, retrieve, fmtTime, fmtStamp, condenseCandidate, replaceWithSummary, ruleSummary } from '../memory.ts';
 import { useAbility } from '../kernel/abilities.ts';
-import { clampStr } from './util.ts';
+import { capDiary, clampStr } from './util.ts';
 import { renderRefs } from '../accounts/refs.ts';
 import type { Town } from '../sim.ts';
 import type { CurEntry, LiveAgent, ScheduleEntry } from '../types/agent.ts';
@@ -13,7 +13,6 @@ import type { ChatMessage } from '../types/llm.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 import { SCHEMAS } from '../llm-schemas.ts';
 
 const CONDENSE_AT = 300; // 记忆超过这么多条时，每晚整理一天的琐事
@@ -45,18 +44,14 @@ export class Cognition {
     return `姓名：${a.name}，${a.age}岁，${a.role}。\n性格：${a.persona}${growth ? `\n成长经历：${growth}` : ''}\n当前目标：${a.goal}\n心情：${a.mood.text}；状态：${status}${beliefs ? `\n相信：${beliefs}` : ''}${origin}${this.darkPersonaBlock(a)}\n人际关系：${rel || '暂无'}`;
   }
 
-  memBlock(this: Town, a: LiveAgent, query: string, k = 10, opts: RetrieveOptions | undefined = undefined) {
-    const ms = retrieve(a, query, this.t, k, opts);
+  memBlock(this: Town, a: LiveAgent, query: string, k = 10) {
+    const ms = retrieve(a, query, this.t, k);
     return ms.length ? ms.map((m) => `- [${fmtStamp(m.t)}] ${renderRefs(m.text)}`).join('\n') : '- （暂无）';
   }
 
-  /** 提示词里的「相关记忆」：配置了 embedding 时先补齐向量（有超时），再按双字组 + 语义检索；没配置时等同 memBlock */
-  async recall(this: Town, a: LiveAgent, query: string, k = 10) {
-    const e = this.embedder;
-    if (!e?.enabled) return this.memBlock(a, query, k);
-    await e.ensure([query, ...a.memories.map((m) => m.text)]);
-    const qvec = e.vec(query);
-    return this.memBlock(a, query, k, qvec ? { qvec, vecOf: (m) => e.vec(m.text) } : undefined);
+  /** 提示词里的「相关记忆」（双字组检索） */
+  recall(this: Town, a: LiveAgent, query: string, k = 10): string {
+    return this.memBlock(a, query, k);
   }
 
   /**
@@ -186,6 +181,7 @@ ${recent}
       const text = clampStr(res.diary, 400);
       if (!text) return;
       a.diary.push({ day: this.day, text });
+      capDiary(a.diary);
       addMemory(a, { t: this.t, type: 'diary', text: `日记：${text.slice(0, 100)}`, importance: 5 });
       this.log('diary', `${a.name} 写下了第${this.day}天的日记`, { agents: [a.id] });
     } catch (err) {

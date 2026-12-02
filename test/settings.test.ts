@@ -82,6 +82,22 @@ test('启动时导入：还没保存过的环境变量写进设置文件；之�
   assert.ok(JSON.parse(fs.readFileSync(f, 'utf8')).seeded.includes('MODEL'));
 });
 
+test('已删除的设置项：保存的值不再读取，下次保存时从文件里去掉；旧功能的环境变量会被列出来', (t) => {
+  const dir = tmp();
+  t.after(() => settings._setForTest({}));
+  const f = path.join(dir, 'settings.json');
+  fs.writeFileSync(f, JSON.stringify({ current: 1, seeded: [], versions: [{ v: 1, at: '', by: 'x', note: '', changed: [], good: true, values: { MODEL: 'm1', EVOLVE: 'auto', GENESIS_MAX_WORLDS: 3 } }] }));
+  settings.load({ dataDir: dir });
+  assert.equal(settings.get('MODEL'), 'm1');
+  assert.ok(!('EVOLVE' in settings.exportValues()), '已删除的项不出现在导出里');
+  settings.save({ LLM_CONCURRENCY: 2 });
+  const saved = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const cur = saved.versions.find((v: { v: number }) => v.v === saved.current).values;
+  assert.deepEqual(Object.keys(cur).sort(), ['LLM_CONCURRENCY', 'MODEL']);
+  assert.ok(saved.versions.some((v: { values: Record<string, unknown> }) => v.values.EVOLVE === 'auto'), '旧版本原样保留');
+  assert.deepEqual(settings.retiredEnv({ EVOLVE: 'auto', EMBED_MODEL: 'x', SECRETS_KEY: 'k', MODEL: 'm', PATH: '/bin' }), ['EMBED_MODEL', 'EVOLVE', 'SECRETS_KEY']);
+});
+
 test('保存：按声明校验，写错的值被拒绝；启动必需的项只能用环境变量；文件以 0600 写入', (t) => {
   const dir = tmp();
   settings.load({ dataDir: dir });
@@ -134,8 +150,8 @@ test('restart 类设置：保存后提示需要重启', (t) => {
   settings.load({ dataDir: tmp() });
   t.after(() => settings._setForTest({}));
   assert.deepEqual(settings.pendingRestart(), []);
-  const r = settings.save({ EMBED_MODEL: 'embedding-3', MAX_CLIENTS: 50 });
-  assert.deepEqual(r.restart, ['EMBED_MODEL']);
+  const r = settings.save({ HEAP_SNAPSHOT: false, MAX_CLIENTS: 50 });
+  assert.deepEqual(r.restart, ['HEAP_SNAPSHOT']);
 });
 
 test('启动失败自动回退：只回退没有被标记为正常的版本', () => {
