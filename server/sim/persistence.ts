@@ -19,9 +19,10 @@ import { DB_FILE, WorldStore } from '../storage/world-store.ts';
 import { loadState, saveState } from './state.ts';
 import { backupSave, readSnapshotFile, restoreSnapshotFile } from '../storage/save-io.ts';
 import { SNAP_RE, sortSnapshots } from '../storage/snapshot-name.ts';
+import { get as setting } from '../settings/index.ts';
+import { capDiary } from './util.ts';
 
 const SAVE_VERSION = 2;
-const SNAPSHOT_KEEP = 24; // 保留最近 24 个游戏小时的快照
 
 export class Persistence {
   /** 打开存档数据库（第一次用到时）；数据库损坏时改名留存，换一个新的 */
@@ -74,11 +75,10 @@ export class Persistence {
   }
 
   /**
-   * 每个游戏小时保留一份快照（<数据目录>/snapshots/dNNN-HH.db.gz），供「时光回溯」与分叉使用。
+   * 每个游戏小时保留一份快照（<数据目录>/snapshots/dNNN-HH.db.gz），供「时光回溯」使用。
    * 数据库先 VACUUM INTO 复制一份（同步、很快），再流式压缩（不阻塞主循环）；上一份还没写完时跳过这一次。
    */
   snapshotHourly(this: Town) {
-    // 超出磁盘上限（多世界设计 §6.4）：暂停新快照，存档照常写入
     if (this.snapWriting) return;
     const hour = Math.floor(this.t / 60);
     if (this.lastSnapHour === hour) return;
@@ -89,7 +89,7 @@ export class Persistence {
     const file = path.join(dir, `${base}.db.gz`);
     this.snapWriting = this.worldStore().snapshotTo(file).then(() => {
       const files = sortSnapshots(fs.readdirSync(dir).filter((f) => SNAP_RE.test(f)));
-      for (const f of files.slice(0, Math.max(0, files.length - SNAPSHOT_KEEP))) fs.rmSync(path.join(dir, f), { force: true });
+      for (const f of files.slice(0, Math.max(0, files.length - setting('SNAPSHOT_KEEP')))) fs.rmSync(path.join(dir, f), { force: true });
     }).catch((e) => console.warn('[save] 快照失败：', (e as Error).message)).finally(() => { this.snapWriting = null; });
   }
 
@@ -115,6 +115,7 @@ export class Persistence {
         a.cooldowns ||= {};
         a.abilities = a.abilities.filter((id) => findAbility(this.spec, id));
         a.visitorChats ||= {};
+        if (Array.isArray(a.diary)) capDiary(a.diary); else a.diary = [];
         delete a.visitorChat;
         Object.assign(a, { chatBusy: false, path: [], dest: null, curKey: null, thinking: 0, thinkingLabel: '', convoId: null, bubble: null, reflecting: false });
         if (a.status === 'walking' || a.status === 'chatting') { a.status = 'idle'; a.locId = null; a.x = Math.round(a.x); a.y = Math.round(a.y); }

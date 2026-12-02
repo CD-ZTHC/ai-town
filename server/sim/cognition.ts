@@ -3,7 +3,7 @@
 import * as llm from '../llm.ts';
 import { addMemory, retrieve, fmtTime, fmtStamp, condenseCandidate, replaceWithSummary, ruleSummary } from '../memory.ts';
 import { useAbility } from '../kernel/abilities.ts';
-import { clampStr } from './util.ts';
+import { capDiary, clampStr } from './util.ts';
 import { renderRefs } from '../accounts/refs.ts';
 import type { Town } from '../sim.ts';
 import type { CurEntry, LiveAgent, ScheduleEntry } from '../types/agent.ts';
@@ -181,6 +181,7 @@ ${recent}
       const text = clampStr(res.diary, 400);
       if (!text) return;
       a.diary.push({ day: this.day, text });
+      capDiary(a.diary);
       addMemory(a, { t: this.t, type: 'diary', text: `日记：${text.slice(0, 100)}`, importance: 5 });
       this.log('diary', `${a.name} 写下了第${this.day}天的日记`, { agents: [a.id] });
     } catch (err) {

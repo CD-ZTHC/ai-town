@@ -123,6 +123,7 @@ export const SETTINGS = {
   PINNED_WORLDS: { group: 'worlds', ...list(), default: ['yunxi'], apply: 'live', label: '常驻世界', help: '不休眠、不会被卸载，但计入上限；逗号分隔' },
   DEFAULT_WORLD: { group: 'worlds', ...str(32), default: 'yunxi', apply: 'live', label: '默认世界', help: '旧路径 /api/* 映射到的世界' },
   WORLD_DAILY_TOKENS: { group: 'worlds', ...int(0, 1e10), default: 150000, apply: 'live', label: '非常驻世界的每日 token 额度', help: '常驻世界只受全站预算约束；管理员也可以在「世界」页给单个世界设额度' },
+  SNAPSHOT_KEEP: { group: 'worlds', ...int(1, 240), default: 24, apply: 'live', label: '每个世界保留几份快照', help: '每个游戏小时一份（时光回溯用），超出的从最旧的开始删除' },
   WORLD_UNLOAD_SEC: { group: 'worlds', ...int(10, 864000), default: 600, apply: 'live', label: '休眠多久后存盘卸载（秒）' },
   MIGRATION: { group: 'worlds', ...bool(), default: true, apply: 'live', label: '人员流动', help: '世界会自己来新人、有人出门远行再回来；每个世界还可以在世界设置里单独关闭' },
   EPIC: { group: 'worlds', ...oneOf(['on', 'off']), default: 'on', apply: 'live', label: '世界史诗', help: '每个世界把发生的事续写成分章节的小说（每章一次 smart 调用，另有一次大纲维护）；每个世界还可以在世界设置里单独关闭' },
