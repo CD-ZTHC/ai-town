@@ -12,21 +12,43 @@ export interface MemoryOwner {
 }
 
 const PUNCT = /[\s，。！？、；：“”‘’（）《》…—\-,.!?;:'"()[\]{}~·]/g;
+const EMPTY_GRAMS = new Uint32Array(0);
 
-function bigrams(text: unknown): Set<string> {
+/**
+ * 去重后的双字组，按码点对排序。
+ * 每个双字组收成一个 uint32（高 16 位 + 低 16 位），和原先的字符串集合一一对应，没有碰撞；
+ * 检索时用归并数交集，不必为每个二字组分配一个字符串。
+ */
+function gramCodes(text: unknown): Uint32Array {
   const s = String(text).replace(PUNCT, '');
-  const set = new Set<string>();
-  for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
-  return set;
+  const n = s.length - 1;
+  if (n <= 0) return EMPTY_GRAMS;
+  const tmp = new Uint32Array(n);
+  for (let i = 0; i < n; i++) tmp[i] = (s.charCodeAt(i) << 16) | s.charCodeAt(i + 1);
+  tmp.sort();
+  let w = 1;
+  for (let i = 1; i < n; i++) if (tmp[i] !== tmp[w - 1]) tmp[w++] = tmp[i]!;
+  return w === n ? tmp : tmp.slice(0, w);
+}
+
+/** 两段已排序双字组的交集大小 */
+function overlap(a: Uint32Array, b: Uint32Array): number {
+  let i = 0, j = 0, hit = 0;
+  const an = a.length, bn = b.length;
+  while (i < an && j < bn) {
+    const av = a[i]!, bv = b[j]!;
+    if (av === bv) { hit++; i++; j++; }
+    else if (av < bv) i++;
+    else j++;
+  }
+  return hit;
 }
 
 /** 两段文本的双字组相似度（0~1），供记忆检索、设定检索与能力缺口去重共用 */
 export function similarity(a: unknown, b: unknown): number {
-  const x = bigrams(a), y = bigrams(b);
-  if (!x.size || !y.size) return 0;
-  let hit = 0;
-  for (const g of x) if (y.has(g)) hit++;
-  return hit / Math.sqrt(x.size * y.size);
+  const x = gramCodes(a), y = gramCodes(b);
+  if (!x.length || !y.length) return 0;
+  return overlap(x, y) / Math.sqrt(x.length * y.length);
 }
 
 export const MEMORY_CAP = 400;
@@ -107,11 +129,11 @@ function compactOldestDay(agent: MemoryOwner, justAdded: Memory): boolean {
 }
 
 // 记忆的双字组缓存：检索时不必每次都重新切分全部记忆。不进存档，记忆被淘汰后自动回收；文本变了就重新计算
-const gramCache = new WeakMap<Memory, { text: string; grams: Set<string> }>();
-function memGrams(m: Memory): Set<string> {
+const gramCache = new WeakMap<Memory, { text: string; grams: Uint32Array }>();
+function memGrams(m: Memory): Uint32Array {
   const c = gramCache.get(m);
   if (c && c.text === m.text) return c.grams;
-  const grams = bigrams(m.text);
+  const grams = gramCodes(m.text);
   gramCache.set(m, { text: m.text, grams });
   return grams;
 }
@@ -134,17 +156,16 @@ export interface RetrieveOptions {
 
 /** 按「时近性 + 重要性 + 相关性」取最相关的 k 条记忆（按时间排序） */
 export function retrieve(agent: MemoryOwner, query: string, now: number, k = 10, { qvec = null, vecOf = null }: RetrieveOptions = {}): Memory[] {
-  const q = bigrams(query);
+  const q = gramCodes(query);
   const scored = agent.memories.map((m) => {
     const hours = Math.max(0, (now - m.t) / 60);
     const recency = Math.pow(0.97, hours);
     const importance = m.importance / 10;
     let relevance = 0;
-    if (q.size) {
+    if (q.length) {
       const b = memGrams(m);
-      let hit = 0;
-      for (const g of q) if (b.has(g)) hit++;
-      relevance = Math.min(1, (hit / Math.sqrt(q.size * Math.max(1, b.size))) * 3);
+      const hit = overlap(q, b);
+      relevance = Math.min(1, (hit / Math.sqrt(q.length * Math.max(1, b.length))) * 3);
     }
     if (qvec && vecOf) {
       const v = vecOf(m);

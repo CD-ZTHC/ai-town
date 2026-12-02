@@ -5,6 +5,7 @@ import { fork } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nodeExecPath } from '../../server/node-bin.ts';
 import { trackChild } from '../../server/memstat.ts';
 import { get as setting } from '../../server/settings/index.ts';
 import type { ChildProcess } from 'node:child_process';
@@ -30,6 +31,7 @@ export function sandboxArgs(pluginDir: string, memMb = 64): string[] {
 
 function spawn(pluginDir: string, mode: 'test' | 'run'): Child {
   return trackChild(mode === 'test' ? 'sandbox-test' : 'sandbox', fork(RUNNER, [real(pluginDir), mode], { // 真实路径：模块加载器给出的 URL 也是真实路径，运行器据此判断「插件目录里的文件」
+    execPath: nodeExecPath(), // Bun 没有 registerHooks，沙箱固定用 Node 的权限模型
     execArgv: sandboxArgs(pluginDir),
     env: {}, // 不继承任何环境变量：没有密钥、没有代理
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],

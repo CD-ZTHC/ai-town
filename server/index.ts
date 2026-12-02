@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import v8 from 'node:v8';
 import { serve } from '@hono/node-server';
+import { nodeExecPath } from './node-bin.ts';
 import * as settings from './settings/index.ts';
 import { Town, llmPublic } from './sim.ts';
 import { activeDir } from './timelines.ts';
@@ -374,7 +375,8 @@ function startEngine() {
   // 引擎不联网：模型调用经 IPC 交给主进程，放进统一队列的 P4 级（§7.5）
 
   const args = [`--max-old-space-size=${settings.get('CHILD_HEAP_MB')}`, ...engineArgs({ root: ROOT, data: DATA, evolvedDir: dirs[0], evoDir: EVO_DIR, extraWrite: dirs.slice(1), net: false }), path.join(ROOT, 'evolution', 'daemon.ts')];
-  engine = spawn(process.execPath, args, { cwd: ROOT, env: settings.env({ ...process.env, DATA_DIR: DATA, EVOLVE_IPC: '1', EVOLVE_LLM: llm.stats.enabled || list.some((w) => worldLlm.isOwn(w.id)) ? '1' : '0' }), stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+  // 进化引擎带 Node 的 --permission。主进程是 Bun 时这个子进程仍用 Node，否则那些开关会被忽略
+  engine = spawn(nodeExecPath(), args, { cwd: ROOT, env: settings.env({ ...process.env, DATA_DIR: DATA, EVOLVE_IPC: '1', EVOLVE_LLM: llm.stats.enabled || list.some((w) => worldLlm.isOwn(w.id)) ? '1' : '0' }), stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
   const proc = trackChild('evolve', engine);
   proc.on('message', async (m: EngineMsg) => {
     if (m?.type !== 'llm') return;
