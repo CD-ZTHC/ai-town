@@ -253,7 +253,7 @@ export class Town extends EventEmitter {
     this.paramMods = []; // 效果原语 paramMod 带来的临时参数调整
     this.ruleState = { every: {}, at: {} };
     this.rules = new RuleEngine(this);
-    // P2 / P3：叙事与异界
+    // 叙事与异界
     this.threadState = {};
     this.crisis = { morale: 70, supplies: 80 };
     this.discovered = [];
@@ -288,7 +288,7 @@ export class Town extends EventEmitter {
     this.rerate = new Rerate(this);
     this.aiJobs = new AiJobs(() => this.now());
     this.avatars = new AvatarSystem(this);
-    // P4：建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
+    // 建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
     this.proposalSystem = new ProposalSystem(this);
     this.council = new Council(this); // 拆除的议事（地图演变 §3.4）
     this.mapPressure = new MapPressure(this); // 地图压力表（地图演变 §6.1）

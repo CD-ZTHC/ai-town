@@ -1,11 +1,11 @@
 // 调度级别（多世界设计 §7.2）：调用点只声明「做什么」（label），这张表是调度策略的唯一出处。
 // 调整优先级不需要改动任何调用点。
 //   P0 交互：有人在等         P1 心跳：世界「活着」所必需
-//   P2 叙事：可以晚一点        P3、P4：保留（旧版本的创世与进化），现在没有调用点
+//   P2 叙事：可以晚一点
 import type { LlmClass } from '../types/scheduler.ts';
 
-export const CLASSES: readonly LlmClass[] = ['P0', 'P1', 'P2', 'P3', 'P4'];
-export const CLASS_NAMES: Record<LlmClass, string> = { P0: '交互', P1: '心跳', P2: '叙事', P3: '创世', P4: '进化' };
+export const CLASSES: readonly LlmClass[] = ['P0', 'P1', 'P2'];
+export const CLASS_NAMES: Record<LlmClass, string> = { P0: '交互', P1: '心跳', P2: '叙事' };
 
 const TABLE: Record<string, LlmClass> = {
   与旅人交谈: 'P0', 与路人交谈: 'P0', 心声: 'P0', 内容审核: 'P0', 昵称审核: 'P0', // 注册、改昵称时用户在等结果

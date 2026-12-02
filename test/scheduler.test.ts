@@ -30,7 +30,7 @@ test('label → 级别：调度策略只有这一张表', () => {
 });
 
 function harness({ limit = 4, allow = () => true, now = { t: 0 } }: { limit?: number; allow?: AllowFn; now?: { t: number } } = {}) {
-  const s = new Scheduler({ limit: () => limit, allow, now: () => now.t, agingMs: () => 1000 });
+  const s = new Scheduler({ limit: () => limit, allow, now: () => now.t });
   const order: string[] = [];
   const add = (cls: LlmClass, worldId: string, name: string) => s.push({ cls, worldId, run: async () => {}, reject: (e: Error) => order.push(`rejected:${name}:${e.message}`), name } as Named);
   const drain = (n = Infinity) => {
@@ -41,7 +41,7 @@ function harness({ limit = 4, allow = () => true, now = { t: 0 } }: { limit?: nu
   return { s, add, drain, order, now };
 }
 
-test('出队：P0 → P4；同一级别内按世界轮转；只剩最后一个空位时留给 P0', () => {
+test('出队：P0 → P2；同一级别内按世界轮转；只剩最后一个空位时留给 P0', () => {
   const { s, add, drain } = harness({ limit: 3 });
   add('P2', 'a', 'a-p2'); add('P1', 'a', 'a-p1-1'); add('P1', 'a', 'a-p1-2'); add('P1', 'b', 'b-p1');
   const got = drain();
@@ -50,26 +50,6 @@ test('出队：P0 → P4；同一级别内按世界轮转；只剩最后一个�
   assert.deepEqual(drain().map((j) => j.name), ['c-p0']);
   for (const j of got) s.finished(j);
   assert.deepEqual(drain().map((j) => j.name), ['a-p1-2'], 'P1 先于 P2');
-});
-
-test('P3 / P4：合计最多 1 个并发，而且只在 P1 为空时；等太久的每 10 次出队保底 1 次', () => {
-  const { s, add, drain, now } = harness({ limit: 8 });
-  add('P4', 'a', 'evo'); add('P3', 'g', 'gen'); add('P1', 'b', 'beat');
-  // P1 排着队时后台任务不出队；P1 出完之后，P3 与 P4 合计只占 1 个
-  const first = drain();
-  assert.deepEqual(first.map((j) => j.name), ['beat', 'gen']);
-  for (const j of first) s.finished(j);
-  // 防饿死：P1 一直有任务时，等太久的 P4 仍然每 10 次出队拿到 1 次
-  now.t = 5000;
-  for (let i = 0; i < 12; i++) add('P1', `w${i}`, `beat${i}`);
-  const names = [];
-  for (let i = 0; i < 12; i++) {
-    const [j] = drain(1);
-    if (!j) break;
-    names.push(j.name);
-    s.finished(j);
-  }
-  assert.ok(names.includes('evo'), `饿了很久的进化任务也能出队：${names.join(',')}`);
 });
 
 test('公平补偿：连续让路多的世界下次连续出队两次；额度用完的世界任务被拒绝，不阻塞别的世界', () => {

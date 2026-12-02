@@ -1,7 +1,7 @@
 // 统一 AI 调度（重构方案 §8.1；多世界设计 §7）：server/scheduler/ 的任务、级别与调用上下文。
 
-/** P0 交互、P1 心跳、P2 叙事、P3 创世、P4 进化 */
-export type LlmClass = 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
+/** P0 交互、P1 心跳、P2 叙事 */
+export type LlmClass = 'P0' | 'P1' | 'P2';
 
 /** 调用归属（scheduler/context.js）：世界主循环、HTTP 请求处理时设置，llm.chat 自动读取 */
 export interface CallContext {

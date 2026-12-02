@@ -110,7 +110,7 @@ export class Lane {
     this.netFails = 0;
     this.netFailSince = 0;
     this.stats = { calls: 0, ok: 0, errors: 0, tokens: 0, lastError: '' };
-    this.sched = new Scheduler({ limit: () => this.limit(), agingMs: () => setting('PRIORITY_AGING_MIN') * 60_000, allow: (job) => budgetPolicy(job as LlmJob) });
+    this.sched = new Scheduler({ limit: () => this.limit(), allow: (job) => budgetPolicy(job as LlmJob) });
   }
 
   get provider(): Provider { return this.getProvider(); }

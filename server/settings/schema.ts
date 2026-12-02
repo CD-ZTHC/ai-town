@@ -93,7 +93,6 @@ export const SETTINGS = {
   LLM_JSON_SCHEMA: { group: 'llm', ...bool(), default: false, apply: 'restart', label: '结构化输出（json_schema）', help: '网关不支持时自动退回普通 JSON 模式' },
   PACE_WITH_LLM: { group: 'llm', ...bool(), default: true, apply: 'restart', label: '随 AI 负载放慢时间' },
   PACE_QUEUE: { group: 'llm', ...int(1, 1000), default: 6, apply: 'live', label: '开始放慢时间的排队长度', help: '按世界计算：本世界在队列里积压超过这个数时放慢' },
-  PRIORITY_AGING_MIN: { group: 'llm', ...int(1, 1440), default: 30, apply: 'live', label: '低优先级任务防饿死阈值（分钟）' },
 
 
   // ---------- 频率与审核 ----------
