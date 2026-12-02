@@ -83,6 +83,10 @@ export function load({ dataDir, file: f }: { dataDir?: string; file?: string } =
   file = target;
   store = readStore(target);
   values = { ...(currentVersion(store)?.values || {}) };
+  // 已经删除的设置项（进化、创世、自带模型凭据、embedding……）：保存的值不再读取；下次保存时自然从文件里去掉，旧版本照常可以恢复
+  const dropped = Object.keys(values).filter((k) => !Object.hasOwn(DEFS, k));
+  for (const k of dropped) delete values[k];
+  if (dropped.length) console.log(`[settings] 这些设置项已经删除，保存的值不再读取（下次保存设置时从文件中去掉）：${dropped.join('、')}`);
   bootValues = null;
   bootValues = Object.fromEntries(Object.keys(DEFS).filter((k) => defOf(k).apply === 'restart').map((k) => [k, JSON.stringify(get(k))]));
   return store.current;
@@ -147,9 +151,13 @@ export function seedFromEnv({ by = 'env' }: { by?: string } = {}): { imported: s
     store.seeded = [...seeded];
     pushVersion(next, { by, note: '从环境变量导入初始值', changed: imported });
   }
-  if (ignored.length) console.warn(`[settings] 这些环境变量与已保存的设置不同，已忽略（环境变量只用作初始值，请在管理面板里修改）：${ignored.join('、')}`);
+  if (ignored.length) console.warn(`[settings] 这些环境变量与已保存的设置不同，已忽略（环境变量只用作初始值，请在管理面板里修改；可以从 .env 里删掉，只留 .env.example 里的启动项）：${ignored.join('、')}`);
   return { imported, ignored };
 }
+
+/** 已经删除的功能用过的环境变量名：启动时提示可以从 .env 里删掉 */
+const RETIRED_ENV = /^(EVOLVE|GENESIS_|EMBED_|SANDBOX_|USER_LLM|SECRETS_KEY$|CHILD_HEAP_MB$|PINNED_BUDGET_SHARE$|WORLD_DISK_MB$|WORLDS_DISK_TOTAL_GB$)/;
+export function retiredEnv(env: NodeJS.ProcessEnv = process.env): string[] { return Object.keys(env).filter((k) => RETIRED_ENV.test(k) && !Object.hasOwn(DEFS, k)).sort(); }
 
 /** 环境变量与保存的值不同（面板上提示「环境变量已被忽略」） */
 function envIgnored(key: string): boolean {
@@ -161,7 +169,7 @@ function envIgnored(key: string): boolean {
 
 /**
  * 当前生效的设置，写成环境变量的字符串形式。给仍然接受 env 对象的模块（createProvider、defaultSpec 等）用，
- * 也用来启动子进程（进化引擎），让它们看到面板里保存的值。
+ * 让它们看到面板里保存的值。
  */
 export function env(extra: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { ...extra };
@@ -307,5 +315,5 @@ export function exportValues(): Values {
   return Object.fromEntries(Object.entries(values).filter(([k]) => !(Object.hasOwn(DEFS, k) && DEFS[k]?.secret)));
 }
 
-export const settings = { get, source, seedFromEnv, env, load, save, restore, markGood, history, view, pendingRestart, envProblems, exportValues, lastRollback };
+export const settings = { get, source, seedFromEnv, env, load, save, restore, markGood, history, view, pendingRestart, envProblems, retiredEnv, exportValues, lastRollback };
 export default settings;

@@ -36,6 +36,8 @@ if (bad.length) {
 }
 // 环境变量只作初始值：还没保存过的项导入设置文件，之后以保存的值为准（与已保存的值不同的环境变量会被忽略并提示）
 settings.seedFromEnv();
+const retired = settings.retiredEnv();
+if (retired.length) console.warn(`[settings] 这些环境变量属于已经删除的功能，不再起作用，可以从 .env 里删掉：${retired.join('、')}`);
 const PORT = settings.get('PORT');
 const HOST = settings.get('HOST') || undefined;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
