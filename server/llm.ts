@@ -567,8 +567,10 @@ export function extractJSON(text: string): ModelJSON {
     } catch (e) {
       // 附上出错位置附近的原文，日志里能直接看出模型写错了什么
       const em = (e as Error).message;
+      // Node 的报错带 position；Bun 只给原因。没有位置时仍附上开头一段原文，日志里能看出模型写错了什么
       const at = Number(/position (\d+)/.exec(em)?.[1]);
-      throw new Error(Number.isFinite(at) ? `${em}（附近：${fixed.slice(Math.max(0, at - 60), at + 40)}）` : em);
+      const near = Number.isFinite(at) ? fixed.slice(Math.max(0, at - 60), at + 40) : fixed.slice(0, 160);
+      throw new Error(`${em}（附近：${near}）`);
     }
   }
 }

@@ -6,8 +6,10 @@
   "description": "云溪镇 · 由 LLM 驱动的生成式智能体小镇",
   "scripts": {
     "start": "node server/main.ts",
+    "start:bun": "bun server/main.ts",
     "dev": "node --watch server/index.ts",
     "test": "node --test test/*.test.ts",
+    "test:bun": "bun test --isolate",
     "check": "node tools/check.ts",
     "typecheck": "tsc -p ."
   },

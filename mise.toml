@@ -21,6 +21,10 @@ _.file = ".env"
 description = "启动 AI 小镇 (http://localhost:3000)；由守护进程拉起，管理面板里可以一键重启"
 run = "node server/main.ts"
 
+[tasks."start:bun"]
+description = "用 Bun 启动（游戏服务跑在 Bun 上；插件沙箱和进化引擎仍用 Node，因为它们依赖 Node 的权限模型）"
+run = "bun server/main.ts"
+
 [tasks.dev]
 description = "开发模式（文件变更自动重启）"
 run = "node --watch-path=server server/index.ts"
