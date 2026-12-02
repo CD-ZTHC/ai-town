@@ -5,9 +5,9 @@
 //   tick()     每个世界各自计算「无人观看」时长：先休眠（IDLE_PAUSE_SEC，不推进时间、不调用模型），再卸载（WORLD_UNLOAD_SEC）
 // 常驻世界（PINNED_WORLDS）不休眠、不会被卸载，但计入上限。
 import fs from 'node:fs';
+import path from 'node:path';
 import { WorldHost } from './host.ts';
 import { WorldRegistry } from './registry.ts';
-import { worldRoot } from './migrate.ts';
 import { checkDisk, diskLimit } from './disk.ts';
 import { get as setting } from '../settings/index.ts';
 import type { Town } from '../sim.ts';
@@ -50,7 +50,7 @@ export class WorldManager {
   pinned(): Set<string> { return new Set(setting('PINNED_WORLDS')); }
   isPinned(id: string): boolean { return this.pinned().has(id); }
   get(id: string): WorldHost | null { return this.loaded.get(id) || null; }
-  root(id: string): string { return worldRoot(this.data, id); }
+  root(id: string): string { return path.join(this.data, 'worlds', id); }
 
   /** 加载（或返回已加载的）世界 */
   open(id: string): WorldHost {

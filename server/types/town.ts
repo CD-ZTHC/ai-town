@@ -29,7 +29,6 @@ export interface TownOptions {
   pacing?: boolean;
   /** 测试可注入：本世界在模型队列里的积压 */
   queueSize?: (() => number) | null;
-  embedder?: import('../embeddings.ts').Embedder | null;
   worldId?: string;
   /** 世界包；不传时是官方世界云溪镇 */
   pack?: import('./world.ts').Pack | null;

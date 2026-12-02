@@ -1,4 +1,4 @@
-// 内存相关的防护（重构方案 §6.2~6.5）：试运行锁、embedding 缓存上限、Town 替换时的资源释放
+// 内存相关的防护（重构方案 §6.2~6.5）：试运行锁、Town 替换时的资源释放
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,6 @@ import path from 'node:path';
 const { SETTINGS } = await import('../server/settings/schema.ts');
 for (const k of Object.keys(SETTINGS)) delete process.env[k];
 const { withTrialSlot } = await import('../server/trial-lock.ts');
-const { createEmbedder } = await import('../server/embeddings.ts');
 const { memoryView, trackChild, sseStats } = await import('../server/memstat.ts');
 const { Town } = await import('../server/sim.ts');
 const { WorldHost } = await import('../server/worlds/host.ts');
@@ -34,18 +33,6 @@ test('试运行锁：同时只有一个；失效的锁（持有进程已不在�
   fs.rmSync(path.join(dir, 'trial.lock'));
   await assert.rejects(withTrialSlot(dir, async () => { throw new Error('boom'); }));
   assert.ok(!fs.existsSync(path.join(dir, 'trial.lock')));
-});
-
-test('embedding：进程内缓存有上限（LRU），持久层仍然能读回', async () => {
-  const dir = tmp();
-  const embed = async (texts: string[]) => ({ vectors: texts.map((t) => [t.length, 1, 2]) });
-  const e = createEmbedder({ dir, embed, env: { EMBED_TIMEOUT_MS: '10000' } });
-  const texts = Array.from({ length: 2600 }, (_, i) => `记忆 ${i}`);
-  for (let i = 0; i < texts.length; i += 128) assert.equal(await e.ensure(texts.slice(i, i + 128)), true);
-  assert.ok(e.persistent);
-  // 早先的文本已经被挤出内存，但还能从 SQLite 读回
-  assert.deepEqual([...e.vec(texts[0])!], [texts[0].length, 1, 2]);
-  e.close();
 });
 
 test('Town 替换：连续重置 20 次，计时器与活动句柄不增长', async () => {

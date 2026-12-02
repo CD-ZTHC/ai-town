@@ -21,7 +21,6 @@ const { WorldManager } = await import('../server/worlds/manager.ts');
 const { loadPack } = await import('../server/worlds/pack.ts');
 const { Ledger } = await import('../server/scheduler/budget.ts');
 const { Town } = await import('../server/sim.ts');
-const { activeDir } = await import('../server/timelines.ts');
 const { createApp } = await import('../server/http/app.ts');
 const { worldsApi } = await import('../server/http/worlds-api.ts');
 const { genesisApi, genesisQuota } = await import('../server/http/genesis-api.ts');
@@ -154,7 +153,7 @@ function genesisEnv(t: TestContext) {
   const offUsage = llm.onUsage((e) => ledger.add(e));
   const manager = new WorldManager({
     data, registry: reg,
-    makeTown: (w, root) => new Town({ dataDir: activeDir(root), worldId: w.id, pack: loadPack(path.join(root, 'pack')), instantTalk: true, pacing: false, evolution: { dir: path.join(root, 'evolution'), pluginsDir: path.join(root, 'plugins') } }),
+    makeTown: (w, root) => new Town({ dataDir: root, worldId: w.id, pack: loadPack(path.join(root, 'pack')), instantTalk: true, pacing: false, evolution: { dir: path.join(root, 'evolution'), pluginsDir: path.join(root, 'plugins') } }),
   });
   const used = (uid: string) => ledger.userTotal(uid, 'P3');
   const jobs = new GenesisJobs({ data, registry: reg, budgetLeft: (uid) => genesisQuota(acc.grant(uid, 'genesis')).genesisTokens - used(uid), audit: (e) => acc.audit(e), onWorldReady: (id) => manager.close(id) });

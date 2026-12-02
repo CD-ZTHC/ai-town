@@ -1,5 +1,5 @@
 // 记忆流：写入、压缩、按「时近性 + 重要性 + 相关性」检索。
-// 相关性默认用中文双字组相似度（无需向量模型）；配置了 embedding 时取双字组与语义相似度中较高的一个。
+// 相关性用中文双字组相似度（无需向量模型）。
 import type { Memory } from './types/agent.ts';
 
 /** 记忆流操作只需要居民的这几个字段 */
@@ -138,24 +138,8 @@ function memGrams(m: Memory): Uint32Array {
   return grams;
 }
 
-/** 余弦相似度（向量等长） */
-export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
-  let dot = 0, na = 0, nb = 0;
-  for (let i = 0; i < a.length; i++) { const x = a[i]!, y = b[i]!; dot += x * y; na += x * x; nb += y * y; }
-  return na && nb ? dot / Math.sqrt(na * nb) : 0;
-}
-// 语义相似度映射到 0~1：embedding 的余弦值在无关文本之间通常也有 0.2~0.3，低于 0.3 视为无关
-const semantic = (c: number): number => Math.max(0, Math.min(1, (c - 0.3) / 0.5));
-
-export interface RetrieveOptions {
-  /** 查询的向量（配置了 embedding 时） */
-  qvec?: ArrayLike<number> | null;
-  /** 取某条记忆的向量；还没算好的返回 undefined，只用双字组 */
-  vecOf?: ((m: Memory) => ArrayLike<number> | undefined) | null;
-}
-
 /** 按「时近性 + 重要性 + 相关性」取最相关的 k 条记忆（按时间排序） */
-export function retrieve(agent: MemoryOwner, query: string, now: number, k = 10, { qvec = null, vecOf = null }: RetrieveOptions = {}): Memory[] {
+export function retrieve(agent: MemoryOwner, query: string, now: number, k = 10): Memory[] {
   const q = gramCodes(query);
   const scored = agent.memories.map((m) => {
     const hours = Math.max(0, (now - m.t) / 60);
@@ -166,10 +150,6 @@ export function retrieve(agent: MemoryOwner, query: string, now: number, k = 10,
       const b = memGrams(m);
       const hit = overlap(q, b);
       relevance = Math.min(1, (hit / Math.sqrt(q.length * Math.max(1, b.length))) * 3);
-    }
-    if (qvec && vecOf) {
-      const v = vecOf(m);
-      if (v) relevance = Math.max(relevance, semantic(cosine(qvec, v)));
     }
     return { m, score: recency + importance + relevance * 1.5 + (m.type === 'reflect' ? 0.2 : 0) };
   });

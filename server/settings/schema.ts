@@ -42,7 +42,7 @@ function list(item: z.ZodType = z.string().min(1).max(64)) { return { kind: 'lis
 const url = () => ({ kind: 'string' as const, type: z.union([z.literal(''), z.string().url().max(500)]) });
 
 export const GROUPS: Record<string, string> = {
-  site: '站点', llm: '模型', userLlm: '自带模型', embed: '语义检索', limits: '频率与审核', accounts: '账号', worlds: '世界',
+  site: '站点', llm: '模型', userLlm: '自带模型', limits: '频率与审核', accounts: '账号', worlds: '世界',
   genesis: '创世', decisions: '决策', evolution: '自主进化', world: '世界级（在世界设置里修改）', dev: '开发',
 };
 
@@ -115,12 +115,6 @@ export const SETTINGS = {
   USER_LLM_MAX_TIMEOUT_MS: { group: 'userLlm', ...int(5000, 600000), default: 300000, apply: 'live', label: '自带通道可设的最长超时（毫秒）' },
   USER_LLM_CREDENTIALS_MAX: { group: 'userLlm', ...int(0, 50), default: 5, apply: 'live', label: '每个账号最多几份模型服务凭据' },
   USER_LLM_HALT_NET_FAILS: { group: 'userLlm', ...int(1, 100), default: 8, apply: 'live', label: '连续多少次网络错误后暂停世界', help: '同时要求持续 3 分钟以上' },
-
-  // ---------- 语义检索 ----------
-  EMBED_MODEL: { group: 'embed', ...str(200), default: '', apply: 'restart', label: 'embedding 模型', help: '配置后记忆检索同时参考语义相似度' },
-  EMBED_BASE_URL: { group: 'embed', ...url(), default: '', apply: 'restart', label: 'embedding 接口地址', help: '不填沿用模型接口地址' },
-  EMBED_API_KEY: { group: 'embed', ...str(500), default: '', apply: 'restart', secret: true, label: 'embedding 密钥', help: '不填沿用模型密钥' },
-  EMBED_TIMEOUT_MS: { group: 'embed', ...int(100, 60000), default: 4000, apply: 'restart', label: 'embedding 超时（毫秒）' },
 
   // ---------- 频率与审核 ----------
   RATE_CHAT_PER_HOUR: { group: 'limits', ...int(0, 10000), default: 45, apply: 'live', label: '每个账号每小时聊天句数', help: '另有每分钟 4 句的突发限制' },
@@ -197,7 +191,6 @@ export type SettingKey = keyof typeof SETTINGS;
 /** 设置项的值类型（由声明里的 zod 定义推导） */
 export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTINGS)[K]['type']>;
 /** 按字符串访问声明（面板、环境变量导入等遍历场景） */
-export const settingDef = (key: string): SettingDef | undefined => (Object.hasOwn(SETTINGS, key) ? (SETTINGS as Record<string, SettingDef>)[key] : undefined);
 
 /** 把环境变量 / 设置文件里的字符串解析成声明的类型（不做范围校验） */
 export function parseString(def: SettingDef, s: string): unknown {

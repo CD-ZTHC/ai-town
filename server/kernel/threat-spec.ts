@@ -19,7 +19,6 @@ export const COUNTER_TYPES: readonly string[] = ['slay', 'contain', 'suppress', 
 export const POSTURES: readonly string[] = ['eyesClosed', 'silent', 'noOpen', 'stayLit', 'notAlone'];
 export const EQUIP_SLOTS: readonly string[] = ['weapon', 'armor', 'trinket'];
 export const ALIGNMENTS: readonly string[] = ['villain', 'neutral'];
-export const CLUE_KINDS: readonly string[] = ['rule', 'next_victim', 'origin'];
 export const BURDEN_EVENTS: readonly string[] = ['anchor_lost', 'anchor_gained', 'ability_used'];
 
 function checkCounter(c: Raw, spec: WorldSpec): string | null {

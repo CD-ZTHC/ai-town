@@ -1,5 +1,5 @@
 # systemd 部署（重构方案 P1 §5.1）：复制到 /etc/systemd/system/ai-town.service，
-# 然后 systemctl daemon-reload && systemctl enable --now ai-town。从 nohup 方式迁移见 deploy/migrate-to-systemd.sh。
+# 然后 systemctl daemon-reload && systemctl enable --now ai-town。
 #
 # 内存上限作用于整个 cgroup（守护进程、服务进程、插件沙箱、试运行、进化引擎全部算在内）：
 #   超过 MemoryHigh 时内核开始积极回收、限速但不杀；超过 MemoryMax 时 OOM kill，由 systemd 拉起。
@@ -19,7 +19,7 @@ WorkingDirectory=/opt/ai-town
 Environment=NODE_ENV=production PUBLIC_MODE=1 TRUST_PROXY=1 HOST=127.0.0.1 PORT=3000
 Environment=NODE_OPTIONS=--max-old-space-size=384
 EnvironmentFile=/opt/ai-town/.env
-# 不经过 mise：直接用 Node 26（官方二进制解压到 /opt/node，见 migrate-to-systemd.sh）。
+# 不经过 mise：直接用 Node 26（官方二进制解压到 /opt/node）。
 # 守护进程只负责拉起服务进程，自己的堆限制在 64MB（不会传给服务进程）
 ExecStart=/opt/node/bin/node --max-old-space-size=64 server/main.ts
 # SIGTERM 时各个世界会先存档；给足时间

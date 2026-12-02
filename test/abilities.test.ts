@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Town as TownT } from '../server/sim.ts';
-import type { Vfx } from '../server/types/events.ts';
+/** 画面特效事件 vfx 的负载 */
+interface Vfx { preset: string; x: number; y: number; color?: string; radius?: number; region?: string; [k: string]: unknown }
 import type { CurEntry } from '../server/types/agent.ts';
 
 for (const k of ['BASE_URL', 'API_KEY', 'MODEL', 'MODEL_FAST', 'MODEL_SMART', 'DATA_DIR', 'STORY_RATING']) delete process.env[k];

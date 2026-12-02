@@ -20,7 +20,6 @@ import { EpicSystem, freshEpic } from './story/epic.ts';
 import { OutlineSystem } from './story/outline.ts';
 import { EndingSystem, freshEnd } from './story/endings.ts';
 import { freshAdventure } from './sim/adventure-state.ts';
-import { Sequel } from './story/sequel.ts';
 import { Rerate } from './worldai/rerate.ts';
 import { AiJobs } from './worldai/review-gate.ts';
 import { AvatarSystem } from './avatars.ts';
@@ -35,7 +34,6 @@ import { findAbility } from './kernel/abilities.ts';
 import { applyOp, replay, OpJournal, OPS, OpError } from './kernel/ops.ts';
 import { checkPlacement } from './kernel/placement.ts';
 import { applyMods } from './kernel/mods.ts';
-import { createEmbedder } from './embeddings.ts';
 import { clamp, rand } from './sim/util.ts';
 import { Regions } from './sim/regions.ts';
 import { Movement } from './sim/movement.ts';
@@ -65,7 +63,6 @@ import { Dormancy } from './sim/dormancy.ts';
 import { Adventure } from './sim/adventure.ts';
 import { Populace, freshPopulace } from './sim/populace.ts';
 import { get as setting } from './settings/index.ts';
-import type { Embedder } from './embeddings.ts';
 import type { WorldSpec, Params, Persona } from './types/spec.ts';
 import type { OpRecord } from './types/ops.ts';
 import type { Cell, GenWorld } from './types/map.ts';
@@ -100,12 +97,10 @@ export class Town extends EventEmitter {
   // ---- 配置与存档 ----
   declare opts: TownOptions;
   declare dataDir: string;
-  declare saveFile: string;
   declare instantTalk: boolean;
   declare pacing: boolean;
   declare queueSize: (() => number) | null;
   declare journal: OpJournal;
-  declare embedder: Embedder;
   declare worldId: string;
   declare pack: TownOptions['pack'];
   declare packHash: string;
@@ -160,7 +155,6 @@ export class Town extends EventEmitter {
   declare epicSys: EpicSystem;
   declare outlineSys: OutlineSystem;
   declare endings: EndingSystem;
-  declare sequel: Sequel;
   declare rerate: Rerate;
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
@@ -197,8 +191,6 @@ export class Town extends EventEmitter {
   declare rng: Rng;
   /** 存档数据库（第一次存盘或读档时打开，stop() 时关闭） */
   declare store?: WorldStore | null;
-  /** 读的是升级前的 save.json：第一次存盘后改名备份 */
-  declare legacySave?: boolean;
   /** 正在写的整点快照 */
   declare snapWriting?: Promise<void> | null;
 
@@ -206,14 +198,11 @@ export class Town extends EventEmitter {
     super();
     this.state = {} as TownState; // 先于任何状态字段的赋值（它们经访问器写进这里）
     this.dataDir = path.resolve(opts.dataDir || setting('DATA_DIR'));
-    this.saveFile = path.join(this.dataDir, 'save.json');
     this.instantTalk = Boolean(opts.instantTalk);
     this.pacing = opts.pacing ?? setting('PACE_WITH_LLM');
     this.queueSize = opts.queueSize || null; // 测试可注入
     this.journal = new OpJournal(path.join(this.dataDir, 'ops.jsonl'));
-    // 可选的 embedding（EMBED_MODEL）：记忆检索参考语义相似度；向量缓存在 <数据目录>/embeddings.db
     this.opts = opts;
-    this.embedder = opts.embedder || createEmbedder({ dir: this.dataDir, worldId: opts.worldId || 'yunxi' });
     const saved = this.readSave();
     // 模拟里的随机数（重构方案 P7）：种子与当前状态写在存档里，读档后从断点继续；opts.seed 用于回放与测试
     this.rng = rngFromSave(saved?.rng, opts.seed);
@@ -307,7 +296,6 @@ export class Town extends EventEmitter {
     this.epicSys = new EpicSystem(this);
     this.outlineSys = new OutlineSystem(this);
     this.endings = new EndingSystem(this);
-    this.sequel = new Sequel(this);
     this.rerate = new Rerate(this);
     this.aiJobs = new AiJobs(() => this.now());
     this.avatars = new AvatarSystem(this);
@@ -516,7 +504,7 @@ export class Town extends EventEmitter {
     this.hooks.emit('hour', { day: this.day, hour: hour % 24 });
   }
 
-  /** 停下并释放（重构方案 §6.5）：主循环、对话等待的计时器、插件沙箱、embedding 数据库、事件监听 */
+  /** 停下并释放（重构方案 §6.5）：主循环、对话等待的计时器、插件、事件监听 */
   stop(): void {
     this.plugins?.stop();
     this.evolved?.stop();
@@ -525,7 +513,6 @@ export class Town extends EventEmitter {
     for (const done of [...(this.sleepers || [])]) done();
     this.removeAllListeners();
     this.stopped = true;
-    if (!this.opts?.embedder) this.embedder?.close();
     this.store?.close();
     this.store = null;
   }

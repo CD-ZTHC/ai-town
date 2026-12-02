@@ -25,7 +25,6 @@ const { WorldRegistry } = await import('../server/worlds/registry.ts');
 const { Ledger, budgetPolicy } = await import('../server/scheduler/budget.ts');
 const { parseMasterKey, generateMasterKey } = await import('../server/secrets.ts');
 const { createWorldLlm, normalizeAi } = await import('../server/world-llm.ts');
-const { createEmbedder, setEmbedResolver } = await import('../server/embeddings.ts');
 const { hostCall, setReviewResolver } = await import('../evolution/llm.ts');
 const { credentialsApi } = await import('../server/http/llm-api.ts');
 const { worldsApi } = await import('../server/http/worlds-api.ts');
@@ -274,35 +273,6 @@ test('站点关闭自带模型：用户世界改用服务器；官方世界（�
   worldLlm.invalidate();
   // 官方世界只能引用站点凭据
   assert.throws(() => worldLlm.validate(own(a.id), registry.get('off-official')!), /自己的模型服务/);
-});
-
-test('语义检索与进化评审：自带时用世界配置的，不借用服务器的', async () => {
-  process.env.EMBED_MODEL = 'server-embed';
-  process.env.BASE_URL = 'http://server/v1';
-  process.env.API_KEY = 'sk-server';
-  setEmbedResolver(worldLlm.embedFor);
-  setReviewResolver(worldLlm.reviewFor);
-  try {
-    const a = cred('u1');
-    const r = cred('u1', 'review');
-    world('emb', { ai: own(a.id) });
-    world('emb2', { ai: own(a.id, { embed: { model: 'text-embed' }, review: { credential: r.id, model: 'r-model' } }) });
-    assert.equal(createEmbedder({ worldId: 'emb' }).enabled, false, '没配 embedding 就不开，不回落到服务器的');
-    const e2 = createEmbedder({ worldId: 'emb2' });
-    assert.equal(e2.enabled, true);
-    assert.equal(e2.stats.model, 'text-embed');
-    assert.equal(createEmbedder({ worldId: 'plain' }).stats.model, 'server-embed', '服务器世界照旧');
-
-    const res = await withContext({ worldId: 'emb2' }, () => hostCall({ role: '评审', messages: [{ role: 'user', content: 'x' }], review: true }));
-    assert.deepEqual(res.json, { ok: true });
-    assert.equal(r.f.reqs.at(-1)!.model, 'r-model', '评审用世界配置的评审模型和凭据');
-    await withContext({ worldId: 'emb' }, () => hostCall({ role: '评审', messages: [{ role: 'user', content: 'x' }], review: true }));
-    assert.equal(a.f.reqs.at(-1)!.model, 'm-smart', '没配评审模型：用世界的强模型');
-  } finally {
-    for (const k of ['EMBED_MODEL', 'BASE_URL', 'API_KEY']) delete process.env[k];
-    setEmbedResolver(null);
-    setReviewResolver(null);
-  }
 });
 
 test('世界托管：暂停后不推进、有观众也不唤醒；恢复后继续', () => {

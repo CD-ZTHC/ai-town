@@ -19,7 +19,6 @@ const { WorldManager } = await import('../server/worlds/manager.ts');
 const { loadPack, writePack } = await import('../server/worlds/pack.ts');
 const { publishReview, sampleWorld } = await import('../server/worlds/review.ts');
 const { Town } = await import('../server/sim.ts');
-const { activeDir } = await import('../server/timelines.ts');
 const { createApp } = await import('../server/http/app.ts');
 const { worldsApi } = await import('../server/http/worlds-api.ts');
 const { authorize } = await import('../server/accounts/authz.ts');
@@ -43,7 +42,7 @@ function env(t: TestContext) {
   reg.onChange = (id) => manager?.onStatus(id);
   manager = new WorldManager({
     data, registry: reg,
-    makeTown: (w, root) => new Town({ dataDir: activeDir(root), worldId: w.id, pack: loadPack(path.join(root, 'pack')), instantTalk: true, pacing: false, evolution: { dir: path.join(root, 'evolution'), pluginsDir: path.join(root, 'plugins') } }),
+    makeTown: (w, root) => new Town({ dataDir: root, worldId: w.id, pack: loadPack(path.join(root, 'pack')), instantTalk: true, pacing: false, evolution: { dir: path.join(root, 'evolution'), pluginsDir: path.join(root, 'plugins') } }),
     onWire: (w, t) => { t.votes.requireAdmin = Boolean(w.ownerId); t.proposalSystem.requireAdmin = Boolean(w.ownerId); },
   });
   const app = createApp({

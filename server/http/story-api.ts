@@ -124,21 +124,6 @@ export function storyRoutes(api: Hono<AppEnv>, { reviewer, accounts }: { reviewe
     return c.json({ ok: true, version: t.outlineSys.version });
   });
 
-  // ---------- 第二部 ----------
-  api.post('/story/sequel', (c) => {
-    const t = town(c), b = c.get('body');
-    const direction = String(b.direction || '').trim().slice(0, 300);
-    if (!direction) throw new HttpError(400, '请写一句第二部的方向');
-    if (!t.endState.ended) throw new HttpError(409, '世界还没有完结');
-    const by = manager(c);
-    return job(c, 'sequel', () => t.sequel.plan({ direction, threats: Boolean(b.threats), by }));
-  });
-  api.post('/story/sequel/apply', (c) => {
-    const t = town(c), b = c.get('body');
-    const by = manager(c);
-    return c.json({ ok: true, ...guard(() => t.sequel.apply(String(b.planId || ''), { by, force: Boolean(b.force), admin: Boolean(c.get('admin')) })) });
-  });
-
   // ---------- 分级修改 ----------
   /** 这个人能把世界改成哪些分级：管理员不限；所有者在授予的范围内（默认温馨、冒险） */
   const allowedRatings = (c: Ctx): readonly string[] => {

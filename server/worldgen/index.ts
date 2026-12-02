@@ -15,8 +15,6 @@ const GENERATORS: Record<string, Generator> = {
   'layout-v1': (region, spec) => buildLayoutRegion(region, spec),
 };
 
-export function registerGenerator(name: string, fn: Generator): void { GENERATORS[name] = fn; }
-export const generatorNames = () => Object.keys(GENERATORS);
 
 /** 按区域的生成器展开地图 */
 export function buildRegion(region: Region, spec: GenSpec): GenWorld {

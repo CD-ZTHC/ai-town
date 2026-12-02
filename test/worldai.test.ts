@@ -277,7 +277,7 @@ test('时光回溯：列出快照、恢复前备份当前存档、恢复后回�
   assert.ok(!back.spec.weather.aurora, '回溯后世界结构也回到过去');
   back.stop();
   assert.throws(() => restoreSnapshot(dir, '../save.json'), /不合法/);
-  assert.throws(() => restoreSnapshot(dir, 'd999-23.json'), /不存在/);
+  assert.throws(() => restoreSnapshot(dir, 'd999-23.db.gz'), /不存在/);
 });
 
 test('选址的简写：模型把 place 写扁（args.near / within）或写成字符串时照样选址', () => {

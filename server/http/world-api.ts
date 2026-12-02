@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 import { SNAP_RE, llmPublic, listSnapshots, restoreSnapshot } from '../sim.ts';
 import { backupSave, removeSave } from '../storage/save-io.ts';
 import { ADMIN_OPS } from '../worldai/proposals.ts';
-import { registry, forkTimeline, setActive } from '../timelines.ts';
 import * as llm from '../llm.ts';
 import { useAbility } from '../kernel/abilities.ts';
 import { checkStage } from '../sim/stage.ts';
@@ -125,7 +124,6 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
   });
   api.get('/decisions', (c) => c.json({ ...town(c).decisions.view(Boolean(reviewer(c))), admin: Boolean(reviewer(c)) }));
   api.get('/snapshots', (c) => { requireAdmin(c); return c.json(listSnapshots(town(c).dataDir)); });
-  api.get('/timelines', (c) => { requireAdmin(c); return c.json(registry(c.get('host').dataRoot!)); });
 
   // ---------- 写接口（请求体已由上层中间件解析为 c.get('body')）----------
   api.post('/chat', async (c) => {
@@ -349,23 +347,6 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     return c.json({ ok: true, backup: bak });
   });
 
-  // 时间线分支：从快照（或此刻）分出新时间线，可选择立即切换过去
-  api.post('/timelines/fork', (c) => {
-    requireAdmin(c);
-    const host = c.get('host'), b = c.get('body');
-    if (host.diskFull) throw new HttpError(409, '这个世界的磁盘空间已经用满了，删掉一些时间线或联系管理员放宽上限后再分支');
-    const fromId = registry(host.dataRoot!).active;
-    if (!b.snapshot) host.town.save();
-    const entry = forkTimeline(host.dataRoot!, { fromId, snapshot: b.snapshot ? String(b.snapshot) : null, name: sanitize(b.name, 20) });
-    if (b.switch !== false) switchTimeline(host, entry.id, c.get('ip'));
-    return c.json({ ok: true, timeline: entry });
-  });
-  api.post('/timelines/switch', (c) => {
-    requireAdmin(c);
-    switchTimeline(c.get('host'), String(c.get('body').id || ''), c.get('ip'));
-    return c.json({ ok: true });
-  });
-
   // 访客化身：现身 / 走动 / 离开（不调用模型）
   api.post('/avatar', async (c) => {
     const t = town(c), b = c.get('body'), user = c.get('user');
@@ -496,7 +477,7 @@ export function worldApi(deps: { accounts?: Accounts | null; engineStatus?: (wor
     // 大纲的进度从头开始；史诗、居民的经历都清空
     const carry = carryOver(host.town);
     host.town.stop();
-    // 不直接删除：旧存档先备份，可手动恢复（数据库和升级前的 save.json 都要移走，否则新小镇会把它读回来）
+    // 不直接删除：旧存档先备份，可手动恢复（数据库要移走，否则新小镇会把它读回来）
     const bak = backupSave(host.town.dataDir, 'reset');
     removeSave(host.town.dataDir);
     if (bak) console.log(`[reset] 旧存档已备份为 ${bak}`);
@@ -525,17 +506,6 @@ function restoreCarry(t: Town, carry: ReturnType<typeof carryOver>): { ops: numb
 function voteGate(c: Ctx): void {
   requireUser(c);
   take(c, 'vote');
-}
-
-/** 切换到另一条时间线：当前小镇存盘停下，换成目标时间线的小镇 */
-function switchTimeline(host: WorldHost, id: string, ip: string): void {
-  const r = registry(host.dataRoot!);
-  if (!r.list.some((t) => t.id === id)) throw new HttpError(404, '时间线不存在');
-  host.town.save();
-  host.town.stop();
-  setActive(host.dataRoot!, id);
-  host.replace(host.makeTown());
-  console.log(`[timeline] ${ip} 把 ${host.id} 切换到时间线 ${id}`);
 }
 
 export { llmPublic };

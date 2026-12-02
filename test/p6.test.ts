@@ -14,7 +14,6 @@ const { Town } = await import('../server/sim.ts');
 const llm = await import('../server/llm.ts');
 const { exportMod, applyMods, readMod } = await import('../server/kernel/mods.ts');
 const { defaultSpec } = await import('../server/kernel/spec.ts');
-const { registry, forkTimeline, setActive, activeDir, timelineDir } = await import('../server/timelines.ts');
 const { buildMoonRealm, T } = await import('../server/world.ts');
 import { readWorldSave } from '../server/storage/save-io.ts';
 
@@ -110,32 +109,6 @@ test('仓库自带的 Mod 可以加载', () => {
   const r = applyMods(defaultSpec(), ['lakeside-story-corner']);
   assert.deepEqual(r.skipped, []);
   assert.ok(r.spec.buildings.some((b) => b.id === 'lakeside_story'));
-});
-
-test('时间线：从存档或快照分叉、切换、登记表防越界', () => {
-  const root = tmp();
-  assert.equal(registry(root).active, 'main');
-  const town = new Town({ dataDir: activeDir(root) });
-  town.t = 2 * 1440 + 10 * 60;
-  town.save();
-  town.stop();
-  const e = forkTimeline(root, { fromId: 'main', name: '如果那天下了雨' });
-  assert.equal(e.id, 'tl-1');
-  assert.equal(e.from!.day, 3);
-  assert.equal(e.name, '如果那天下了雨');
-  setActive(root, 'tl-1');
-  assert.equal(activeDir(root), path.join(root, 'timelines', 'tl-1'));
-  const fork = new Town({ dataDir: activeDir(root) });
-  assert.equal(Math.floor(fork.t), 2 * 1440 + 10 * 60, '分支从来源存档继续');
-  fork.t += 60;
-  fork.save();
-  fork.stop();
-  const main = readWorldSave(root);
-  assert.equal(Math.floor(main.t), 2 * 1440 + 10 * 60, '分支的变化不影响主时间线');
-  assert.throws(() => forkTimeline(root, { fromId: 'main', snapshot: '../save.json' }), /快照名称/);
-  assert.throws(() => forkTimeline(root, { fromId: 'nope' }), /来源时间线/);
-  assert.throws(() => timelineDir(root, '../x'), /时间线不存在/);
-  assert.throws(() => setActive(root, 'tl-9'), /时间线不存在/);
 });
 
 test('暗月界：地图可以走通，所有地点都在可走区域', () => {

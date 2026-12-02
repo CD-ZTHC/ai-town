@@ -9,14 +9,12 @@ import { serve } from '@hono/node-server';
 import { nodeExecPath } from './node-bin.ts';
 import * as settings from './settings/index.ts';
 import { Town, llmPublic } from './sim.ts';
-import { activeDir } from './timelines.ts';
 import * as llm from './llm.ts';
 import { config } from './guard.ts';
 import { Accounts, installRefs } from './accounts/index.ts';
 import { authorize } from './accounts/authz.ts';
 import { WorldRegistry } from './worlds/registry.ts';
 import { WorldManager, WorldFullError } from './worlds/manager.ts';
-import { migrateLegacy, migrateEvolution } from './worlds/migrate.ts';
 import { officialPack, officialIds, loadPack } from './worlds/pack.ts';
 import { createApp } from './http/app.ts';
 import { worldsApi } from './http/worlds-api.ts';
@@ -33,7 +31,6 @@ import { loadMasterKey } from './secrets.ts';
 import { LlmCredentials, SITE } from './accounts/llm-credentials.ts';
 import { createWorldLlm, normalizeAi } from './world-llm.ts';
 import { credentialsApi } from './http/llm-api.ts';
-import { setEmbedResolver } from './embeddings.ts';
 import { Ledger, budgetPolicy, LEVEL_NAMES } from './scheduler/budget.ts';
 import { withContext } from './scheduler/context.ts';
 import { CLASS_NAMES } from './scheduler/classes.ts';
@@ -89,13 +86,9 @@ const worldLlm = createWorldLlm({
 });
 llm.setProfileResolver(worldLlm.resolve);
 llm.onFailure(worldLlm.onFailure);
-setEmbedResolver(worldLlm.embedFor);
 setReviewResolver(worldLlm.reviewFor);
 worldLlm.start();
 
-// 首次以多世界版本启动：把 data/ 下的存档移到 data/worlds/yunxi/（先完整备份）
-migrateLegacy(DATA, 'yunxi');
-migrateEvolution(DATA, ROOT, 'yunxi');
 // 官方世界登记；原来的同名环境变量（STORY_RATING、STORYTELLER、MODS）只在第一次登记时写入官方世界的设置（§14.8）
 for (const id of officialIds()) {
   const p = officialPack(id);
@@ -115,7 +108,7 @@ function makeTown(world: World, root: string): Town {
   const pack = world.official ? officialPack(world.id) : loadPack(path.join(root, 'pack'));
   const s = world.settings || {};
   const town = new Town({
-    dataDir: activeDir(root),
+    dataDir: root,
     worldId: world.id,
     pack,
     worldSettings: { rating: s.rating, storyteller: s.storyteller, mods: s.mods || [], migration: s.migration !== false, epic: s.epic !== false, ...(Number.isInteger(s.deathNamed) ? { deathNamed: s.deathNamed } : {}) },

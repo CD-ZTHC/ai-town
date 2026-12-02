@@ -134,8 +134,8 @@ test('restart 类设置：保存后提示需要重启', (t) => {
   settings.load({ dataDir: tmp() });
   t.after(() => settings._setForTest({}));
   assert.deepEqual(settings.pendingRestart(), []);
-  const r = settings.save({ EMBED_MODEL: 'embedding-3', MAX_CLIENTS: 50 });
-  assert.deepEqual(r.restart, ['EMBED_MODEL']);
+  const r = settings.save({ HEAP_SNAPSHOT: false, MAX_CLIENTS: 50 });
+  assert.deepEqual(r.restart, ['HEAP_SNAPSHOT']);
 });
 
 test('启动失败自动回退：只回退没有被标记为正常的版本', () => {

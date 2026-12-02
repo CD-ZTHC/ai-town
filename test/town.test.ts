@@ -8,7 +8,7 @@ import path from 'node:path';
 // 必须在导入 llm.js 之前清掉 LLM 配置，保证测试不会发出真实请求
 for (const k of ['BASE_URL', 'API_KEY', 'MODEL', 'MODEL_FAST', 'MODEL_SMART', 'DATA_DIR', 'STORY_RATING']) delete process.env[k];
 const { Town } = await import('../server/sim.ts');
-import { readWorldSave, removeSave } from '../server/storage/save-io.ts';
+import { readWorldSave, writeWorldSave } from '../server/storage/save-io.ts';
 const { RUNTIME_KEYS } = await import('../server/sim/runtime.ts');
 const { STATE_KEYS } = await import('../server/sim/state.ts');
 
@@ -66,32 +66,27 @@ test('存档往返：时间、居民状态、新组件都能恢复，并生成�
   assert.ok(fs.readdirSync(path.join(dir, 'snapshots')).length >= 1);
 });
 
-test('v1 存档自动迁移到 v2，并备份旧文件', () => {
+test('v1 存档：缺的组件读档时补齐，存盘后是 v2', () => {
   const dir = tmp();
   const legacy = new Town({ dataDir: dir });
   legacy.t = 1440 + 600;
   legacy.byId.lin.goal = '办好音乐会';
   legacy.save();
   legacy.stop();
-  // 伪造成 v1 格式（升级前的 save.json）：没有版本外的新字段与新组件
-  const file = path.join(dir, 'save.json');
+  // 伪造成 v1 格式：没有版本外的新字段与新组件
   const d = readWorldSave(dir);
   d.v = 1;
   delete d.specOps;
   for (const ag of d.agents) for (const k of ['kind', 'body', 'inventory', 'abilities', 'beliefs', 'growth']) delete ag[k];
-  removeSave(dir);
-  fs.writeFileSync(file, JSON.stringify(d));
+  writeWorldSave(dir, d);
 
   const town = new Town({ dataDir: dir });
   assert.equal(town.t, 1440 + 600);
   assert.equal(town.byId.lin.goal, '办好音乐会');
   assert.deepEqual(town.byId.lin.body, { hp: 100, stamina: 100, courage: 50, conditions: [] });
   assert.deepEqual(town.byId.lin.growth, []);
-  assert.ok(fs.readdirSync(dir).some((f) => /^save-v1-.*\.bak\.json$/.test(f)), '应备份 v1 存档');
   town.save();
   assert.equal(readWorldSave(dir).v, 2);
-  assert.ok(!fs.existsSync(file), '导入数据库后 save.json 改名备份');
-  assert.ok(fs.readdirSync(dir).some((f) => /^save-imported-.*\.bak\.json$/.test(f)));
   town.stop();
 });
 
@@ -172,12 +167,11 @@ test('状态分离（P6）：世界状态在 town.state 里、由 sim/state.ts �
   a.stop();
   // 弄坏一个字段：只有它被重置，其他照常恢复
   const save = readWorldSave(dir);
-  save.logs = '不是数组';
-  removeSave(dir);
-  fs.writeFileSync(path.join(dir, 'save.json'), JSON.stringify(save));
+  save.crisis = '不是对象';
+  writeWorldSave(dir, save);
   const b = new Town({ dataDir: dir });
-  assert.deepEqual(b.logs, []);
-  assert.equal(b.crisis.morale, 33);
+  assert.deepEqual(b.crisis, { morale: 70, supplies: 80 });
+  assert.ok(b.logs.some((l) => l.text === '一条动态'));
   assert.equal(b.t, a.t);
   b.stop();
 });
