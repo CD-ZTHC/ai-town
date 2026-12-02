@@ -56,7 +56,6 @@ import type { Persona, Region } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 
 export class Regions {
   publicLocs(this: Town): string[] { return Object.keys(this.spec.locations).filter((id) => this.spec.locations[id]!.public && this.regionOpen(this.locRegion(id)) && this.findLocation(id)); }

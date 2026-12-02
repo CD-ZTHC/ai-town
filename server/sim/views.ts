@@ -14,7 +14,6 @@ import type { Ability, Persona } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 import type { StoryState } from '../story/director.ts';
 
 /** 推送给前端的居民一帧：坐标保留 3 位小数；气泡过了显示时间（now，真实毫秒）就不再下发；满血、没有标记时省略对应字段 */

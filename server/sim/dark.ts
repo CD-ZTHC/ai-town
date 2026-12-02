@@ -16,7 +16,6 @@ import type { Persona, WorldSpec } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 
 export const DEATH_NAMED_DEFAULT = 2;
 export const DEATH_DAYS_DEFAULT = 3;

@@ -11,7 +11,6 @@ import type { Persona, Region } from '../types/spec.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 
 // ---------- 规则（只依赖显式输入） ----------
 /**

@@ -6,7 +6,7 @@ import { validateAbility } from '../kernel/abilities.ts';
 import { packSpec } from '../worlds/pack.ts';
 import type { ModelJSON } from '../llm.ts';
 import type { ThreatType, WorldSpec } from '../types/spec.ts';
-import type { PackWorld } from '../types/world.ts';
+import type { Pack, PackWorld } from '../types/world.ts';
 
 type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- 模型给的威胁、物品等，逐个校验后才使用
 /** assembleThreats 整理出的、可以合进世界包的内容 */
@@ -64,7 +64,7 @@ ${lethal ? '' : '（这个分级下不要用 kill。）\n'}对抗方式 counters
 }
 
 /** 把模型的输出整理成世界包字段并逐个校验。返回 { add, errors }；add 可以直接合进 world */
-export function assembleThreats(raw: ModelJSON, world: PackWorld, map: { regions: unknown[] }): { add: ThreatAdd; errors: string[] } {
+export function assembleThreats(raw: ModelJSON, world: PackWorld, map: Pack['map']): { add: ThreatAdd; errors: string[] } {
   const items: Record<string, Raw> = {}, structures: Record<string, Raw> = {}, burdens: Record<string, Raw> = {}, threats: Record<string, Raw> = {};
   const errors: string[] = [];
   for (const [id, it] of Object.entries<Raw>(raw?.items || {}).slice(0, 8)) {

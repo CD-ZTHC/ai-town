@@ -12,7 +12,6 @@ import type { ConvoRecord } from '../types/save.ts';
 import type { Cell } from '../types/map.ts';
 import type { Pos } from '../kernel/effects.ts';
 import type { ModelJSON } from '../llm.ts';
-import type { RetrieveOptions } from '../memory.ts';
 import { SCHEMAS } from '../llm-schemas.ts';
 
 // ---------- 规则（只依赖显式输入；测试见 test/social-rules.test.ts） ----------
