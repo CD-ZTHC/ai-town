@@ -300,45 +300,98 @@ export function buildMoonRealm({ locationInfo = {}, region = null, spec = null }
     region || ({ id: 'moonrealm' } as Region), spec || { buildings: [], locations: locationInfo });
 }
 
-// A* 寻路（4 邻接）
+// A* 寻路（4 邻接）。
+// 开放表和代价数组按「最近一次用过的最大地图」复用：每次搜索只递增世代号，
+// 不必重新分配、也不必把整张图填成 Infinity。开放表用三个定型数组，取出最小代价的规则与原来的线性扫描一致
+// （代价相同取先入列的那个），所以同一张图、同一对起终点走出的格子不变。
+interface PathScratch {
+  cap: number;
+  stamp: number;
+  seen: Uint32Array;
+  closed: Uint32Array;
+  g: Float32Array;
+  came: Int32Array;
+  openF: Float64Array;
+  openX: Int32Array;
+  openY: Int32Array;
+}
+let pathScratch: PathScratch | null = null;
+
+function pathScratchFor(area: number): PathScratch {
+  const openCap = Math.max(64, area * 8);
+  let sc = pathScratch;
+  if (!sc || sc.cap < area || sc.openF.length < openCap) {
+    const cap = Math.max(area, sc?.cap ?? 0);
+    sc = {
+      cap,
+      stamp: sc?.stamp ?? 0,
+      seen: sc && sc.seen.length >= cap ? sc.seen : new Uint32Array(cap),
+      closed: sc && sc.closed.length >= cap ? sc.closed : new Uint32Array(cap),
+      g: sc && sc.g.length >= cap ? sc.g : new Float32Array(cap),
+      came: sc && sc.came.length >= cap ? sc.came : new Int32Array(cap),
+      openF: new Float64Array(Math.max(openCap, sc?.openF.length ?? 0)),
+      openX: new Int32Array(Math.max(openCap, sc?.openX.length ?? 0)),
+      openY: new Int32Array(Math.max(openCap, sc?.openY.length ?? 0)),
+    };
+    pathScratch = sc;
+  }
+  sc.stamp++;
+  if (sc.stamp === 0xffffffff) { sc.seen.fill(0); sc.closed.fill(0); sc.stamp = 1; }
+  return sc;
+}
+
 /** 返回不含起点的路径；走不到返回 null */
 export function findPath(world: Pick<GenWorld, 'W' | 'H' | 'walk' | 'tiles'>, sx: number, sy: number, tx: number, ty: number): Cell[] | null {
   const { W, H, walk } = world;
   sx = Math.round(sx); sy = Math.round(sy); tx = Math.round(tx); ty = Math.round(ty);
   if (sx === tx && sy === ty) return [];
   const idx = (x: number, y: number): number => y * W + x;
-  const g = new Float32Array(W * H).fill(Infinity);
-  const came = new Int32Array(W * H).fill(-1);
-  const open: Array<[number, number, number]> = [[0, sx, sy]];
-  g[idx(sx, sy)] = 0;
-  const closed = new Uint8Array(W * H);
-  while (open.length) {
-    // 小规模地图，线性取最小即可
+  const sc = pathScratchFor(W * H);
+  const { seen, closed, g, came } = sc;
+  const stamp = sc.stamp;
+  let openF = sc.openF, openX = sc.openX, openY = sc.openY, openN = 0;
+  const push = (f: number, x: number, y: number) => {
+    if (openN >= openF.length) {
+      const n = openF.length * 2;
+      const F = new Float64Array(n), X = new Int32Array(n), Y = new Int32Array(n);
+      F.set(openF); X.set(openX); Y.set(openY);
+      openF = sc.openF = F; openX = sc.openX = X; openY = sc.openY = Y;
+    }
+    openF[openN] = f; openX[openN] = x; openY[openN] = y; openN++;
+  };
+  const start = idx(sx, sy);
+  seen[start] = stamp;
+  g[start] = 0;
+  push(0, sx, sy);
+  while (openN) {
+    // 小规模地图，线性取最小即可；代价相同保留先入列的那个
     let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i]![0] < open[bi]![0]) bi = i;
-    const [, x, y] = open[bi]!;
-    open[bi] = open[open.length - 1]!; open.pop();
+    let best = openF[0]!;
+    for (let i = 1; i < openN; i++) { const f = openF[i]!; if (f < best) { best = f; bi = i; } }
+    const x = openX[bi]!, y = openY[bi]!;
+    openN--;
+    openF[bi] = openF[openN]!; openX[bi] = openX[openN]!; openY[bi] = openY[openN]!;
     const ci = idx(x, y);
-    if (closed[ci]) continue;
-    closed[ci] = 1;
+    if (closed[ci] === stamp) continue;
+    closed[ci] = stamp;
     if (x === tx && y === ty) {
       const path: Cell[] = [];
       let k = ci;
-      while (k !== idx(sx, sy)) { path.push({ x: k % W, y: Math.floor(k / W) }); k = came[k]!; }
+      while (k !== start) { path.push({ x: k % W, y: (k / W) | 0 }); k = came[k]!; }
       return path.reverse();
     }
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-      const nx = x + dx, ny = y + dy;
+      const nx = x + dx!, ny = y + dy!;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const ni = idx(nx, ny);
-      if ((!walk[ni] && !(nx === tx && ny === ty)) || closed[ni]) continue;
+      if ((!walk[ni] && !(nx === tx && ny === ty)) || closed[ni] === stamp) continue;
       // 走在道路上更便宜，让居民自然地沿路行走
       const t = world.tiles[ni];
       const cost = t === T.PATH || t === T.PLAZA || t === T.BRIDGE || t === T.WOOD || t === T.DIRT ? 1 : 2.2;
       const ng = g[ci]! + cost;
-      if (ng < g[ni]!) {
-        g[ni] = ng; came[ni] = ci;
-        open.push([ng + Math.abs(nx - tx) + Math.abs(ny - ty), nx, ny]);
+      if (seen[ni] !== stamp || ng < g[ni]!) {
+        seen[ni] = stamp; g[ni] = ng; came[ni] = ci;
+        push(ng + Math.abs(nx - tx) + Math.abs(ny - ty), nx, ny);
       }
     }
   }

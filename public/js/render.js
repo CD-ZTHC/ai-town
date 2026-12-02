@@ -135,8 +135,9 @@ export class Renderer {
     this.drawZones(ctx, S);
     this.drawAdventureGround(ctx, S);
 
-    // y 排序
-    const items = [];
+    // y 排序（复用上一帧的数组，避免每帧重新分配）
+    const items = this._ysort ||= [];
+    items.length = 0;
     const pad = 3 * TS;
     for (const o of this.dynamic) {
       const px = o.x * TS, py = o.y * TS;

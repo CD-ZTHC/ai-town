@@ -90,10 +90,12 @@ export class Atmosphere {
     const a = S.weather === 'cloudy' ? 0.13 : 0.06;
     const t = this.time;
     const { W, H } = this.world;
+    const v = this.view;
     for (let i = 0; i < 6; i++) {
       const x = ((h2(i, 1) * W * TS + t * (12 + i * 3)) % (W * TS + 600)) - 300;
       const y = h2(i, 2) * H * TS;
       const r = 140 + h2(i, 3) * 160;
+      if (v && (x + r < v.x0 || x - r > v.x1 || y + r < v.y0 || y - r > v.y1)) continue;
       const g = ctx.createRadialGradient(x, y, 10, x, y, r);
       g.addColorStop(0, `rgba(20,30,50,${a})`); g.addColorStop(1, 'rgba(20,30,50,0)');
       ctx.fillStyle = g;
@@ -156,21 +158,25 @@ export class Atmosphere {
     }
     // 萤火虫 & 灯笼
     const P = this.particles;
+    const view = this.view;
     for (const f of P.flies) {
+      const wx = f.x * TS, wy = f.y * TS;
+      if (view && (wx < view.x0 - 48 || wx > view.x1 + 48 || wy < view.y0 - 48 || wy > view.y1 + 48)) continue;
       const a = (Math.sin(f.ph * 3) + 1) / 2 * k * (S.festival ? 1.3 : 1);
       if (a < 0.05) continue;
-      const x = (f.x * TS * z + ox) * dpr, y = (f.y * TS * z + oy) * dpr;
+      const x = (wx * z + ox) * dpr, y = (wy * z + oy) * dpr;
       const r = 7 * z * dpr;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, `rgba(220,255,140,${a})`); g.addColorStop(1, 'rgba(220,255,140,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     for (const l of P.lanterns) {
+      if (view && (l.x < view.x0 - 40 || l.x > view.x1 + 40 || l.y < view.y0 - 40 || l.y > view.y1 + 40)) continue;
       const fade = Math.min(1, l.life / 2, (l.max - l.life) / 3);
       const x = (l.x * z + ox) * dpr, y = ((l.y + (l.water ? Math.sin(this.time * 2 + l.x) * 1.5 : 0)) * z + oy) * dpr;
       const r = (l.water ? 18 : 14) * z * dpr;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(255,150,50,${0.55 * fade})`); g.addColorStop(1, 'rgba(255,100,30,0)');
+      g.addColorStop(0, `rgba(255,150,50,${0.55 * fade})`); g.addColorStop(1, `rgba(255,100,30,0)`);
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
       if (!l.water) {
         ctx.fillStyle = `rgba(255,210,140,${fade})`;
@@ -182,7 +188,8 @@ export class Atmosphere {
   }
 
   collectLights(S, sky, minute) {
-    const out = [];
+    const out = this._lights ||= [];
+    out.length = 0;
     const on = sky.dark > 0.15;
     const h = minute / 60;
     if (on) for (const l of this.world.lamps) {
@@ -282,6 +289,7 @@ export class Atmosphere {
       const t = this.time;
       for (let i = 0; i < 7; i++) {
         const x = ((i * 290 + t * (10 + i * 4)) % (W + 600)) - 300, y = (i * 173) % H;
+        if (x + 360 < 0 || x - 360 > W || y + 360 < 0 || y - 360 > H) continue;
         const g = ctx.createRadialGradient(x, y, 20, x, y, 360);
         g.addColorStop(0, 'rgba(235,240,245,.35)'); g.addColorStop(1, 'rgba(235,240,245,0)');
         ctx.fillStyle = g; ctx.fillRect(x - 360, y - 360, 720, 720);
