@@ -524,8 +524,6 @@ body.moon-view #minimap-wrap { box-shadow: 0 0 0 2px rgba(181, 140, 255, 0.55), 
 #av-name, #tl-name { flex: 1; min-width: 160px; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(0, 0, 0, 0.25); color: var(--text); font: inherit; }
 .story-body h3 { margin: 12px 0 4px; font-size: 14px; }
 
-/* 🧬 进化 */
-
 /* ---------- 登录 / 注册 / 账号 ---------- */
 .auth .auth-form { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
 .auth .auth-form label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
