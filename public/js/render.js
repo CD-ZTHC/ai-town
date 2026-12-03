@@ -11,6 +11,7 @@ import { PopulaceLayer } from './render/populace.js';
 import { CombatLayer } from './render/combat.js';
 import { StageLayer } from './render/stage.js';
 import { AdventureLayer, MONSTER_PLANS } from './render/adventure.js';
+import { LifeLayer } from './render/life.js';
 import { buildMonster } from './monsters.js';
 
 // 其他模块与测试从这里导入
@@ -159,8 +160,9 @@ export class Renderer {
     for (const th of S.dark?.threats || []) items.push({ y: th.dy * TS + TS * 0.9, th });
     for (const g of S.dark?.graves || []) items.push({ y: g.y * TS + TS * 0.9, g });
     for (const p of this.crowdFigures(S)) items.push({ y: p.y * TS + TS * 0.9, p });
+    this.lifeItems(S, items);
     items.sort((p, q) => p.y - q.y);
-    for (const it of items) it.th ? this.drawThreat(ctx, it.th, S) : it.g ? this.drawGrave(ctx, it.g) : it.p ? this.drawPasserby(ctx, it.p) : it.v ? this.drawAvatar(ctx, it.v, S) : it.o ? this.drawObject(ctx, it.o, S) : it.e ? (it.e.kind === 'portal' ? this.drawPortal(ctx, it.e) : this.drawEntity(ctx, it.e)) : it.c ? this.drawCreature(ctx, it.c) : this.drawAgent(ctx, it.a, S);
+    for (const it of items) it.ln ? this.drawLifeNode(ctx, it.ln, S) : it.ls ? this.drawLifeStation(ctx, it.ls, S) : it.th ? this.drawThreat(ctx, it.th, S) : it.g ? this.drawGrave(ctx, it.g) : it.p ? this.drawPasserby(ctx, it.p) : it.v ? this.drawAvatar(ctx, it.v, S) : it.o ? this.drawObject(ctx, it.o, S) : it.e ? (it.e.kind === 'portal' ? this.drawPortal(ctx, it.e) : this.drawEntity(ctx, it.e)) : it.c ? this.drawCreature(ctx, it.c) : this.drawAgent(ctx, it.a, S);
     this.monsterDissolve(S);
     this.drawVfx(ctx);
     this.drawTelegraphs(ctx, S);
@@ -183,6 +185,7 @@ export class Renderer {
     this.hitPassersby(ox, oy, z);
     this.drawOverlays(ctx, S, ox, oy, z);
     this.drawCombatOverlay(ctx, S, ox, oy, z);
+    this.drawLifeOverlay(ctx, S, ox, oy, z);
     this.drawCinema(ctx, S);
     this.drawMinimap(S);
   }
@@ -197,7 +200,7 @@ export class Renderer {
 }
 
 // 把各部分的方法挂到 Renderer 上；重名直接报错，避免悄悄覆盖
-for (const part of [Terrain, Objects, Atmosphere, Overlays, DarkLayer, PopulaceLayer, CombatLayer, StageLayer, AdventureLayer]) {
+for (const part of [Terrain, Objects, Atmosphere, Overlays, DarkLayer, PopulaceLayer, CombatLayer, StageLayer, AdventureLayer, LifeLayer]) {
   for (const [name, desc] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
     if (name === 'constructor') continue;
     if (Object.hasOwn(Renderer.prototype, name)) throw new Error(`Renderer.${name} 重复定义（${part.name}）`);

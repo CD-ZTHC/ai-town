@@ -7,6 +7,7 @@ import * as UI from './ui.js';
 import * as Modes from './modes.js';
 import * as Immerse from './immerse.js';
 import * as Play from './play.js';
+import * as Life from './life.js';
 import { requireLogin } from './ui/auth.js';
 import * as Version from './version.js';
 import * as Adventure from './adventure.js';
@@ -200,6 +201,12 @@ function connect() {
     app.world = app.regionWorlds[app.view];
     app.weathers = d.weathers;
     app.spec = d.spec;
+    // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面（隐藏导演工具，见 modes.css 的 body.life-world）
+    app.life = d.life || null;
+    document.body.classList.toggle('life-world', Boolean(app.life));
+    if (app.life) Life.load().catch(() => {});
+    const dp = document.querySelector('#dock-play span');
+    if (dp) dp.textContent = app.life ? '冒险' : '游戏';
     app.meta = Object.fromEntries(d.agents.map((a) => [a.id, a]));
     app.logs = d.logs;
     app.newspapers = d.newspapers;
@@ -563,6 +570,7 @@ function step(now) {
       festival: app.view === 'town' && ((app.forceFestival && app.spec?.calendar.events?.some((e) => e.vfx === 'festival_lanterns')) || activeEvents(day, minute).some((e) => e.vfx === 'festival_lanterns')),
       mode: app.mode, subtitles: app.mode === 'immerse' && Immerse.subsOn(),
       play: app.mode === 'play' ? Play.state() : null,
+      life: app.life ? Life.renderState(app.view) : null,
       // 即时战斗：这个区域里进行中的战斗（血条、读条由 render/combat 画）
       fights: (s.fights || []).filter(here),
       // 冒险：快照的 adv（队伍、远征、预告）+ 回复点；这个区域的地貌与氛围；焦点
