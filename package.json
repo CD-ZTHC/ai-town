@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "云溪镇 · 由 LLM 驱动的生成式智能体小镇",
+  "description": "云溪镇 · 一座会自己过日子的小镇（由 LLM 驱动的生成式智能体）",
   "scripts": {
     "start": "node server/main.ts",
     "start:bun": "bun server/main.ts",

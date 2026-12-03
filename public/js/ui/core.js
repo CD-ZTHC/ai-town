@@ -14,6 +14,8 @@ export const fmtTime = (t) => { const m = Math.floor(t % 1440); return `${String
 export const weekday = (day) => { const w = app.spec?.calendar.weekdays || []; return w.length ? w[(day - 1) % w.length] : ''; };
 
 export const face = (id) => app.meta[id]?.portrait || '';
+/** 对话框用的半身像；没有就退回圆形头像 */
+export const bust = (id) => app.meta[id]?.bust || face(id);
 
 /** 世界的叙述口吻（世界包 world.json 的 voice）：世界名、编年名称、界面文案 */
 export const voice = () => app?.spec?.voice || { name: '云溪镇', emoji: '🌸', place: '小镇', chronicle: { name: '云溪日报', kind: '日报' }, ui: { welcome: '', sampleEvents: [] } };

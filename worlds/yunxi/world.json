@@ -185,7 +185,7 @@
    "y": 3,
    "w": 5,
    "h": 5,
-   "roof": "#d4606f"
+   "roof": "#5b6270"
   },
   {
    "id": "home_su",
@@ -195,7 +195,7 @@
    "y": 3,
    "w": 5,
    "h": 5,
-   "roof": "#5b7bb4"
+   "roof": "#4e5869"
   },
   {
    "id": "home_zhou",
@@ -205,7 +205,7 @@
    "y": 9,
    "w": 5,
    "h": 5,
-   "roof": "#6aa56b"
+   "roof": "#59655f"
   },
   {
    "id": "home_wang",
@@ -215,7 +215,7 @@
    "y": 9,
    "w": 5,
    "h": 5,
-   "roof": "#e39a3b"
+   "roof": "#6a5b50"
   },
   {
    "id": "library",
@@ -225,7 +225,7 @@
    "y": 5,
    "w": 9,
    "h": 8,
-   "roof": "#7a5aa6"
+   "roof": "#4a5266"
   },
   {
    "id": "home_sun",
@@ -235,7 +235,7 @@
    "y": 9,
    "w": 5,
    "h": 5,
-   "roof": "#b86b4b"
+   "roof": "#6c5c53"
   },
   {
    "id": "cafe",
@@ -245,7 +245,7 @@
    "y": 6,
    "w": 7,
    "h": 7,
-   "roof": "#c4553f"
+   "roof": "#a4503c"
   },
   {
    "id": "clinic",
@@ -255,7 +255,7 @@
    "y": 19,
    "w": 7,
    "h": 6,
-   "roof": "#e8e8ee"
+   "roof": "#d6d9de"
   },
   {
    "id": "tavern",
@@ -265,7 +265,7 @@
    "y": 18,
    "w": 8,
    "h": 6,
-   "roof": "#3d4a78"
+   "roof": "#3e4555"
   },
   {
    "id": "workshop",
@@ -275,7 +275,7 @@
    "y": 25,
    "w": 6,
    "h": 4,
-   "roof": "#7b6b5b"
+   "roof": "#685e55"
   },
   {
    "id": "home_chen",
@@ -285,7 +285,7 @@
    "y": 19,
    "w": 5,
    "h": 5,
-   "roof": "#a0452f"
+   "roof": "#8a4a35"
   }
  ],
  "personas": [
@@ -351,6 +351,7 @@
     "skin": "#d9a07a",
     "hair": "#6b6b6b",
     "hairStyle": "short",
+    "build": "stout",
     "shirt": "#7c9a45",
     "pants": "#3f5f8a",
     "acc": [
@@ -400,6 +401,7 @@
     "skin": "#f3d6c0",
     "hair": "#1d1d26",
     "hairStyle": "messy",
+    "build": "tall",
     "shirt": "#5a70aa",
     "pants": "#3a3a46",
     "acc": [
@@ -443,6 +445,7 @@
     "skin": "#c98a5c",
     "hair": "#2a1a10",
     "hairStyle": "buzz",
+    "build": "stout",
     "shirt": "#c8553d",
     "pants": "#4b3a2a",
     "acc": [
@@ -495,6 +498,7 @@
     "skin": "#f2cfb3",
     "hair": "#2e2b2b",
     "hairStyle": "bun",
+    "build": "tall",
     "shirt": "#f4f4f8",
     "pants": "#5b6f8a",
     "acc": [
@@ -643,6 +647,7 @@
     "skin": "#f3d3be",
     "hair": "#dedede",
     "hairStyle": "bun",
+    "build": "short",
     "shirt": "#8a6ab0",
     "pants": "#5a4a5a",
     "acc": [
@@ -1661,7 +1666,7 @@
   },
   "ui": {
    "tagline": "正在唤醒居民们的记忆……",
-   "welcome": "一座由大语言模型驱动的生成式智能体小镇。居民们各有性格、记忆、秘密和目标，他们会自己规划一天、相遇交谈、传播消息、反思成长。",
+   "welcome": "镜湖边的一座小镇。八位居民各有各的日子、心事和秘密：清早自己安排一天，在街角碰面闲聊，把听来的消息悄悄传下去，夜里写一页日记。你可以远远看着，也可以走进去，和他们说说话。",
    "sampleEvents": [
     "🎆 今晚八点，中央广场将举办一场神秘的烟花表演！",
     "🍉 陈家农场西瓜大丰收，下午五点在农场免费请全镇吃西瓜！",

@@ -4,10 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>云溪镇 · AI Town</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='6' y='6' width='88' height='88' rx='16' fill='%23a8402c'/><text x='50' y='71' font-size='60' text-anchor='middle' fill='%23f4ead6' font-family='serif'>云</text></svg>" />
   <script src="js/boot.js"></script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Serif+SC:wght@500;700;900&family=Ma+Shan+Zheng&display=swap" />
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="modes.css" />
   <link rel="stylesheet" href="adventure.css" />
@@ -17,7 +16,7 @@
 
   <div id="loading">
     <div class="load-inner">
-      <div class="load-logo">🌸</div>
+      <div class="load-logo">云</div>
       <h1>云溪镇</h1>
       <p>正在唤醒居民们的记忆……</p>
       <div class="load-bar"><i></i></div>
@@ -27,7 +26,7 @@
   <header id="topbar" data-safe="t">
     <a class="brand" href="../../" title="回到世界大厅">
       <span class="brand-back">‹</span>
-      <span class="brand-icon">🌸</span>
+      <span class="brand-icon">云</span>
       <span class="brand-name">云溪镇</span>
     </a>
     <div class="clock">
@@ -63,6 +62,11 @@
     <button data-cmd="minimap" id="more-minimap">🗺 小地图</button>
     <button data-cmd="stage" id="more-stage">🎬 演出：全部</button>
     <button data-cmd="help">❔ 说明与快捷键</button>
+    <i class="menu-sep"></i>
+    <button id="btn-event" title="发布小镇事件">📢 发布小镇事件</button>
+    <button id="btn-build" title="建设提案与世界编年史">🛠 建设与编年史</button>
+    <button id="btn-evolve" title="决策队列：需要拍板的提案与抉择">⚖️ 决策队列</button>
+    <i class="menu-sep"></i>
     <button data-cmd="account" id="more-account" hidden>👤 登录 / 注册</button>
     <button data-cmd="admin" id="more-admin">🔐 管理</button>
     <button data-cmd="manage" id="more-manage" hidden>🛠️ 管理这个世界</button>
@@ -117,11 +121,8 @@
     <i class="dock-sep"></i>
     <div class="dock-tools">
       <button id="btn-weather" title="天气">⛅<span>天气</span></button>
-      <button id="btn-event" title="发布小镇事件">📢<span>事件</span></button>
       <button id="btn-news" title="云溪日报">📰<span>日报</span></button>
       <button id="btn-graph" title="关系网络">🕸️<span>关系</span></button>
-      <button id="btn-build" title="建设提案与世界编年史">🛠<span>建设</span></button>
-      <button id="btn-evolve" title="决策队列：需要拍板的提案与抉择">⚖️<span>决策</span></button>
     </div>
   </nav>
 
@@ -169,7 +170,7 @@
     </div>
     <section class="dialog" id="dialog" hidden>
       <div class="dlg-head" id="dlg-head"></div>
-      <div class="dlg-log" id="dlg-log"></div>
+      <div class="dlg-log transcript" id="dlg-log"></div>
       <form class="dlg-in" id="dlg-form">
         <button type="button" class="dlg-mode" id="dlg-mode" title="切换：以旅人身份说话 / 化作心声">🧳</button>
         <input id="dlg-input" maxlength="200" autocomplete="off" placeholder="说点什么……">

@@ -258,7 +258,7 @@ function drawAtlas() {
     ctx.strokeStyle = sg?.status === 'front' ? `rgba(255,190,60,${0.6 + Math.sin(t * 4) * 0.4})` : 'rgba(70,45,20,.8)';
     ctx.stroke();
     ctx.restore();
-    ctx.font = `700 ${Math.max(12, Math.min(16, r.w / 6))}px "Noto Serif SC","PingFang SC",serif`;
+    ctx.font = `700 ${Math.max(12, Math.min(16, r.w / 6))}px "Yunxi Serif","Songti SC",serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = hidden ? '#e8e0d0' : '#2a1a0a';
     const label = hidden ? '？？？' : info.name || id;

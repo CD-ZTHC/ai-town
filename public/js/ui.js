@@ -6,7 +6,7 @@ import { closeInspector, loadDetail, openInspector } from './ui/inspector.js';
 import { storyModal } from './ui/story.js';
 import { isPasserby, passerbyTip } from './ui/passerby.js';
 
-export { esc, fmtTime, weekday, face, name, toast, openModal, closeModal } from './ui/core.js';
+export { esc, fmtTime, weekday, face, bust, name, toast, openModal, closeModal } from './ui/core.js';
 export { onLog } from './ui/feed.js';
 export { openInspector, closeInspector, onAgentChanged, bodyHTML } from './ui/inspector.js';
 export { onStory, storyModal, sparkline } from './ui/story.js';
@@ -23,7 +23,8 @@ function applyVoice() {
   const v = voice();
   document.title = `${v.name} · AI Town`;
   for (const el of document.querySelectorAll('.brand-name, #loading h1')) el.textContent = v.name;
-  for (const el of document.querySelectorAll('.brand-icon, .load-logo')) el.textContent = v.emoji;
+  // 品牌印章：取世界名的第一个字（云溪镇 → 云），emoji 留给各处的小图标
+  for (const el of document.querySelectorAll('.brand-icon, .load-logo')) { el.textContent = [...v.name][0] || v.emoji; el.title = v.emoji; }
   $('.brand')?.setAttribute('title', `${v.name} · 回到世界大厅`);
   $('#btn-news')?.setAttribute('title', v.chronicle.name);
   const span = $('#btn-news span');
@@ -183,6 +184,8 @@ export function applyPerms() {
   // 游客也能看到互动入口：点下去先弹出登录框
   const canTry = p.interaction || p.loginToInteract;
   $('#speed').hidden = !p.admin;
+  // AI 大脑（模型、队列、用量）是给管理员看的仪表；访客只看小镇
+  $('#brain-btn').hidden = !p.admin;
   $('#mode-chip').hidden = p.admin;
   $('#mode-chip').textContent = p.interaction ? '🌿 访客模式' : p.loginToInteract ? '👀 游客（登录后可互动）' : '👀 观赏模式';
   $('#btn-event').hidden = !canTry;

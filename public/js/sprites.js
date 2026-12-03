@@ -213,6 +213,31 @@ function drawCreature(ctx, look, dir, frame) {
   px(15, 9, 1, 15, shade(glow, -0.2)); px(14, 7, 3, 2, glow);
 }
 
+// ---- 体型（look.build）：在描边之前挪动整行 / 整列像素，不改画法本身 ----
+// 行号是画布上的行（drawBody 的 y + 2）：头 ≈ 3~13，身体 ≈ 14~20，腿 21~23，鞋 24~25。
+const R = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+export const BUILD_ROWS = {
+  tall: [...R(1, 16), 16, ...R(17, 22), 22, ...R(23, 25)],   // 头上移 1、身体和腿各长 1、脚下移 1
+  short: [-1, -1, ...R(0, 16), ...R(18, 21), ...R(23, 26)],   // 身体和腿各短 1，脚不动
+};
+// 壮：身体与腿（第 14 行起）左右各外扩 1 列，中间两列复制
+export const STOUT_COLS = [...R(1, 9), 9, 10, ...R(10, 18)];
+export function reshape(canvas, build) {
+  const rows = BUILD_ROWS[build], cols = build === 'stout' ? STOUT_COLS : null;
+  if (!rows && !cols) return;
+  const ctx = canvas.getContext('2d');
+  const { width: w, height: h } = canvas;
+  const src = ctx.getImageData(0, 0, w, h), dst = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sy = rows ? rows[y] ?? -1 : y;
+    const sx = cols && y >= 14 ? cols[x] : x;
+    if (sy < 0 || sy >= h) continue;
+    const i = (y * w + x) * 4, j = (sy * w + sx) * 4;
+    for (let k = 0; k < 4; k++) dst.data[i + k] = src.data[j + k];
+  }
+  ctx.putImageData(dst, 0, 0);
+}
+
 // 返回 { down:[c0,c1,c2], up:[...], left:[...], right:[...] }
 export function buildSprites(look) {
   const res = {};
@@ -224,6 +249,7 @@ export function buildSprites(look) {
       const ctx = c.getContext('2d');
       ctx.translate(0, 1);
       draw(ctx, look, dir, f);
+      if (!look.bodyPlan && look.build) reshape(c, look.build);
       outline(c);
       return c;
     });
@@ -237,6 +263,24 @@ export function buildSprites(look) {
     return c;
   });
   return res;
+}
+
+// 半身像（对话框用）：纸色方框、身后一团衣服颜色的淡彩，正面像素小人放大到胸口。
+// 不替代手绘立绘，只是让对话时看到的是「人」，而不是一枚圆形图标。
+export function makeBust(sprites, bg, size = 136) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f4ead6'; ctx.fillRect(0, 0, size, size);
+  const g = ctx.createRadialGradient(size / 2, size * 0.62, size * 0.05, size / 2, size * 0.62, size * 0.55);
+  g.addColorStop(0, shade(bg, 0.35)); g.addColorStop(1, 'rgba(244,234,214,0)');
+  ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(0, 0, size, size); ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
+  const s = Math.floor(size / 21);
+  const spr = sprites.down[0];
+  // 取第 0~21 行（头到腰），底边贴着画框裁掉
+  ctx.drawImage(spr, 0, 0, SPR_W, 22, Math.round(size / 2 - (SPR_W * s) / 2), size - 22 * s + s, SPR_W * s, 22 * s);
+  return c.toDataURL();
 }
 
 // 头像：放大的正面像素头部，带圆形背景

@@ -11,7 +11,8 @@ export function init(a) {
   app = a;
   // 溢出菜单
   $('#btn-more').addEventListener('click', (e) => popover($('#more-menu'), e.currentTarget));
-  $$('#more-menu [data-cmd]').forEach((b) => b.addEventListener('click', () => { $('#more-menu').hidden = true; run(b.dataset.cmd); }));
+  // 菜单里的每一项点完都收起菜单；带 data-cmd 的走 run()，带 id 的（事件/建设/决策）由下面各自绑定
+  $$('#more-menu button').forEach((b) => b.addEventListener('click', () => { $('#more-menu').hidden = true; if (b.dataset.cmd) run(b.dataset.cmd); }));
   // AI 大脑浮层
   $('#brain-btn').addEventListener('click', (e) => popover($('#brain'), e.currentTarget));
   // Dock

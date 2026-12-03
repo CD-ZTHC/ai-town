@@ -1,6 +1,6 @@
 // 世界渲染器：程序化像素地形 + 建筑 + y 排序物体/角色 + 昼夜光照 + 天气与粒子
 // 静态层、物体与角色、氛围、叠加层分别在 render/ 下，以 mixin 的形式挂到 Renderer 上（见文件末尾）。
-import { buildSprites, makePortrait } from './sprites.js';
+import { buildSprites, makePortrait, makeBust } from './sprites.js';
 import { TS, STATIC_OBJECTS, skyAt } from './render/util.js';
 import { Terrain } from './render/terrain.js';
 import { Objects } from './render/objects.js';
@@ -32,6 +32,7 @@ export class Renderer {
     this.time = 0;
     this.hits = [];
     this.bubbleSeen = new Map();
+    this.badges = {}; // 头顶表情上一次的值与变化时间（见 util.js badgeAlpha）
     this.vfx = [];
     this.creatureSprites = {};
   }
@@ -82,6 +83,7 @@ export class Renderer {
       const img = new Image();
       img.src = this.portraits[a.id];
       this.meta[a.id].portraitImg = img;
+      a.bust = makeBust(this.sprites[a.id], a.look.shirt); // 对话框里的半身像（见 ui/core.js bust）
     }
   }
 
@@ -174,6 +176,7 @@ export class Renderer {
     this.drawLighting(S, sky, ox, oy, z);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawWeather(ctx, S, dt);
+    this.drawVignette(ctx, sky);
     this.drawAdventureScreen(ctx, S, dt);
     // UI 叠加层（屏幕坐标）
     this.hits = [];

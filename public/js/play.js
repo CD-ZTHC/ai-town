@@ -5,11 +5,12 @@ import * as Local from './localmove.js';
 import * as Realtime from './realtime.js';
 import * as UI from './ui.js';
 import * as HUD from './hud.js';
+import { lineHTML, noteHTML } from './ui/transcript.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const { esc, face, name } = UI;
+const { esc, face, bust, name } = UI;
 const now = () => performance.now();
 
 const TALK_R = 2.5; // 多近可以开口
@@ -164,7 +165,8 @@ export function enter() {
   const v = me();
   if (v && (v.region || 'town') !== app.view) app.setView(v.region || 'town', { center: false });
   if (v) { app.cam.x = v.x * TS + TS / 2; app.cam.y = v.y * TS + TS / 2; }
-  app.cam.zoom = Math.max(1.3, Math.min(2, innerWidth / (24 * TS)));
+  // 游戏模式的镜头贴近人物：桌面约 20 格宽，手机不小于 1.5 倍
+  app.cam.zoom = Math.max(1.5, Math.min(2.2, innerWidth / (20 * TS)));
   $('#joystick').hidden = !touch();
   if (!app.storage.get('town-play-tip')) {
     app.storage.set('town-play-tip', '1');
@@ -441,7 +443,7 @@ function renderDialog() {
   const d = st.detail, m = app.meta[id], s = app.snap?.agents.find((x) => x.id === id);
   const whisper = st.mode === 'whisper';
   $('#dialog').classList.toggle('whisper', whisper);
-  const head = `<img src="${face(id)}" alt=""><div class="dh"><b>${esc(m?.name || id)}</b><small>${esc(m?.role || '')}${s ? ` · ${esc(s.mood || '')} ${esc(s.emoji)} ${esc(s.action)}` : ''}</small></div>
+  const head = `<img src="${bust(id)}" alt=""><div class="dh"><b>${esc(m?.name || id)}</b><small>${esc(m?.role || '')}${s ? ` · ${esc(s.mood || '')} ${esc(s.emoji)} ${esc(s.action)}` : ''}</small></div>
     <button class="mini" id="dlg-info" title="查看 TA 的日程、记忆与关系">📋 详情</button><button class="mini" id="dlg-x" title="结束对话 (Esc)">✕</button>`;
   if ($('#dlg-head').dataset.h !== head) {
     $('#dlg-head').innerHTML = head; $('#dlg-head').dataset.h = head;
@@ -451,19 +453,18 @@ function renderDialog() {
   const chat = d?.chat || [];
   const last = chat.length - 1;
   const msgs = chat.map((c, i) => {
-    const mine = c.from === 'user';
     let text = c.text;
     // 最新一句回复逐字出现
-    if (!mine && i === last) {
+    if (c.from !== 'user' && i === last && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const key = `${id}:${i}:${c.text}`;
       const t0 = st.typed[key] ||= now();
       text = c.text.slice(0, Math.floor((now() - t0) / 1000 * 30) + 1);
     }
-    return `<div class="msg ${mine ? 'user' : 'agent'}">${mine ? '' : `<b>${esc(m?.name || '')}</b>`}${esc(text)}</div>`;
+    return lineHTML(c, m?.name || '', text);
   }).join('');
-  const html = (d ? msgs || `<div class="msg sys">${whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`}</div>` : '<div class="msg sys">……</div>')
-    + (st.pending ? '<div class="msg agent typing">✦ 正在想怎么回答…</div>' : '')
-    + (st.error ? `<div class="msg sys err">⚠️ ${esc(st.error)}</div>` : '');
+  const html = (d ? msgs || noteHTML(whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`) : noteHTML('……'))
+    + (st.pending ? noteHTML(`${esc(m?.name || 'TA')}想了想……`, 'agent typing') : '')
+    + (st.error ? noteHTML(`⚠️ ${esc(st.error)}`, 'sys err') : '');
   const log = $('#dlg-log');
   if (log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
   $('#dlg-mode').textContent = whisper ? '💭' : '🧳';

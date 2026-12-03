@@ -8,7 +8,7 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => (
 
 export function infoPage(title: string, body: string, { retryAfter = 0 }: { retryAfter?: number } = {}): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · AI Town</title><link rel="stylesheet" href="../../site.css">${retryAfter ? `<meta http-equiv="refresh" content="${Math.min(300, retryAfter)}">` : ''}</head>
+<title>${esc(title)} · AI Town</title><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../../site.css">${retryAfter ? `<meta http-equiv="refresh" content="${Math.min(300, retryAfter)}">` : ''}</head>
 <body><header class="site-top"><a class="brand" href="../../">AI Town</a></header>
 <main class="site" style="max-width:560px"><div class="card"><h2>${esc(title)}</h2>${body}<p><a href="../../">← 回到世界大厅</a></p></div></main></body></html>`;
 }

@@ -3,8 +3,10 @@
 import { shade } from '../sprites.js';
 import { TS, T, h2, vnoise, mix, clamp01, roundRect } from './util.js';
 
-const DEFAULT_PAL = { grass: ['#68a74a', '#8cc963'], blade: ['#5a9640', '#9fd877'] };
+// 默认色板偏灰绿、偏柔（江南水乡的雨后草地，而不是荧光绿），湖水带一点青
+const DEFAULT_PAL = { grass: ['#6a9a50', '#88b268'], blade: ['#5b8a46', '#9cc27c'] };
 const PLANK_KINDS = new Set(['tavern', 'workshop', 'farmhouse']);
+const KEYLINE = 'rgba(42,30,22,.6)';
 const CHIMNEY_KINDS = new Set(['house', 'farmhouse', 'tavern', 'workshop', 'cafe']);
 
 export class Terrain {
@@ -14,7 +16,7 @@ export class Terrain {
       c.width = 84; c.height = 100;
       const g = c.getContext('2d');
       const pal = {
-        oak: ['#2f6b35', '#3f8a3e', '#56a84a', '#77c35c', '#9ad874'],
+        oak: ['#2f5f38', '#3e7a42', '#54944d', '#72ad62', '#95c67d'],
         sakura: ['#b75c86', '#d97aa3', '#ee9fc0', '#f7bfd6', '#fde0ec'],
         pine: ['#1f4d3a', '#2b6547', '#3a7d55', '#4f9966', '#6bb37d'],
       }[kind];
@@ -97,7 +99,7 @@ export class Terrain {
         const deep = t === T.DEEP;
         for (let by = 0; by < TS; by += 4) for (let bx = 0; bx < TS; bx += 4) {
           const n = vnoise((X + bx) / 90, (Y + by) / 90, 3);
-          g.fillStyle = mix(deep ? '#2c6fa8' : '#3f95cf', deep ? '#3a86c0' : '#5bb0de', n);
+          g.fillStyle = mix(deep ? '#2e6d86' : '#478ea3', deep ? '#3a7f97' : '#62a6b4', n);
           g.fillRect(X + bx, Y + by, 4, 4);
         }
       } else if (t === T.BRIDGE || t === T.WOOD) {
@@ -133,7 +135,7 @@ export class Terrain {
           for (let i = 0; i < TS; i += 3) {
             const len = 1 + Math.floor(h2(x * 7 + i, y * 3 + dx + dy * 5) * 4);
             const pal = this.grassPal(x + dx, y + dy);
-            g.fillStyle = pal === DEFAULT_PAL ? (h2(i, x + y) > 0.5 ? '#6fae4f' : '#7dbb58') : (h2(i, x + y) > 0.5 ? pal.grass[0] : pal.grass[1]);
+            g.fillStyle = pal === DEFAULT_PAL ? (h2(i, x + y) > 0.5 ? '#719f55' : '#7eab60') : (h2(i, x + y) > 0.5 ? pal.grass[0] : pal.grass[1]);
             if (dy === -1) g.fillRect(X + i, Y, 3, len);
             if (dy === 1) g.fillRect(X + i, Y + TS - len, 3, len);
             if (dx === -1) g.fillRect(X, Y + i, len, 3);
@@ -389,7 +391,7 @@ export class Terrain {
     const st = b.style || null;
     const decor = new Set(st?.decor || []);
     // 未知类型（由世界规格新增的建筑）使用 b.wall 或默认墙色
-    const wallC = { house: '#f2e2c2', library: '#e9dfcf', cafe: '#fbe8d2', tavern: '#7b5a40', clinic: '#f7f8fb', workshop: '#a58b6c', farmhouse: '#e8cfa6' }[kind] || b.wall || '#e8dcc4';
+    const wallC = { house: '#f1e9da', library: '#ebe3d4', cafe: '#f7e6d0', tavern: '#7b5a40', clinic: '#f7f8fb', workshop: '#a58b6c', farmhouse: '#e8cfa6' }[kind] || b.wall || '#e8dcc4';
     const roofC = b.roof;
     const roofH = Math.round(h * (kind === 'library' ? 0.5 : st?.roofShape === 'flat' ? 0.3 : st?.roofShape === 'spire' ? 0.62 : 0.55));
     // 阴影
@@ -418,6 +420,9 @@ export class Terrain {
     g.fillRect(X + 2, Y + h - 6, w - 4, 6);
     g.fillStyle = 'rgba(0,0,0,.08)';
     g.fillRect(X + w - 8, wy, 6, h - roofH + 4);
+    // 1px 墨色轮廓：让房子从草地里「站」出来（像素画里最便宜的一笔）
+    g.strokeStyle = KEYLINE; g.lineWidth = 1;
+    g.strokeRect(X + 2.5, wy + 0.5, w - 5, h - roofH + 3);
     if (kind === 'library') {
       for (let i = 0; i < 5; i++) {
         const cx = X + 14 + i * ((w - 28) / 4);
@@ -506,6 +511,11 @@ export class Terrain {
     g.fillRect(X + 4, rt + 4, w - 8, 4);
     g.fillStyle = shade(roofC, -0.3);
     g.fillRect(X + 4, rt + 8, w - 8, 1);
+    g.strokeStyle = KEYLINE; g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(X - ov + 0.5, Y + roofH + 1.5); g.lineTo(X - ov + 0.5, Y + roofH - 2); g.lineTo(X + 4, rt + 4.5);
+    g.lineTo(X + w - 4, rt + 4.5); g.lineTo(X + w + ov - 0.5, Y + roofH - 2); g.lineTo(X + w + ov - 0.5, Y + roofH + 1.5);
+    g.stroke();
     }
 
     // 爬藤、门灯、旗帜、钟（世界包里的建筑装饰）
@@ -647,7 +657,7 @@ export class Terrain {
     const c = document.createElement('canvas');
     c.width = W * s; c.height = H * s;
     const g = c.getContext('2d');
-    const col = { 0: '#78b656', 1: '#d7c79f', 2: '#e4d8bd', 3: '#c6a06a', 4: '#4b9fd4', 5: '#e9d59c', 6: '#a77a4c', 7: '#8a5c3a', 8: '#b98b58', 9: '#2f76ae', 10: '#86c160', 11: '#4a4288', 12: '#0e0a26', 13: '#8d86b8' };
+    const col = { 0: '#7aa65e', 1: '#d7c79f', 2: '#e4d8bd', 3: '#c6a06a', 4: '#5a9aae', 5: '#e9d59c', 6: '#a77a4c', 7: '#8a5c3a', 8: '#b98b58', 9: '#3a7590', 10: '#8ab46a', 11: '#4a4288', 12: '#0e0a26', 13: '#8d86b8' };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[y * W + x];
       const pal = (t === 0 || t === 10) && this.world.biomes ? this.grassPal(x, y) : null;

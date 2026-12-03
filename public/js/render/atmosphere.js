@@ -1,6 +1,6 @@
 // 氛围：粒子（萤火、落叶、河灯……）、云影、昼夜光照与灯光、天气
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
-import { TS, h2 } from './util.js';
+import { TS, h2, vignetteStrength } from './util.js';
 
 export class Atmosphere {
   updateParticles(dt, S, sky) {
@@ -213,6 +213,15 @@ export class Atmosphere {
       }
     }
     if (!this.moon) out.push({ x: 22.5 * TS, y: 23.5 * TS, r: 90, i: 0.5, c: '120,200,255' });
+    // 地标夜灯：开着门的公共建筑门口挂一盏灯（不论有没有人），码头尽头两盏渔灯——夜里一眼认得出哪是店、哪是湖
+    if (on) {
+      for (const b of this.world.buildings) {
+        if (b.kind === 'house' || b.state === 'closed' || b.state === 'ruin' || !b.door) continue;
+        out.push({ x: b.door.x * TS + 16, y: (b.y + b.h) * TS - 20, r: 70, i: 0.75, c: '255,176,96' });
+      }
+      const pier = this.world.locations.pier?.rect;
+      if (pier) for (const fx of [0.15, 0.85]) out.push({ x: (pier.x + pier.w * fx) * TS, y: (pier.y + pier.h) * TS - 8, r: 64, i: 0.8, c: '255,196,120' });
+    }
     for (const a of S.agents) {
       if (a.inside || !on) continue;
       out.push({ x: a.dx * TS + 16, y: a.dy * TS + 10, r: 56, i: 0.7, c: '255,200,120' });
@@ -227,6 +236,28 @@ export class Atmosphere {
       if (this.balloonLight) out.push({ x: this.balloonLight.x, y: this.balloonLight.y + 20, r: 110, i: 0.9, c: '255,170,80' });
     }
     return out;
+  }
+
+  /** 黄昏与夜里四角微微压暗，把视线收回画面中央；渐变只在窗口尺寸变化时画一次 */
+  drawVignette(ctx, sky) {
+    const k = vignetteStrength(sky);
+    if (k <= 0) return;
+    const w = this.vw, h = this.vh;
+    let v = this._vignette;
+    if (!v || v.width !== Math.round(w / 2) || v.height !== Math.round(h / 2)) {
+      v = this._vignette = document.createElement('canvas');
+      v.width = Math.round(w / 2); v.height = Math.round(h / 2);
+      const g = v.getContext('2d');
+      const r = Math.hypot(v.width, v.height) / 2;
+      const gr = g.createRadialGradient(v.width / 2, v.height / 2, r * 0.45, v.width / 2, v.height / 2, r);
+      gr.addColorStop(0, 'rgba(14,10,24,0)'); gr.addColorStop(1, 'rgba(14,10,24,1)');
+      g.fillStyle = gr; g.fillRect(0, 0, v.width, v.height);
+    }
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(v, 0, 0, w, h);
+    ctx.restore();
   }
 
   drawWeather(ctx, S, dt) {
