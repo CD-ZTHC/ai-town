@@ -1,6 +1,7 @@
 // 居民检查器：状态卡、属性、日程、记忆、关系、日记、与居民聊天
 import { $, $$, app, esc, face, toast, ui, weekday } from './core.js';
 import { refreshRoster } from '../ui.js';
+import { lineHTML, noteHTML } from './transcript.js';
 export function openInspector(id) {
   if (!id) return closeInspector();
   const insp = $('#inspector');
@@ -189,7 +190,7 @@ function renderChat(reset) {
         <button data-mode="visitor" class="${ui.chatMode === 'visitor' ? 'on' : ''}">🧳 以旅人身份搭话<small>TA 会记住你说的话，并可能转告他人</small></button>
         <button data-mode="whisper" class="${ui.chatMode === 'whisper' ? 'on' : ''}">💭 化作心声<small>TA 会以为这是自己的念头</small></button>
       </div>
-      <div class="chatlog" id="chatlog"></div>
+      <div class="chatlog transcript" id="chatlog"></div>
       <div class="quota" id="chatquota"></div>
       <form class="chatin" id="chatform"><input id="chatinput" maxlength="200" autocomplete="off" placeholder="${ui.chatMode === 'whisper' ? '在 TA 心里种下一个念头…' : `对${esc(d.name)}说点什么…`}"><button class="send" id="chatsend">发送</button></form>
     </div>`;
@@ -201,7 +202,7 @@ function renderChat(reset) {
   const q = app.perms.remaining?.chat;
   const qEl = $('#chatquota');
   if (qEl) qEl.textContent = q == null ? '' : `本小时还可以说 ${q} 句话 · 请友善发言，内容会经过审核`;
-  const html = (d.chat.length ? d.chat.map((c) => `<div class="msg ${c.from === 'user' ? 'user' : 'agent'}">${esc(c.text)}</div>`).join('') : `<div class="msg sys">和${esc(d.name)}聊聊吧——告诉 TA 一个秘密，看看消息会不会在小镇里传开 👀</div>`) + (ui.pending ? '<div class="msg agent typing">✦ 正在思考怎么回答…</div>' : '') + (ui.chatError ? `<div class="msg sys err">⚠️ ${esc(ui.chatError)}</div>` : '');
+  const html = (d.chat.length ? d.chat.map((c) => lineHTML(c, d.name)).join('') : noteHTML(`和${esc(d.name)}聊聊吧——告诉 TA 一个秘密，看看消息会不会在小镇里传开。`)) + (ui.pending ? noteHTML(`${esc(d.name)}想了想……`, 'agent typing') : '') + (ui.chatError ? noteHTML(`⚠️ ${esc(ui.chatError)}`, 'sys err') : '');
   if (log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
 }
 

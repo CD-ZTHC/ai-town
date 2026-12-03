@@ -34,3 +34,12 @@ test('字体：自托管思源宋体子集 + OFL 许可；页面与样式里不�
   assert.match(SECURITY_HEADERS['Content-Security-Policy'], /font-src 'self';/);
   assert.equal(MIME['.woff2'], 'font/woff2');
 });
+
+test('纸面对白：一句一行、名字在前、玩家记作「你」，文本都经过转义', async () => {
+  const { lineHTML, noteHTML } = await import('../public/js/ui/transcript.js');
+  assert.equal(lineHTML({ from: 'agent', text: '午安，旅人。' }, '何月'), '<div class="msg agent"><b>何月</b><span>午安，旅人。</span></div>');
+  assert.equal(lineHTML({ from: 'user', text: '<b>hi</b>' }, '何月'), '<div class="msg user"><b>你</b><span>&lt;b&gt;hi&lt;/b&gt;</span></div>');
+  assert.match(lineHTML({ from: 'agent', text: '午安，旅人。' }, '<i>', '午安'), /<b>&lt;i&gt;<\/b><span>午安<\/span>/, '逐字出现时只显示截短的文本');
+  assert.equal(noteHTML('……'), '<div class="msg sys">……</div>');
+  assert.equal(noteHTML('想了想', 'agent typing'), '<div class="msg agent typing">想了想</div>');
+});

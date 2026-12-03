@@ -172,10 +172,21 @@ body:has(#feed:not(.collapsed)) #roster { max-height: calc(100vh - var(--hud-top
 .chatbox { display: flex; flex-direction: column; height: 100%; }
 .chatlog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
 .msg { max-width: 85%; padding: 8px 12px; border-radius: 14px; font-size: 13px; }
-.msg.user { align-self: flex-end; background: linear-gradient(135deg, #5b8cff, #7c5cff); border-bottom-right-radius: 4px; }
+.msg.user { align-self: flex-end; background: rgba(242, 180, 109, 0.22); border-bottom-right-radius: 4px; }
 .msg.agent { align-self: flex-start; background: rgba(255, 255, 255, 0.09); border-bottom-left-radius: 4px; }
 .msg.sys { align-self: center; font-size: 11px; color: var(--accent); background: rgba(255, 184, 107, 0.1); }
 .msg.typing { color: var(--muted); font-style: italic; }
+/* 纸面对白（游戏对话框与检视面板「交谈」共用）：名字一栏、话一栏，不用气泡 */
+.transcript { display: flex; flex-direction: column; gap: 10px; }
+.chatlog.transcript { background: var(--paper); color: var(--paper-ink); border-radius: 8px; padding: 14px 14px 10px; margin-bottom: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+.transcript .msg { display: grid; grid-template-columns: 4.2em 1fr; gap: 12px; max-width: none; align-self: stretch; padding: 0; border-radius: 0; background: none; color: var(--paper-ink); font: 15px/1.75 var(--serif); }
+.transcript .msg b { display: block; margin: 0; font: 14px/1.85 var(--serif); letter-spacing: 0.08em; color: var(--seal); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.transcript .msg.user b { color: var(--paper-muted); }
+.transcript .msg.user span { font: 14px/1.8 var(--font); color: #4f4234; }
+.transcript .msg.sys, .transcript .msg.typing { display: block; text-align: center; font: 13px/1.7 var(--serif); color: var(--paper-muted); background: none; }
+.transcript .msg.typing { animation: breathe 1.6s ease-in-out infinite; }
+.transcript .msg.sys.err { color: #a3352a; background: none; }
+@keyframes breathe { 50% { opacity: 0.45; } }
 .chatmode { display: flex; gap: 6px; margin-bottom: 8px; }
 .chatmode button { flex: 1; padding: 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 12px; text-align: left; }
 .chatmode button small { display: block; color: var(--muted); font-size: 10.5px; }

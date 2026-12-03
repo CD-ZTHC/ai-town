@@ -5,6 +5,7 @@ import * as Local from './localmove.js';
 import * as Realtime from './realtime.js';
 import * as UI from './ui.js';
 import * as HUD from './hud.js';
+import { lineHTML, noteHTML } from './ui/transcript.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -451,19 +452,18 @@ function renderDialog() {
   const chat = d?.chat || [];
   const last = chat.length - 1;
   const msgs = chat.map((c, i) => {
-    const mine = c.from === 'user';
     let text = c.text;
     // 最新一句回复逐字出现
-    if (!mine && i === last) {
+    if (c.from !== 'user' && i === last) {
       const key = `${id}:${i}:${c.text}`;
       const t0 = st.typed[key] ||= now();
       text = c.text.slice(0, Math.floor((now() - t0) / 1000 * 30) + 1);
     }
-    return `<div class="msg ${mine ? 'user' : 'agent'}">${mine ? '' : `<b>${esc(m?.name || '')}</b>`}${esc(text)}</div>`;
+    return lineHTML(c, m?.name || '', text);
   }).join('');
-  const html = (d ? msgs || `<div class="msg sys">${whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`}</div>` : '<div class="msg sys">……</div>')
-    + (st.pending ? '<div class="msg agent typing">✦ 正在想怎么回答…</div>' : '')
-    + (st.error ? `<div class="msg sys err">⚠️ ${esc(st.error)}</div>` : '');
+  const html = (d ? msgs || noteHTML(whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`) : noteHTML('……'))
+    + (st.pending ? noteHTML(`${esc(m?.name || 'TA')}想了想……`, 'agent typing') : '')
+    + (st.error ? noteHTML(`⚠️ ${esc(st.error)}`, 'sys err') : '');
   const log = $('#dlg-log');
   if (log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
   $('#dlg-mode').textContent = whisper ? '💭' : '🧳';
