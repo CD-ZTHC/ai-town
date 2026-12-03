@@ -25,10 +25,11 @@ const withHut = (s: WorldSpec, near: string) => {
 test('E1 叠加层重构前后逐格一致：云溪镇、暗月界、小红帽，以及带新增建筑的地图', () => {
   const y = specOf('yunxi');
   const r = specOf('little-red');
-  assert.equal(fingerprint(buildRegions(y).town), '315c3482058a6357');
+  // 视觉方案把云溪镇屋顶换成黛瓦后的值；换回旧屋顶色时仍是 315c3482058a6357（见 spec.test.ts 的说明）
+  assert.equal(fingerprint(buildRegions(y).town), 'e1a270f7b2cf8f68');
   assert.equal(fingerprint(buildRegions(y).moonrealm), '972ab31556c53387');
   assert.equal(fingerprint(buildRegions(r).town), '72287ae2998bd4f5');
-  assert.equal(fingerprint(buildRegions(withHut(y, 'square')).town), 'e7be809123901b91');
+  assert.equal(fingerprint(buildRegions(withHut(y, 'square')).town), 'db19c9858be497a9'); // 旧屋顶色下为 e7be809123901b91
   assert.equal(fingerprint(buildRegions(withHut(r, 'village_square')).town), '07974093a6e764da');
 });
 
