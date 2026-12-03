@@ -53,7 +53,7 @@ OLD="$DIR.old-$TS"
 cd "$NEW"
 cp -a "$DIR/.env" .env
 if [ "$MODE" = systemd ]; then
-  NODE=/opt/node/bin/node
+  NODE=/opt/node/bin/node  # 只用来校验 .env；服务本身由 ai-town.service 决定用 Bun 还是 Node
   run_node() { "$NODE" "$@"; }
 else
   MISE=~/.local/bin/mise

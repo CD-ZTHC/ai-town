@@ -19,9 +19,10 @@ WorkingDirectory=/opt/ai-town
 Environment=NODE_ENV=production PUBLIC_MODE=1 TRUST_PROXY=1 HOST=127.0.0.1 PORT=3000
 Environment=NODE_OPTIONS=--max-old-space-size=384
 EnvironmentFile=/opt/ai-town/.env
-# 不经过 mise：直接用 Node 26（官方二进制解压到 /opt/node）。
-# 守护进程只负责拉起服务进程，自己的堆限制在 64MB（不会传给服务进程）
-ExecStart=/opt/node/bin/node --max-old-space-size=64 server/main.ts
+# 不经过 mise：直接用 Bun（官方发布包的 bun 放到 /opt/bun/bin/bun，root 所有、所有用户可读可执行）。
+# 回退到 Node：把下面这行换成「ExecStart=/opt/node/bin/node --max-old-space-size=64 server/main.ts」（守护进程只拉起服务进程，堆限制 64MB，
+# 不会传给服务进程），再 systemctl daemon-reload && systemctl restart ai-town。tools/deploy.sh 不改这个文件，只在部署时用 /opt/node 的 Node 校验 .env。
+ExecStart=/opt/bun/bin/bun server/main.ts
 # SIGTERM 时各个世界会先存档；给足时间
 KillSignal=SIGTERM
 TimeoutStopSec=40

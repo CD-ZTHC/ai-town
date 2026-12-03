@@ -33,7 +33,7 @@ mise run smoke      # 接入新模型时的快速验收：每个 AI 模块真实
 
 依赖保持很少：`hono`（路由与中间件）、`zod`（校验）；账号与账本用 Node 内置的 `node:sqlite`。默认的 OpenAI 兼容接口零依赖；Anthropic、Google 等其他服务商经 [Vercel AI SDK](https://ai-sdk.dev)（`ai` + `@ai-sdk/*`，可选依赖，默认安装）接入，只在用到时加载。`LLM_PROVIDER=aisdk` 时模型名写成「服务商/模型」，不同档位可以混用多家；旧的 `LLM_PROVIDER=pi` 自动按 `aisdk` 处理。前端是原生 Canvas + ES Modules，没有构建步骤，所有像素美术均为程序化生成。
 
-也可以用 [Bun](https://bun.sh) 把游戏服务跑起来（`mise run start:bun`、`npm run start:bun` 或 `bun server/main.ts`）。类型检查仍用 `mise run typecheck`。测试的正式入口是 `mise run test`（Node，每个文件一个进程）。`bun test --isolate`（`npm run test:bun`）也能跑同一套：必须加 `--isolate`，否则多个测试文件共用一份模块状态，限流和模型替身会串。
+线上（`deploy/ai-town.service`）用 Bun 运行，Node 保留为回退（unit 里有换回的写法；`tools/deploy.sh` 部署时仍用 Node 校验 `.env`）。也可以用 [Bun](https://bun.sh) 把游戏服务跑起来（`mise run start:bun`、`npm run start:bun` 或 `bun server/main.ts`）。类型检查仍用 `mise run typecheck`。测试的正式入口是 `mise run test`（Node，每个文件一个进程）。`bun test --isolate`（`npm run test:bun`）也能跑同一套：必须加 `--isolate`，否则多个测试文件共用一份模块状态，限流和模型替身会串。
 
 ## 多世界与账号
 

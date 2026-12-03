@@ -134,9 +134,9 @@ export class WorldManager {
       if (!h.clients.size && !this.isPinned(h.id) && this.now() - h.lastViewer > unloadAfter) this.close(h.id, '长时间无人观看');
       else this.checkDisk(h.id);
     }
-    // 常驻世界总是加载着
+    // 常驻世界总是加载着（没启用的和启动时一样跳过，不然每次都失败刷日志）
     for (const id of this.pinned()) {
-      if (!this.loaded.has(id) && WorldRegistry.runnable(this.registry.get(id))) {
+      if (!this.loaded.has(id) && this.enabled(id)) {
         try { this.open(id); } catch (e) { console.warn(`[worlds] 常驻世界 ${id} 加载失败：`, (e as Error).message); }
       }
     }
