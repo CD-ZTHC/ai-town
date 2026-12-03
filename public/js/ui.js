@@ -23,7 +23,8 @@ function applyVoice() {
   const v = voice();
   document.title = `${v.name} · AI Town`;
   for (const el of document.querySelectorAll('.brand-name, #loading h1')) el.textContent = v.name;
-  for (const el of document.querySelectorAll('.brand-icon, .load-logo')) el.textContent = v.emoji;
+  // 品牌印章：取世界名的第一个字（云溪镇 → 云），emoji 留给各处的小图标
+  for (const el of document.querySelectorAll('.brand-icon, .load-logo')) { el.textContent = [...v.name][0] || v.emoji; el.title = v.emoji; }
   $('.brand')?.setAttribute('title', `${v.name} · 回到世界大厅`);
   $('#btn-news')?.setAttribute('title', v.chronicle.name);
   const span = $('#btn-news span');

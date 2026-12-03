@@ -1,0 +1,43 @@
+/* 云溪镇设计令牌：所有页面共用的颜色与字体（布局尺寸留在各自的样式表里）。
+   两种面，各管各的：
+   · 墨 —— 界面外壳（顶栏、面板、按钮）：暖墨色半透明，不抢画面；
+   · 纸 —— 叙事（对话、日记、日报、章节卡）：米色纸面 + 宋体，像在读镇上的人写下的东西。 */
+@font-face {
+  font-family: 'Yunxi Serif';
+  /* 系统里已有思源宋体就直接用，没有再下载自托管子集（OFL，见 fonts/OFL.txt） */
+  src: local('Noto Serif CJK SC'), local('NotoSerifCJKsc-Regular'), local('Source Han Serif SC'), local('Source Han Serif CN'), local('Noto Serif SC'),
+       url('fonts/yunxi-serif-regular.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root {
+  /* 墨 */
+  --bg: #15130f;
+  --glass: rgba(30, 26, 22, 0.8);
+  --glass-2: rgba(42, 36, 30, 0.92);
+  --card: rgba(255, 245, 230, 0.045);
+  --line: rgba(255, 240, 220, 0.1);
+  --text: #f3ece0;
+  --muted: #b5ab9b;
+  --accent: #f2b46d;   /* 灯笼琥珀：唯一的强调色 */
+  --sakura: #e993a8;
+  --teal: #6cc4b4;
+  --violet: #ab98e2;
+  --good: #8bd28f;
+  --warn: #f0c060;
+  --bad: #ff8277;
+  /* 纸 */
+  --paper: #f4ead6;
+  --paper-2: #e9dcc0;
+  --paper-ink: #2f261c;
+  --paper-muted: #76624c;
+  --paper-line: rgba(90, 64, 36, 0.2);
+  --seal: #a8402c;     /* 印章红：纸面上的名字与强调 */
+  /* 字 */
+  --font: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --serif: 'Yunxi Serif', 'Songti SC', 'STSong', 'SimSun', serif;
+  --display: var(--serif);
+  --radius: 14px;
+  --shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}

@@ -1,0 +1,36 @@
+// 视觉体验（云溪镇视觉方案）：设计令牌只有一份、字体自托管、没有外部字体请求
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const PUB = path.join(import.meta.dirname, '..', 'public');
+const read = (rel: string) => fs.readFileSync(path.join(PUB, rel), 'utf8');
+const PAGES = ['index.html', 'lobby.html', 'reset.html', 'admin/index.html', 'admin/login.html'];
+
+test('设计令牌：每个页面都先引 tokens.css；颜色令牌只在 tokens.css 里定义一次', () => {
+  for (const p of PAGES) {
+    const html = read(p);
+    const t = html.indexOf('tokens.css'), s = Math.max(html.indexOf('site.css'), html.indexOf('style.css'));
+    assert.ok(t > 0 && t < s, `${p} 应在页面样式之前引入 tokens.css`);
+  }
+  for (const css of ['style.css', 'site.css', 'modes.css', 'adventure.css']) {
+    assert.doesNotMatch(read(css), /^\s*--(glass|text|accent|paper|serif|font):/m, `${css} 不应重复定义颜色/字体令牌`);
+  }
+  assert.match(read('tokens.css'), /--paper:/);
+  assert.match(fs.readFileSync(path.join(PUB, '..', 'server/http/pages.ts'), 'utf8'), /tokens\.css/);
+});
+
+test('字体：自托管思源宋体子集 + OFL 许可；页面与样式里不再请求 Google Fonts', async () => {
+  const woff = fs.readFileSync(path.join(PUB, 'fonts/yunxi-serif-regular.woff2'));
+  assert.equal(woff.subarray(0, 4).toString('latin1'), 'wOF2');
+  assert.ok(woff.length < 1.5 * 1024 * 1024, `字体子集应小于 1.5 MB（现在 ${(woff.length / 1024).toFixed(0)} KB）`);
+  assert.match(read('fonts/OFL.txt'), /SIL Open Font License/);
+  const all = [...PAGES, 'style.css', 'site.css', 'modes.css', 'adventure.css', 'tokens.css'].map(read).join('\n');
+  assert.doesNotMatch(all, /fonts\.(googleapis|gstatic)\.com/);
+  assert.doesNotMatch(all, /ZCOOL|Ma Shan Zheng/);
+  const { SECURITY_HEADERS, MIME } = await import('../server/http/app.ts');
+  assert.doesNotMatch(SECURITY_HEADERS['Content-Security-Policy'], /googleapis|gstatic/);
+  assert.match(SECURITY_HEADERS['Content-Security-Policy'], /font-src 'self';/);
+  assert.equal(MIME['.woff2'], 'font/woff2');
+});
