@@ -246,6 +246,7 @@ await step('13b-life-loop', async () => {
   const m0 = await evaluate(`app.snap.t % 1440`);
   if (m0 < 8 * 60 || m0 > 15 * 60) { await evaluate(`app.api('/api/control', { skipTo: 9 * 60 }).then(() => true)`); await waitFor(async () => { const m = await evaluate(`app.snap.t % 1440`); return m >= 9 * 60 && m < 15 * 60; }, 20000, '跳到白天'); }
   await waitFor(() => L('Boolean(L.world() && L.me())'), 10000, '生活数据');
+  await evaluate(`(() => { window.__lifeErr = []; const o = app.api; app.api = (u, b) => o(u, b).catch((e) => { window.__lifeErr.push(u + ' ' + e.message); throw e; }); return true; })()`);
   const W = await L('L.world()');
   const walk = async (x0: number, y0: number) => {
     const [x, y] = await evaluate(`(() => { const w = app.regionWorlds.town; const ok = (x, y) => !!w.walk?.[y * w.W + x]; for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]]) if (ok(${x0} + dx, ${y0} + dy)) return [${x0} + dx, ${y0} + dy]; return [${x0}, ${y0}]; })()`);
@@ -276,10 +277,24 @@ await step('13b-life-loop', async () => {
     try { await waitFor(() => evaluate(`!document.querySelector('#life-panel').hidden`), 4000, '灶台'); break; } catch (e) { if (k === 2) throw new Error(`没打开灶台：${await evaluate(`JSON.stringify({ dialog: !document.querySelector('#dialog').hidden, act: document.querySelector('#life-act')?.textContent })`)}`); await key('Escape'); }
   }
   await waitFor(() => evaluate(`Boolean(document.querySelector('[data-craft="herb_tea"]:not([disabled])'))`), 5000, '灶台配方');
-  const tea0 = count(p.bag, 'herb_tea');
-  for (let i = 0; i < 3 && count((await me()).bag, 'herb_tea') === tea0; i++) { await click('[data-craft="herb_tea"]'); await sleep(1600); }
+  const made0 = p.totals.crafted;
+  // 制作有成功率（未入门约 72%），失败也会用掉材料：草药不够就回草药丛补两株再来
+  for (let i = 0; i < 10 && (await me()).totals.crafted === made0; i++) {
+    { const q = await me(); if (q.stamina < 6) { const t = q.bag.find((x: { item: string }) => x.item === 'herb_tea'); if (t) { await evaluate(`app.api('/api/life/eat', { item: 'herb_tea', tier: ${t.tier} })`); await sleep(300); } } }
+    if (await evaluate(`Boolean(document.querySelector('[data-craft="herb_tea"]:not([disabled])'))`)) { await click('[data-craft="herb_tea"]'); await sleep(1600); continue; }
+    await key('Escape');
+    for (let k = 0; k < 8 && count((await me()).bag, 'herb') < 2; k++) {
+      const q = await me();
+      if (q.stamina < 8) { const t = q.bag.find((x: { item: string }) => x.item === 'herb_tea'); if (t) await evaluate(`app.api('/api/life/eat', { item: 'herb_tea', tier: ${t.tier} })`); }
+      const n = herbs[k % herbs.length];
+      if ((await evaluate(`(app.snap.life?.stock || {})[${JSON.stringify(n.id)}] ?? 3`)) <= 0) continue;
+      await walk(n.x, n.y); await key('e'); await sleep(1500);
+    }
+    await walk(stove.x, stove.y + 1); await sleep(400); await key('e');
+    await waitFor(() => evaluate(`!document.querySelector('#life-panel').hidden`), 4000, '灶台');
+  }
   p = await me();
-  if (count(p.bag, 'herb_tea') <= tea0) throw new Error('草药茶没有做成');
+  if (p.totals.crafted <= made0) throw new Error('草药茶没有做成');
   await key('Escape');
   // 卖出：找最近的醒着的林晓雨 / 周慧 / 孙婆婆，卖一杯草药茶或一株草药
   const buyer = await evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return app.snap.agents.filter((a) => ['lin', 'zhou', 'chen'].includes(a.id) && !a.inside && a.status !== 'sleeping' && (a.region || 'town') === 'town').sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]?.id || null; })()`);
@@ -319,6 +334,8 @@ await step('13b-life-loop', async () => {
   const c1 = (await me()).coin;
   await click('[data-job="turnin"]');
   await waitFor(async () => { const q = await me(); return q.totals.jobs >= 1 && q.coin > c1; }, 5000, '交差领钱');
+  const errs = await evaluate(`window.__lifeErr`);
+  if (errs.length) console.log('生活动作被拒：', JSON.stringify(errs));
 }, { wait: 800 });
 await step('18-little-red', async () => {
   await send('Page.navigate', { url: `${base}/w/little-red/?mode=observe` });

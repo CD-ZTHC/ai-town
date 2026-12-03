@@ -22,6 +22,8 @@ const st = {
 export const enabled = () => Boolean(app?.life);
 export const world = () => st.world;
 export const me = () => st.me;
+/** 换上服务器给的档案，并把本地回体力的节拍对齐到服务器（不然本地会比服务器早涨一点，发出注定失败的请求） */
+function setMe(m) { st.me = m; st.regenT = m && m.stamina < m.maxStamina ? now() - (5000 - (m.regenMs ?? 5000)) : 0; }
 
 export function init(a) {
   app = a;
@@ -48,14 +50,14 @@ export async function load(force = false) {
     st.loading = null;
     if (!d.enabled) return null;
     st.world = { spec: d.spec, nodes: d.nodes, stations: d.stations };
-    if (d.me) st.me = d.me;
+    if (d.me) setMe(d.me);
     st.board = d.board || [];
     renderHud();
     return st.world;
   }).catch((e) => { st.loading = null; throw e; });
   return st.loading;
 }
-export async function refreshMe() { try { const d = await app.api('/api/life'); st.board = d.board || []; if (d.me) { st.me = d.me; renderHud(); renderPanel(); } } catch {} }
+export async function refreshMe() { try { const d = await app.api('/api/life'); st.board = d.board || []; if (d.me) { setMe(d.me); renderHud(); renderPanel(); } } catch {} }
 export const board = () => st.board;
 
 // ---------- 小工具 ----------
@@ -156,7 +158,7 @@ export function act() {
 
 /** 一次动作的结果：更新档案、飘字、升段提示 */
 function result(r) {
-  if (r.me) st.me = r.me;
+  if (r.me) setMe(r.me);
   const v = app.snap?.avatars?.find((x) => x.id === app.perms.avatar);
   if (v) st.floats.push({ x: v.x, y: v.y, t0: now(), text: r.got ? `+${item(r.got.item).emoji}${item(r.got.item).name}${r.got.n > 1 ? `×${r.got.n}` : ''}` : r.msg?.replace(/^\S+\s/, '') || '', color: r.got ? tierColor(r.got.tier) : '#c0b6a6' });
   if (r.train?.up) rankUp(r.train);
@@ -242,7 +244,7 @@ function renderPanel() {
 async function panelClick(e) {
   if (e.target.closest('[data-close]')) return openPanel(null);
   const eat = e.target.closest('[data-eat]');
-  if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); st.me = r.me; UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
+  if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); setMe(r.me); UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const c = e.target.closest('[data-craft]');
   if (c && !(st.busy && st.busy.until > now())) {
     const ms = 1100;
@@ -305,7 +307,7 @@ async function kwClick(e) {
   if (k === 'gift') { st.pane = { kind: 'gift' }; return renderPane(); }
   try {
     const r = await app.api('/api/life/talk', { npc: id, kw: k });
-    if (r.me) st.me = r.me;
+    if (r.me) setMe(r.me);
     pushLine(id, { from: 'me', text: KW.find((x) => x[0] === k)[1].slice(2) });
     pushLine(id, { from: 'npc', text: r.line, note: r.note || (k === 'chat' ? `好感：${r.favorName}` : '') });
     st.pane = k === 'shop' ? { kind: 'shop', shop: r.shop, tab: 'buy' } : k === 'job' && r.job ? { kind: 'job', job: r.job } : null;
@@ -358,7 +360,7 @@ async function paneClick(e) {
       if (r.train?.up) rankUp(r.train);
       refreshMe();
     }
-    if (r?.me) st.me = r.me;
+    if (r?.me) setMe(r.me);
     if (r?.msg && !b.dataset.job) UI.toast(esc(r.msg), 1600);
     renderPane(); renderHud(); renderPanel();
     app.redrawDialog?.();

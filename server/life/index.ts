@@ -132,6 +132,7 @@ export class LifeSystem {
     const job = p.job && p.job.day === day ? p.job : null;
     return {
       name: p.name, coin: p.coin, stamina: p.stamina, maxStamina: R.maxStamina(spec, p),
+      regenMs: Math.max(0, Math.min(R.STAMINA_MS, R.STAMINA_MS - (this.now() - p.staminaAt))), // 离下一点体力还有多久：前端照这个对齐回体力的节拍
       stats: { craft: spec.stats.craft.base + p.bonus.craft, eye: spec.stats.eye.base + p.bonus.eye },
       skills: p.skills, bag: p.bag, favor: p.favor, job, jobsDone: p.jobsDone, totals: p.totals, day,
     };
