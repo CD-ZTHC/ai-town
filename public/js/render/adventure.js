@@ -155,7 +155,7 @@ export class AdventureLayer {
     const kind = age < (pose?.kind === 'charge' ? 1.5 : 0.4) ? pose.kind : 'idle';
     const k = Math.min(1, age / 0.28);
     const side = dir === 'left' ? -1 : 1;
-    const hand = { x: X + (dir === 'up' ? -9 : dir === 'down' ? 9 : 6 * side), y: fy - 20 };
+    const hand = { x: X + (dir === 'up' ? -9 : dir === 'down' ? 9 : 6 * side), y: fy - 26 };
     ctx.save();
     if (sh) {
       const front = kind === 'guard' || dir === 'down';

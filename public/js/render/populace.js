@@ -2,7 +2,7 @@
 // 服务器只给人数（快照的 crowd）和人流的路径（populace 推送），每个路人的位置由地点、类别、序号决定（每帧稳定）。
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { TS, SCALE } from './util.js';
-import { buildSprites, SPR_W, SPR_H } from '../sprites.js';
+import { buildSprites, sprSize } from '../sprites.js';
 
 const SKIN = ['#e8c6a0', '#d9b99b', '#c99a78', '#f0d2b0', '#b98a68'];
 const HAIR = ['#2a2a2a', '#3b2a20', '#5a4030', '#1f1f28', '#7a6a5a', '#c8c0b0'];
@@ -127,8 +127,9 @@ export class PopulaceLayer {
     ctx.fillStyle = 'rgba(0,0,0,.2)';
     ctx.beginPath(); ctx.ellipse(X, Y, 8, 3, 0, 0, 7); ctx.fill();
     if (sel) { ctx.strokeStyle = '#ffd666'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X, Y, 11, 4, 0, 0, 7); ctx.stroke(); }
-    const w = SPR_W * SCALE * k, h = SPR_H * SCALE * k;
-    ctx.drawImage(spr[dir][fi], X - w / 2, Y - h + 3, w, h);
+    const img = spr[dir][fi], [lw, lh] = sprSize(img);
+    const w = lw * SCALE * k, h = lh * SCALE * k;
+    ctx.drawImage(img, X - w / 2, Y - h + 3, w, h);
     ctx.restore();
   }
 
@@ -137,7 +138,7 @@ export class PopulaceLayer {
     for (const p of this.pfigs || []) {
       const x = (p.x * TS + TS / 2) * z + ox, fy = (p.y * TS + TS - 2) * z + oy;
       if (x < -20 || x > this.vw + 20 || fy < -40 || fy > this.vh + 40) continue;
-      this.hits.push({ id: p.id, x: x - 11 * z, y: fy - 42 * z, w: 22 * z, h: 43 * z });
+      this.hits.push({ id: p.id, x: x - 11 * z, y: fy - 52 * z, w: 22 * z, h: 53 * z });
     }
   }
 }

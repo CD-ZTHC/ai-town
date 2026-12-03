@@ -1,9 +1,10 @@
 // 每帧的物体与角色：水面、动态物件、构筑物与裂隙、异界生物、特效、喷泉、热气球、访客化身、居民
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
-import { SPR_W, SPR_H, buildSprites } from '../sprites.js';
+import { buildSprites, sprSize } from '../sprites.js';
 import { TREE_W, TREE_H, BASE_X as TREE_BASE_X, BASE_Y as TREE_BASE_Y } from '../art/plant.js';
 import { TS, T, SCALE, h2, hexToRgb, roundRect } from './util.js';
 import { tone as shadeHex } from '../art/color.js';
+import * as P from '../art/props.js';
 
 export class Objects {
   drawWater(ctx, vx0, vy0, vx1, vy1) {
@@ -88,59 +89,25 @@ export class Objects {
       }
       case 'fountain': this.drawFountain(ctx, X, Y, S); break;
       case 'board': {
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X + 2, Y + 26, 30, 4);
-        ctx.fillStyle = '#5a3a22'; ctx.fillRect(X + 4, Y - 6, 3, 34); ctx.fillRect(X + 25, Y - 6, 3, 34);
-        ctx.fillStyle = '#8a5a34'; ctx.fillRect(X, Y - 12, 32, 26);
-        ctx.fillStyle = '#c99a62'; ctx.fillRect(X + 2, Y - 10, 28, 22);
-        const n = Math.min(4, (S.boardCount || 0) + 2);
-        for (let i = 0; i < n; i++) { ctx.fillStyle = ['#fffbe8', '#ffe3e3', '#e3f2ff', '#fff'][i]; ctx.fillRect(X + 4 + (i % 2) * 13, Y - 8 + Math.floor(i / 2) * 10, 11, 8); ctx.fillStyle = '#e74c3c'; ctx.fillRect(X + 9 + (i % 2) * 13, Y - 8 + Math.floor(i / 2) * 10, 2, 2); }
+        P.stampProp(ctx, P.board(Math.min(4, (S.boardCount || 0) + 2)), X, Y);
         if (S.boardCount) {
           const b = Math.sin(t * 4) * 2;
-          ctx.fillStyle = '#ffcf40'; ctx.beginPath(); ctx.arc(X + 16, Y - 22 + b, 7, 0, 7); ctx.fill();
-          ctx.fillStyle = '#5a3a00'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', X + 16, Y - 21 + b);
+          ctx.fillStyle = '#ffcf40'; ctx.beginPath(); ctx.arc(X + 16, Y - 30 + b, 7, 0, 7); ctx.fill();
+          ctx.fillStyle = '#5a3a00'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', X + 16, Y - 29 + b);
         }
         break;
       }
-      case 'table': {
-        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 26, 14, 5, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#6a4a30'; ctx.fillRect(X + 15, Y + 8, 3, 18);
-        ctx.fillStyle = '#f4ead8'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 16, 11, 5, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillRect(X + 10, Y + 13, 4, 3); ctx.fillStyle = '#6b3e1e'; ctx.fillRect(X + 11, Y + 13, 2, 1);
-        ctx.fillStyle = '#5a3a22'; ctx.fillRect(X + 15, Y - 24, 2, 34);
-        for (let i = 0; i < 6; i++) {
-          ctx.fillStyle = i % 2 ? '#fff6ea' : o.color;
-          ctx.beginPath(); ctx.moveTo(X + 16, Y - 30); ctx.lineTo(X - 4 + i * 6.7, Y - 16); ctx.lineTo(X + 2.7 + i * 6.7, Y - 16); ctx.fill();
-        }
-        break;
-      }
+      case 'table': P.stampProp(ctx, P.table(o.color || '#e07a5f'), X, Y); break;
       case 'balloon': this.drawBalloon(ctx, X, Y, S); break;
-      case 'well': {
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 26, 15, 5, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#8d8f98'; ctx.fillRect(X + 3, Y + 10, 26, 16);
-        ctx.fillStyle = '#a9abb3'; for (let i = 0; i < 26; i += 7) ctx.fillRect(X + 3 + i, Y + 10, 6, 7);
-        ctx.fillStyle = '#2e5e86'; ctx.fillRect(X + 6, Y + 8, 20, 4);
-        ctx.fillStyle = '#5a3a22'; ctx.fillRect(X + 4, Y - 10, 3, 22); ctx.fillRect(X + 25, Y - 10, 3, 22);
-        ctx.fillStyle = '#a0452f'; ctx.beginPath(); ctx.moveTo(X - 2, Y - 8); ctx.lineTo(X + 16, Y - 22); ctx.lineTo(X + 34, Y - 8); ctx.fill();
-        break;
-      }
+      case 'well': P.stampProp(ctx, P.well(), X, Y); break;
       case 'scarecrow': {
-        const s = Math.sin(t * 1.5) * 1.5 * wind;
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X + 10, Y + 26, 12, 3);
-        ctx.fillStyle = '#6a4a30'; ctx.fillRect(X + 15, Y - 10, 3, 38); ctx.fillRect(X + 3 + s, Y, 26, 3);
-        ctx.fillStyle = '#c0504d'; ctx.fillRect(X + 9 + s / 2, Y + 2, 14, 12);
-        ctx.fillStyle = '#e8c56f'; ctx.beginPath(); ctx.arc(X + 16 + s / 2, Y - 8, 6, 0, 7); ctx.fill();
-        ctx.fillStyle = '#b58f2f'; ctx.fillRect(X + 6 + s / 2, Y - 12, 20, 3); ctx.fillRect(X + 11 + s / 2, Y - 18, 10, 6);
-        ctx.fillStyle = '#333'; ctx.fillRect(X + 13 + s / 2, Y - 9, 2, 2); ctx.fillRect(X + 18 + s / 2, Y - 9, 2, 2);
+        const s = Math.sin(t * 1.5) * 0.05 * wind;
+        ctx.save(); ctx.translate(X + 16, Y + 28); ctx.rotate(s); P.stampProp(ctx, P.scarecrow(), -16, -28); ctx.restore();
         break;
       }
       case 'boat': {
         const bob = Math.sin(t * 1.3) * 2, rot = Math.sin(t * 0.9) * 0.05;
-        ctx.save(); ctx.translate(X + 16, Y + 16 + bob); ctx.rotate(rot);
-        ctx.fillStyle = 'rgba(20,50,80,.3)'; ctx.beginPath(); ctx.ellipse(2, 8, 26, 6, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#7a4a2a'; ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(26, -2); ctx.lineTo(18, 8); ctx.lineTo(-18, 8); ctx.fill();
-        ctx.fillStyle = '#a86a3a'; ctx.fillRect(-24, -4, 48, 4);
-        ctx.fillStyle = '#e8d8b8'; ctx.fillRect(-4, -4, 8, 4);
-        ctx.restore();
+        ctx.save(); ctx.translate(X + 16, Y + 16 + bob); ctx.rotate(rot); P.stampProp(ctx, P.boat(), 0, 0); ctx.restore();
         break;
       }
       case 'moonwell': {
@@ -256,13 +223,14 @@ export class Objects {
     ctx.save();
     ctx.globalAlpha = 0.92;
     ctx.imageSmoothingEnabled = !spr.pixel;
-    const draw = () => ctx.drawImage(img, Math.round(cx - (SPR_W * SCALE) / 2), Math.round(fy - SPR_H * SCALE + 4 + float), SPR_W * SCALE, SPR_H * SCALE);
+    const [lw, lh] = sprSize(img);
+    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(fy - lh * SCALE + 4 + float), lw * SCALE, lh * SCALE);
     draw();
     if (this.flashing(`creature:${c.id}`)) this.flashOver(ctx, draw);
     ctx.restore();
     if (c.friendly && c.name) {
       ctx.save(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd6ee';
-      ctx.fillText(`💜${c.name}`, cx, fy - SPR_H * SCALE - 2); ctx.restore();
+      ctx.fillText(`💜${c.name}`, cx, fy - lh * SCALE - 2); ctx.restore();
     }
   }
 
@@ -348,32 +316,23 @@ export class Objects {
   drawFountain(ctx, X, Y, S) {
     const t = this.time;
     const cx = X + 48, cy = Y + 50;
-    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx + 3, cy + 8, 50, 30, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#9ea3ad'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 48, 30, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#c3c8d0'; ctx.beginPath(); ctx.ellipse(cx, cy, 48, 28, 0, 0, 7); ctx.fill();
-    const wg = ctx.createRadialGradient(cx, cy, 5, cx, cy, 42);
-    wg.addColorStop(0, '#7fd0f0'); wg.addColorStop(1, '#3a8fc8');
-    ctx.fillStyle = wg; ctx.beginPath(); ctx.ellipse(cx, cy, 40, 22, 0, 0, 7); ctx.fill();
+    P.stampProp(ctx, P.fountainBase(), X, Y);
     // 涟漪
     for (let i = 0; i < 3; i++) {
       const p = ((t * 0.5 + i / 3) % 1);
       ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - p)})`; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(cx, cy, 8 + p * 30, 4 + p * 16, 0, 0, 7); ctx.stroke();
     }
-    const pg = ctx.createLinearGradient(cx - 5, 0, cx + 5, 0); pg.addColorStop(0, '#e2e6ea'); pg.addColorStop(1, '#8e949e');
-    ctx.fillStyle = pg; ctx.fillRect(cx - 5, cy - 30, 10, 30);
-    ctx.fillStyle = '#c3c8d0'; ctx.beginPath(); ctx.ellipse(cx, cy - 30, 16, 7, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#6fc0e8'; ctx.beginPath(); ctx.ellipse(cx, cy - 31, 12, 4, 0, 0, 7); ctx.fill();
     // 水柱粒子
-    const P = this.particles.spray;
-    if (P.length < 90) for (let i = 0; i < 3; i++) {
+    const Sp = this.particles.spray;
+    if (Sp.length < 90) for (let i = 0; i < 3; i++) {
       const a = Math.random() * Math.PI * 2;
-      P.push({ x: cx, y: cy - 34, vx: Math.cos(a) * (14 + Math.random() * 10), vy: -40 - Math.random() * 20, z: cy - 34, life: 0 });
+      Sp.push({ x: cx, y: cy - 34, vx: Math.cos(a) * (14 + Math.random() * 10), vy: -40 - Math.random() * 20, z: cy - 34, life: 0 });
     }
     // 水珠：小圆点，越往下越淡
     ctx.fillStyle = 'rgba(215,242,255,.8)';
     ctx.beginPath();
-    for (const p of P) { const r = 1.5 - Math.min(1, p.life) * 0.6; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
+    for (const p of Sp) { const r = 1.5 - Math.min(1, p.life) * 0.6; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
     ctx.fill();
   }
 
@@ -436,10 +395,11 @@ export class Objects {
     const spr = cache[v.id].spr;
     const fi = v.moving ? [1, 0, 2, 0][Math.floor(this.time * 8) % 4] : 0;
     const img = spr[v.dir]?.[fi] || spr.down[0];
-    const y0 = fy - SPR_H * SCALE + 4;
+    const [lw, lh] = sprSize(img);
+    const y0 = fy - lh * SCALE + 4;
     ctx.save();
     if (v.down) ctx.globalAlpha = 0.35 + (Math.sin(this.time * 12) > 0 ? 0.3 : 0);
-    const draw = () => ctx.drawImage(img, Math.round(cx - (SPR_W * SCALE) / 2), Math.round(y0), SPR_W * SCALE, SPR_H * SCALE);
+    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(y0), lw * SCALE, lh * SCALE);
     draw();
     if (this.flashing(`avatar:${v.id}`)) this.flashOver(ctx, draw);
     ctx.restore();
@@ -471,7 +431,8 @@ export class Objects {
       ctx.beginPath(); ctx.ellipse(cx, fy, 15 + p * 3, 6 + p, 0, 0, 7); ctx.stroke();
     }
     const img = spr[a.dir]?.[fi] || spr.down[0];
-    const draw = () => ctx.drawImage(img, Math.round(cx - (SPR_W * SCALE) / 2), Math.round(fy - SPR_H * SCALE + 4 + bob), SPR_W * SCALE, SPR_H * SCALE);
+    const [lw, lh] = sprSize(img);
+    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(fy - lh * SCALE + 4 + bob), lw * SCALE, lh * SCALE);
     // 武器与盾（冒险 §4.2）：朝上时在身后
     if (a.dir === 'up') this.drawGear(ctx, `agent:${a.id}`, cx, fy + bob, a.dir, a.wp, a.sh);
     draw();

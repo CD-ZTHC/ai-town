@@ -10,7 +10,7 @@ export const EYE_COLORS = ['#4a3426', '#6b4a2e', '#3c5a7a', '#4d6b3a', '#7a4a6a'
 /** 捏人选项：键 → 中文名（角色卡按这个顺序显示） */
 export const HAIR_STYLES = { short: '短发', long: '长发', bob: '齐耳', ponytail: '马尾', twin: '双马尾', bun: '盘发', braid: '麻花辫', messy: '乱发', spiky: '刺头', buzz: '寸头' };
 export const EYE_STYLES = { round: '圆眼', almond: '杏眼', bright: '亮眼', sleepy: '睡眼', smile: '笑眼' };
-export const OUTFITS = { tunic: '短褂', robe: '长衫', dress: '布裙', vest: '马甲', jacket: '外套' };
+export const OUTFITS = { tunic: '束腰衣', robe: '长袍', dress: '长裙', vest: '皮背心', jacket: '斗篷' };
 export const BUILDS = { normal: '匀称', tall: '高挑', short: '娇小', stout: '敦实' };
 
 /** 没写明的部件按种子挑（带权重：常见的多一些） */
@@ -21,13 +21,17 @@ export const DEFAULT_WEIGHTS = {
   trim: ['#e8d7b0', '#c94f3d', '#3f6f8f', '#d9a441', '#6a8f5a', '#f4efe4', '#7a4a6a'],
 };
 
-/** 衣服的长度与轮廓（逻辑坐标：精灵是 20×27 的格子，脚底约在 y=25.4） */
+/**
+ * 衣服的轮廓（像洛奇 / 凯尔特中世纪的旅人装）：
+ *   hem 下摆到哪 hip 胯 / thigh 大腿中 / knee 膝 / calf 小腿 / ankle 脚踝；flare 下摆外扩；
+ *   sleeve long 长袖 / puff 泡泡短袖 / wide 宽袖 / short 短袖；neck v 领 / cross 交领 / square 方领 / round 圆领
+ */
 export const OUTFIT_SHAPES = {
-  tunic: { hem: 20.4, flare: 0.6, sleeve: 'short', belt: true },
-  robe: { hem: 24.2, flare: 1.4, sleeve: 'wide', sash: true },
-  dress: { hem: 22.6, flare: 2.0, sleeve: 'short', belt: false },
-  vest: { hem: 20.0, flare: 0.3, sleeve: 'long', vest: true },
-  jacket: { hem: 20.8, flare: 0.5, sleeve: 'long', open: true },
+  tunic: { hem: 'thigh', flare: 0.6, sleeve: 'long', neck: 'v', belt: true },
+  robe: { hem: 'ankle', flare: 1.4, sleeve: 'wide', neck: 'cross', sash: true },
+  dress: { hem: 'calf', flare: 2.3, sleeve: 'puff', neck: 'square', bodice: true },
+  vest: { hem: 'hip', flare: 0.2, sleeve: 'long', neck: 'round', vest: true, belt: true },
+  jacket: { hem: 'thigh', flare: 0.5, sleeve: 'long', neck: 'round', cape: true, belt: true },
 };
 
 /**

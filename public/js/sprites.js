@@ -1,6 +1,10 @@
 // 精灵入口：居民与旅人用矢量捏人（art/character.js）；异界生物（wisp / hound / warden）仍是 20×27 的像素小精灵。
 import { buildCharacter, makePortrait as portrait, makeBust as bust, SPR_W, SPR_H } from './art/character.js';
 export { SPR_W, SPR_H };
+/** 像素生物的格子（比人矮） */
+const CW = 20, CH = 27;
+/** 一帧精灵的逻辑尺寸（人物 20×34，像素生物 20×27） */
+export const sprSize = (img) => [img.lw || CW, img.lh || CH];
 
 export function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
@@ -82,7 +86,7 @@ function buildCreature(look) {
   for (const dir of ['down', 'up', 'right']) {
     res[dir] = [0, 1, 2].map((f) => {
       const c = document.createElement('canvas');
-      c.width = SPR_W; c.height = SPR_H;
+      c.width = CW; c.height = CH;
       const ctx = c.getContext('2d');
       ctx.translate(0, 1);
       drawCreature(ctx, look, dir, f);
@@ -92,9 +96,9 @@ function buildCreature(look) {
   }
   res.left = res.right.map((src) => {
     const c = document.createElement('canvas');
-    c.width = SPR_W; c.height = SPR_H;
+    c.width = CW; c.height = CH;
     const ctx = c.getContext('2d');
-    ctx.translate(SPR_W, 0); ctx.scale(-1, 1);
+    ctx.translate(CW, 0); ctx.scale(-1, 1);
     ctx.drawImage(src, 0, 0);
     return c;
   });

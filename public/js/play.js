@@ -1,6 +1,6 @@
 // 🎮 游戏模式：以旅人化身在小镇里走动，走到居民身边和 TA 面对面聊天
 import { TS } from './render.js';
-import { buildSprites, SPR_W, SPR_H } from './sprites.js';
+import { buildSprites, sprSize } from './sprites.js';
 import { HAIR_STYLES, EYE_STYLES, OUTFITS, BUILDS } from './art/catalog.js';
 import * as Local from './localmove.js';
 import * as Realtime from './realtime.js';
@@ -167,8 +167,9 @@ function drawPreview(cv, look, label) {
     g.clearRect(0, 0, cv.width, cv.height);
     g.imageSmoothingEnabled = true;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(60, 132, 22, 7, 0, 0, 7); g.fill();
-    const s = 4;
-    g.drawImage(spr.down[[0, 1, 0, 2][f++ % 4]], 60 - (SPR_W * s) / 2, 134 - SPR_H * s, SPR_W * s, SPR_H * s);
+    const img = spr.down[[0, 1, 0, 2][f++ % 4]], [lw, lh] = sprSize(img);
+    const s = 118 / lh; // 预览框高 ~140：整个人放得下
+    g.drawImage(img, 60 - (lw * s) / 2, 134 - lh * s, lw * s, lh * s);
     g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffe08a';
     g.fillText(`👣${label}`, 60, 16);
   };

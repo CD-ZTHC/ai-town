@@ -85,7 +85,7 @@ export class DarkLayer {
   /** 居民头顶：受伤时的血条，被盯上时的一只眼睛（观众是全知的） */
   drawAgentStatus(ctx, a) {
     if (a.hp == null && !a.marked && !a.hosted) return;
-    const X = a.dx * TS + TS / 2, top = a.dy * TS - 26;
+    const X = a.dx * TS + TS / 2, top = a.dy * TS - 38;
     ctx.save();
     if (a.hp != null && !this.S?.fightKeys?.has(`agent:${a.id}`)) {
       const w = 22, p = Math.max(0, a.hp / 100);

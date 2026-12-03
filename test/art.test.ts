@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const { rng, hashStr } = await import('../public/js/art/rng.js');
 const { ramp, tone, rgbToHsl, hexToRgb } = await import('../public/js/art/color.js');
-const { resolveLook } = await import('../public/js/art/character.js');
+const { resolveLook, SPR_W, SPR_H } = await import('../public/js/art/character.js');
 const { resolveBuilding, roofRatio } = await import('../public/js/art/building.js');
 const C = await import('../public/js/art/catalog.js');
 
@@ -81,4 +81,17 @@ test('树种：每种树至少一个亚种，树冠形状都有画法', () => {
     assert.ok(C.TREE_SPECIES[k].length >= 1, k);
     for (const sp of C.TREE_SPECIES[k] as Array<{ crown: string; leaf: string }>) { assert.ok(crowns.has(sp.crown), `${k}.${sp.crown}`); assert.match(sp.leaf, /^#[0-9a-f]{6}$/); }
   }
+});
+
+test('动画风人物：6 头身的精灵比旧像素格高；裙装 / 长发是美少女身材，留胡子的是美少年身材；靴子、呆毛随种子', () => {
+  assert.equal(SPR_W, 20); assert.ok(SPR_H > 27 && SPR_H <= 36, '比旧的 20×27 高一截');
+  const base = { skin: '#f3cfb3', hair: '#3a2a1a', shirt: '#4a90d9', pants: '#4a4a5a', acc: [] as string[] };
+  assert.equal(resolveLook({ ...base, hairStyle: 'short', outfit: 'dress' }, 'a').fem, true);
+  assert.equal(resolveLook({ ...base, hairStyle: 'long', outfit: 'tunic' }, 'a').fem, true);
+  assert.equal(resolveLook({ ...base, hairStyle: 'long', outfit: 'tunic', acc: ['beard'] }, 'a').fem, false);
+  assert.equal(resolveLook({ ...base, hairStyle: 'spiky', outfit: 'vest' }, 'a').fem, false);
+  const S = Array.from({ length: 40 }, (_, i) => resolveLook(base, `x${i}`));
+  assert.ok(S.some((s) => s.boots) && S.some((s) => !s.boots));
+  assert.ok(S.some((s) => s.ahoge) && S.some((s) => !s.ahoge));
+  for (const k of Object.keys(C.OUTFIT_SHAPES)) assert.ok(['hip', 'thigh', 'knee', 'calf', 'ankle'].includes((C.OUTFIT_SHAPES as Record<string, { hem: string }>)[k]!.hem), k);
 });
