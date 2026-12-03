@@ -7,7 +7,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => UI.esc(s);
 const now = () => performance.now();
-const REACH = 2.0; // 和服务器的 2.3 留一点余量
+const REACH = 2.0; // 比服务器的 3 格小：本地位置走在服务器前面，留一格余量
 const GATHER_MS = 900;
 
 const st = {

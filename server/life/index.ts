@@ -21,7 +21,7 @@ export const freshLife = (): LifeState => ({ players: {}, nodes: {}, rng: null }
 export interface Spot { id: string; def: string; x: number; y: number; region: string }
 export interface Say { id: number; uid: string; avatar: string; name: string; text: string; at: number; kind?: 'say' | 'feat' }
 
-const REACH = 2.3; // 离节点 / 工作台多近能用（格）
+const REACH = 3; // 离节点 / 工作台多近能用（格）；前端按 2 格找目标，多出来的一格容下实时走路的上报延迟
 const NPC_REACH = 6; // 离居民多近能交易：和对话的「站在面前」一样是 6 格（居民会走动，交易到一半不该因为 TA 挪了两步就断掉）
 const ACT_MS = 900; // 两次采集 / 制作至少隔多久（真实毫秒）
 const SAY_MAX = 30;

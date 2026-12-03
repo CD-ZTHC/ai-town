@@ -238,20 +238,22 @@ await step('13-play', async () => {
   await key('w');
 }, { wait: 1500 });
 // 生活循环（docs/design/mmo-life.md §4）：采集到升段 → 灶台制作 → 卖给店主 → 打工交差
-await step('13b-life-loop', async () => {
+await step('13b-life-loop', async () => { try {
   const L = (expr: string) => evaluate(`import('./js/life.js').then((L) => (${expr}))`);
   const me = () => evaluate(`app.api('/api/life').then((d) => d.me)`);
   const pos = () => evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return v && { x: v.x, y: v.y }; })()`);
   // 白天才有人开店
   const m0 = await evaluate(`app.snap.t % 1440`);
   if (m0 < 8 * 60 || m0 > 15 * 60) { await evaluate(`app.api('/api/control', { skipTo: 9 * 60 }).then(() => true)`); await waitFor(async () => { const m = await evaluate(`app.snap.t % 1440`); return m >= 9 * 60 && m < 15 * 60; }, 20000, '跳到白天'); }
+  // 时钟停在白天：居民原地不动、差事的招人时段不会过（玩家走路、体力、节点恢复按真实时间，不受影响）
+  await evaluate(`app.api('/api/control', { paused: true }).then(() => true)`);
   await waitFor(() => L('Boolean(L.world() && L.me())'), 10000, '生活数据');
-  await evaluate(`(() => { window.__lifeErr = []; const o = app.api; app.api = (u, b) => o(u, b).catch((e) => { window.__lifeErr.push(u + ' ' + e.message); throw e; }); return true; })()`);
+  await evaluate(`(() => { window.__lifeErr = []; const o = app.api; app.api = (u, b) => o(u, b).catch((e) => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); const n = (b && b.node) ? (app.life?.world?.nodes || []).find((x) => x.id === b.node) : null; window.__lifeErr.push(u + ' ' + e.message + ' ' + JSON.stringify({ b, v: v && { x: v.x, y: v.y, r: v.region } })); throw e; }); return true; })()`);
   const W = await L('L.world()');
   const walk = async (x0: number, y0: number) => {
     const [x, y] = await evaluate(`(() => { const w = app.regionWorlds.town; const ok = (x, y) => !!w.walk?.[y * w.W + x]; for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]]) if (ok(${x0} + dx, ${y0} + dy)) return [${x0} + dx, ${y0} + dy]; return [${x0}, ${y0}]; })()`);
     await evaluate(`import('./js/localmove.js').then((M) => (M.active() ? M.goTo(${x}, ${y}) : app.api('/api/avatar/goto', { x: ${x}, y: ${y} })), true)`);
-    await waitFor(async () => { const p = await pos(); return p && Math.hypot(p.x - x, p.y - y) <= 1.4; }, 25000, `走到 ${x},${y}`);
+    await waitFor(async () => { const p = await pos(); return p && Math.hypot(p.x - x, p.y - y) <= 0.6; }, 25000, `走到 ${x},${y}`);
   };
   const count = (bag: Array<{ item: string; n: number }>, id: string) => bag.filter((s) => s.item === id).reduce((a, s) => a + s.n, 0);
   // 采集：草药丛轮着采，直到「采集」升到九品
@@ -312,7 +314,8 @@ await step('13b-life-loop', async () => {
   await key('Escape');
   const board = await evaluate(`app.api('/api/life').then((d) => d.board)`);
   const EASY = ['herb', 'wildflower', 'ramie', 'wood', 'herb_tea'];
-  const job = board.find((j: { open: boolean; done: boolean; need: Record<string, number> }) => j.open && !j.done && Object.keys(j.need).every((i) => EASY.includes(i)));
+  const outside = await evaluate(`app.snap.agents.filter((a) => !a.inside && a.status !== 'sleeping' && (a.region || 'town') === 'town').map((a) => a.id)`);
+  const job = board.find((j: { npc: string; open: boolean; done: boolean; need: Record<string, number> }) => j.open && !j.done && outside.includes(j.npc) && Object.keys(j.need).every((i) => EASY.includes(i)));
   if (!job) throw new Error(`今天没有能靠采集完成的差事：${JSON.stringify(board.map((j: { npc: string; id: string }) => j.npc + ':' + j.id))}`);
   for (const [it, n] of Object.entries(job.need) as Array<[string, number]>) {
     if (it === 'herb_tea') continue;
@@ -326,17 +329,21 @@ await step('13b-life-loop', async () => {
       if (q.stamina < 6) { const t = q.bag.find((x: { item: string }) => x.item === 'herb_tea'); if (t) await evaluate(`app.api('/api/life/eat', { item: 'herb_tea', tier: ${t.tier} })`); }
     }
   }
-  await evaluate(`import('./js/play.js').then((m) => (m.tap(0, 0, ${JSON.stringify(job.npc)}), true))`);
-  await waitFor(() => evaluate(`!document.querySelector('#dialog').hidden && !document.querySelector('#dlg-kw').hidden`), 40000, `找${job.npc}打工`);
+  for (let k = 0; ; k++) {
+    await evaluate(`import('./js/play.js').then((m) => (m.tap(0, 0, ${JSON.stringify(job.npc)}), true))`);
+    try { await waitFor(() => evaluate(`!document.querySelector('#dialog').hidden && !document.querySelector('#dlg-kw').hidden`), 25000, `找${job.npc}打工`); break; } catch (e) { if (k === 2) throw e; }
+  }
   await click('[data-kw="job"]');
   await waitFor(() => evaluate(`Boolean(document.querySelector('[data-job="take"], [data-job="turnin"]'))`), 5000, '打工面板');
   if (await evaluate(`Boolean(document.querySelector('[data-job="take"]'))`)) { await click('[data-job="take"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-job="turnin"]'))`), 5000, '接下差事'); }
   const c1 = (await me()).coin;
   await click('[data-job="turnin"]');
   await waitFor(async () => { const q = await me(); return q.totals.jobs >= 1 && q.coin > c1; }, 5000, '交差领钱');
-  const errs = await evaluate(`window.__lifeErr`);
+} finally {
+  await evaluate(`app.api('/api/control', { paused: false }).then(() => true, () => false)`).catch(() => false);
+  const errs = await evaluate(`window.__lifeErr || []`).catch(() => []);
   if (errs.length) console.log('生活动作被拒：', JSON.stringify(errs));
-}, { wait: 800 });
+} }, { wait: 800 });
 await step('18-little-red', async () => {
   await send('Page.navigate', { url: `${base}/w/little-red/?mode=observe` });
   await waitFor(() => evaluate(`document.querySelectorAll('#roster .rcard').length >= 5 && document.title.includes('小红帽')`), 15000, '小红帽世界');
