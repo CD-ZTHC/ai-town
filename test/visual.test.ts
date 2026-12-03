@@ -56,3 +56,12 @@ test('头顶表情：初见不冒、变化后亮 4 秒再淡出；选中 / 悬�
   assert.equal(badgeAlpha(memo, 'lin', '😊', 1000 + BADGE_MS + BADGE_FADE_MS), 0);
   assert.equal(badgeAlpha(memo, 'chen', '🌾', 99999), 0, '每个人分开记');
 });
+
+test('晕影：白天为 0，黄昏与夜里逐渐加深，但不超过 0.45', async () => {
+  const { vignetteStrength, skyAt } = await import('../public/js/render.js').then(async (r) => ({ ...r, ...(await import('../public/js/render/util.js')) }));
+  assert.equal(vignetteStrength(skyAt(12 * 60, 'sunny')), 0);
+  const dusk = vignetteStrength(skyAt(18 * 60, 'sunny')), night = vignetteStrength(skyAt(23 * 60, 'sunny'));
+  assert.ok(dusk > 0 && night > 0.3, `dusk=${dusk} night=${night}`);
+  for (let m = 0; m < 1440; m += 13) for (const w of ['sunny', 'storm']) assert.ok(vignetteStrength(skyAt(m, w)) <= 0.45);
+  assert.equal(vignetteStrength(undefined), 0);
+});

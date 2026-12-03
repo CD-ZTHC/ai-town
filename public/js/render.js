@@ -175,6 +175,7 @@ export class Renderer {
     this.drawLighting(S, sky, ox, oy, z);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawWeather(ctx, S, dt);
+    this.drawVignette(ctx, sky);
     this.drawAdventureScreen(ctx, S, dt);
     // UI 叠加层（屏幕坐标）
     this.hits = [];

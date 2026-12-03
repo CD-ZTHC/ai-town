@@ -103,18 +103,19 @@ body[data-mode='immerse']:not(.im-active), body[data-mode='immerse']:not(.im-act
 #play > * { pointer-events: auto; }
 .play-top { position: absolute; top: var(--gap); left: var(--gap); right: var(--gap); display: flex; align-items: center; gap: 10px; pointer-events: none; }
 .play-top > * { pointer-events: auto; }
-.play-me, .play-clock, .play-btns, .play-ear { background: var(--glass); backdrop-filter: blur(12px); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 14px; }
-.play-me { padding: 8px 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: #ffe08a; }
+.play-me, .play-clock, .play-btns, .play-ear { background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 12px; }
+.play-me { padding: 8px 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--accent); }
 .play-me i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3); }
-.play-clock { margin: 0 auto; padding: 8px 16px; font-variant-numeric: tabular-nums; }
+/* 游戏里的时钟像挂在镇上的一块小木牌：纸色、宋体 */
+.play-clock { margin: 0 auto; padding: 7px 16px; font: 14px/1.3 var(--serif); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; background: var(--paper); color: var(--paper-ink); border-color: rgba(90, 64, 36, 0.35); border-radius: 6px; backdrop-filter: none; }
 .play-btns { display: flex; padding: 3px; gap: 2px; margin-left: auto; }
 .play-btns button { padding: 6px 10px; border-radius: 10px; font-size: 15px; }
 .play-btns button:hover { background: rgba(255, 255, 255, 0.1); }
 .play-near { position: absolute; left: var(--gap); top: 64px; display: flex; flex-direction: column; gap: 6px; }
 .play-near button { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); font-size: 12px; backdrop-filter: blur(10px); }
-.play-near button.on { border-color: rgba(255, 214, 102, 0.7); box-shadow: 0 0 0 1px rgba(255, 214, 102, 0.4); }
-.play-near img { width: 30px; height: 30px; border-radius: 50%; image-rendering: pixelated; }
-.play-ear { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 12.5px; color: #ffe2bf; }
+.play-near button.on { border-color: rgba(242, 180, 109, 0.75); box-shadow: 0 0 0 1px rgba(242, 180, 109, 0.4); }
+.play-near img { width: 30px; height: 30px; border-radius: 50%; image-rendering: pixelated; background: var(--paper-2); }
+.play-ear { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font: 13px/1.5 var(--serif); color: #f6e3c6; }
 /* 对话框是一张纸：居民的方形画像、宋体名字、一句一行的对白（对白排版见 style.css 的 .transcript） */
 .dialog { position: absolute; left: 50%; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(680px, calc(100vw - 24px)); border-radius: 8px; background: var(--paper); color: var(--paper-ink); border: 1px solid rgba(90, 64, 36, 0.35); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 5px rgba(255, 252, 244, 0.35); padding: 14px 18px 10px; animation: dlgin 0.25s var(--ease); }
 @keyframes dlgin { from { opacity: 0; transform: translate(-50%, 12px); } }

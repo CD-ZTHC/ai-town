@@ -165,7 +165,8 @@ export function enter() {
   const v = me();
   if (v && (v.region || 'town') !== app.view) app.setView(v.region || 'town', { center: false });
   if (v) { app.cam.x = v.x * TS + TS / 2; app.cam.y = v.y * TS + TS / 2; }
-  app.cam.zoom = Math.max(1.3, Math.min(2, innerWidth / (24 * TS)));
+  // 游戏模式的镜头贴近人物：桌面约 20 格宽，手机不小于 1.5 倍
+  app.cam.zoom = Math.max(1.5, Math.min(2.2, innerWidth / (20 * TS)));
   $('#joystick').hidden = !touch();
   if (!app.storage.get('town-play-tip')) {
     app.storage.set('town-play-tip', '1');

@@ -7,8 +7,9 @@ import { buildWorld, buildMoonRealm } from '../server/world.ts';
 import { officialPack, loadPack, packErrors, hashPack } from '../server/worlds/pack.ts';
 import type { GenWorld } from '../server/types/map.ts';
 
-// 迁移前（地图常量还在 world.js 里时）生成的地图指纹：云溪镇与暗月界必须逐格不变
-const fingerprint = (x: GenWorld) => crypto.createHash('sha256').update(JSON.stringify({ t: x.tiles, w: [...x.walk], o: x.objects, b: x.buildings, l: x.locations, g: x.gate })).digest('hex').slice(0, 16);
+// 迁移前（地图常量还在 world.js 里时）生成的地图指纹：云溪镇与暗月界必须逐格不变。
+// 屋顶颜色是美术选择、不是布局，不算进指纹（视觉方案把云溪镇换成了黛瓦；换色前后去掉 roof 的指纹相同）
+const fingerprint = (x: GenWorld) => crypto.createHash('sha256').update(JSON.stringify({ t: x.tiles, w: [...x.walk], o: x.objects, b: x.buildings.map(({ roof: _roof, ...b }) => b), l: x.locations, g: x.gate })).digest('hex').slice(0, 16);
 
 test('默认规格通过校验', () => {
   assert.deepEqual(validateSpec(defaultSpec({})), []);
@@ -22,7 +23,7 @@ test('内容分级读取 STORY_RATING，非法值回落到 cozy', () => {
 
 test('由世界包生成的地图与迁移前逐格一致', () => {
   const s = defaultSpec({});
-  assert.equal(fingerprint(buildWorld({ buildings: s.buildings, locationInfo: s.locations })), '315c3482058a6357');
+  assert.equal(fingerprint(buildWorld({ buildings: s.buildings, locationInfo: s.locations })), 'a2a40d30792f1f0b');
   assert.equal(fingerprint(buildMoonRealm({ locationInfo: s.locations })), '972ab31556c53387');
 });
 

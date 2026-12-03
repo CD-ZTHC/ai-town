@@ -38,6 +38,12 @@ export function badgeAlpha(memo, id, emoji, now, focus = false) {
   return age < BADGE_MS ? 1 : age < BADGE_MS + BADGE_FADE_MS ? 1 - (age - BADGE_MS) / BADGE_FADE_MS : 0;
 }
 
+// 晕影强度：白天 0；黄昏随暖色升起、夜里随暗度加深，最多 0.45（只压四角，不压画面中央）
+export function vignetteStrength(sky) {
+  const k = (sky?.dark || 0) * 0.55 + Math.sin(clamp01(sky?.warm || 0) * Math.PI) * 0.25;
+  return Math.min(0.45, Math.max(0, k));
+}
+
 export function roundRect(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y);
