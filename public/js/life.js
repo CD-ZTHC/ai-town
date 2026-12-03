@@ -329,7 +329,7 @@ function renderPane() {
     }
   } else if (p.kind === 'job') {
     const j = p.job;
-    const need = Object.entries(j.need).map(([id, n]) => `<span class="${count(id) >= n ? 'ok' : 'no'}">${item(id).emoji}${esc(item(id).name)} ${count(id)}/${n}</span>`).join('');
+    const need = Object.entries(j.need).map(([id, n]) => (j.done ? `<span class="ok">${item(id).emoji}${esc(item(id).name)} ×${n} ✓</span>` : `<span class="${count(id) >= n ? 'ok' : 'no'}">${item(id).emoji}${esc(item(id).name)} ${count(id)}/${n}</span>`)).join('');
     const btn = j.done ? '<button class="mini" disabled>今天已完成</button>' : !j.open ? `<button class="mini" disabled>${j.hours[0]}:00–${j.hours[1]}:00 招人</button>` : j.taken ? '<button class="mini go" data-job="turnin">交差</button>' : '<button class="mini go" data-job="take">接下</button>';
     html = `<div class="dp-job"><b>📋 ${esc(j.title)}</b><div class="rc-in">${need}</div><small>报酬 🪙 ${j.coin}${j.skill ? ` · ${esc(spec().skills[j.skill].name)}熟练度` : ''} · 好感 +3 · 交上来的东西越好给得越多</small>${btn}</div>`;
   } else if (p.kind === 'gift') {
