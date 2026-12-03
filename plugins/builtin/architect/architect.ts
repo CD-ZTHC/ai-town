@@ -84,6 +84,7 @@ export class Architect {
   }
 
   tick(): void {
+    if ((this.town as { life?: { directorsOff?: boolean } }).life?.directorsOff) return; // 生活世界不跑建筑师
     if (this.busy || !this.queue.length || !llm.stats.enabled || llm.budgetLeft() <= 0 || llm.isBusy()) return;
     const item = this.queue.shift()!;
     this.busy = true;

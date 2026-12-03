@@ -184,3 +184,20 @@ test('存档：档案、节点库存与随机数随世界存档保存，重启�
   assert.deepEqual(q.skills.fishing, { rank: 3, exp: 42 });
   assert.equal(R.countOf(q.bag, 'lantern', 3), 1);
 });
+
+test('生活世界关掉上帝视角的后台推演，居民日常照常', () => {
+  const town = make();
+  assert.equal(town.life.directorsOff, true, '云溪镇默认关掉导演');
+  const calls: string[] = [];
+  for (const k of ['director', 'migration', 'council', 'outlineSys', 'epicSys'] as const) {
+    const sys = (town as unknown as Record<string, { tick: () => void }>)[k];
+    sys.tick = () => { calls.push(k); };
+  }
+  const t0 = town.t;
+  for (let i = 0; i < 50; i++) town.advance(0.5);
+  assert.ok(town.t > t0, '时间照常走');
+  assert.deepEqual(calls, [], `不该跑：${calls.join(' ')}`);
+  // life.json 写 "directors": true 时打开
+  assert.equal(LifeSchema.parse({ ...JSON.parse(fs.readFileSync('worlds/yunxi/life.json', 'utf8')), directors: true }).directors, true);
+  assert.equal(LifeSchema.parse(JSON.parse(fs.readFileSync('worlds/yunxi/life.json', 'utf8'))).directors, false);
+});

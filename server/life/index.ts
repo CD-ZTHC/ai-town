@@ -62,6 +62,8 @@ export class LifeSystem {
   ensureLayout(): void { if (!this.laid && this.spec) { this.laid = true; this.layout(); } }
 
   get enabled(): boolean { return Boolean(this.spec); }
+  /** 生活世界默认关掉上帝视角的后台推演（life.json 里 "directors": true 可以打开） */
+  get directorsOff(): boolean { return Boolean(this.spec) && !this.spec!.directors && !(this.town as { opts?: { directors?: boolean } }).opts?.directors; }
   get state(): LifeState {
     const t = this.town as unknown as { state: { lifeState?: LifeState } };
     return (t.state.lifeState ||= freshLife());

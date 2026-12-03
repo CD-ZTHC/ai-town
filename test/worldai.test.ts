@@ -24,7 +24,7 @@ async function run(town: TownT, minutes: number, speed = 20) {
 }
 function newTown(dir = tmp()) {
   llm.setMock(null);
-  const town = new Town({ dataDir: dir, instantTalk: true });
+  const town = new Town({ dataDir: dir, instantTalk: true , directors: true });
   town.applyWorldOp({ op: 'setMeta', args: { storyteller: 'gentle' } }, { by: 'test' }); // 测试里不让剧情弧打扰
   town.t = 9 * 60;
   return town;

@@ -15,6 +15,8 @@ export const LifeSchema = z.object({
   tiers: z.array(z.object({ name: z.string().min(1).max(2), color: z.string().regex(/^#[0-9a-f]{6}$/i), mul: z.number().min(0.1).max(10) })).length(4),
   ranks: z.array(z.string().min(1).max(6)).min(2).max(20),
   stats: z.object({ stamina: z.object({ name, base: z.number().int().min(10).max(500) }), craft: z.object({ name, base: z.number().int().min(0) }), eye: z.object({ name, base: z.number().int().min(0) }) }),
+  /** 后台导演推演（叙事导演、人员流动、议会、建筑师、大纲、史诗）：生活世界默认关掉，玩家才是故事的主角 */
+  directors: z.boolean().default(false),
   start: z.object({ coin: z.number().int().min(0).max(10000), items: counts.default({}) }),
   skills: z.record(ID, z.object({ name, emoji: z.string().max(8), kind: z.enum(['gather', 'craft']), desc: z.string().max(60), rankUp: StatGain.default({}) })),
   items: z.record(ID, z.object({ name, emoji: z.string().max(8), price: z.number().int().min(1).max(100000), tags: z.array(z.string().max(16)).max(8).default([]), eat: z.number().int().min(1).max(200).optional() })),

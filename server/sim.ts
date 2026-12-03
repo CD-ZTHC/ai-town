@@ -455,17 +455,19 @@ export class Town extends EventEmitter {
       this.votes.tick();
       this.arcs.tick();
       // 终幕期间导演与人员流动停下，让居民自己反应
-      if (!this.endings.finale) { this.director.tick(); this.migration.tick(); }
-      this.proposalSystem.tick();
-      this.council.tick();
+      // 生活世界（docs/design/mmo-life.md §6）：上帝视角的后台推演整体停下，居民的日常、对话、日记照常
+      const god = !this.life?.directorsOff;
+      if (god && !this.endings.finale) { this.director.tick(); this.migration.tick(); }
+      this.proposalSystem.tick(); // 提案到施工的流水线是确定性的（管理员的改动照样落地）
+      if (god) this.council.tick();
       this.decisions.tick();
       this.hooks.emit('tick', dtGame);
       this.hourHooks();
       this.crisisTick();
       this.dailyHooks();
-      this.outlineSys.tick();
+      if (god) this.outlineSys.tick();
       this.endings.tick();
-      this.epicSys.tick();
+      if (god) this.epicSys.tick();
       this.autoWeather();
       acc.convo += dtReal;
       if (acc.convo > 0.8) { acc.convo = 0; this.checkConversations(); }

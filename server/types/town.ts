@@ -22,6 +22,8 @@ export interface Convo {
 
 /** Town 的构造选项 */
 export interface TownOptions {
+  /** 强制打开后台导演推演（生活世界默认关掉；测试与回放用） */
+  directors?: boolean;
   /** 存档目录（默认 DATA_DIR，测试时指向临时目录） */
   dataDir?: string;
   /** 对话台词不等待真实时间（无头测试用） */
