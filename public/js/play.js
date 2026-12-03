@@ -6,6 +6,7 @@ import * as Realtime from './realtime.js';
 import * as UI from './ui.js';
 import * as HUD from './hud.js';
 import { lineHTML, noteHTML } from './ui/transcript.js';
+import * as Life from './life.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,6 +41,8 @@ const touch = () => matchMedia('(pointer: coarse)').matches;
 export function init(a) {
   app = a;
   Local.init(a);
+  Life.init(a);
+  a.redrawDialog = () => renderDialog();
   // 实时通道上回来的出招失败（docs/design/realtime.md §3）
   Realtime.init(a, { onError: (reason) => { if (now() - st.errT > 1500) { st.errT = now(); UI.toast(`⚔️ ${esc(reason)}`, 1800); } } });
   window.addEventListener('keyup', (e) => st.keys.delete(e.key.toLowerCase()));
@@ -72,6 +75,7 @@ export const localPos = () => Local.pos();
 /** 方向键 / 摇杆合成的移动方向 */
 function moveVector() {
   if (st.talk && document.activeElement?.id === 'dlg-input') return null;
+  if (Life.sayFocused()) return null;
   let dx = 0, dy = 0;
   for (const k of st.keys) { const d = DIRS[k]; if (d) { dx += d[0]; dy += d[1]; } }
   if (st.joy) { dx = st.joy.x; dy = st.joy.y; }
@@ -168,6 +172,8 @@ export function enter() {
   // 游戏模式的镜头贴近人物：桌面约 20 格宽，手机不小于 1.5 倍
   app.cam.zoom = Math.max(1.5, Math.min(2.2, innerWidth / (20 * TS)));
   $('#joystick').hidden = !touch();
+  // 生活系统（docs/design/mmo-life.md）：取数据包与自己的档案，第一次来放开场白
+  if (Life.enabled()) Life.load(true).then(() => Life.intro()).catch(() => {});
   if (!app.storage.get('town-play-tip')) {
     app.storage.set('town-play-tip', '1');
     UI.toast(touch() ? '👣 点击地面或用左下角摇杆走路，走到居民身边点 💬 聊天；遇到怪物点右下角的技能' : '👣 点击地面或用 <kbd>WASD</kbd> 走路，走到居民身边按 <kbd>E</kbd> 聊天；遇到怪物按 <kbd>J</kbd> 攻击、<kbd>K</kbd> 闪避、<kbd>1</kbd>~<kbd>4</kbd> 放技能', 7000);
@@ -195,6 +201,7 @@ export function key(e) {
   if (k === 'escape') {
     if (!$('#modal').hidden || !$('#inspector').hidden) return UI.escape();
     if (st.talk) return closeDialog();
+    if (Life.closePanel()) return;
     return askExit();
   }
   if (DIRS[k]) { e.preventDefault(); st.keys.add(k); st.free = false; st.chase = null; return; }
@@ -205,6 +212,9 @@ export function key(e) {
   if (k === 'e' || k === 'enter') {
     e.preventDefault();
     if (st.talk) return $('#dlg-input').focus();
+    // 身边既有居民又有采集点 / 工作台：哪个近先用哪个
+    const npcD = st.focus ? dist(app.snap.agents.find((a) => a.id === st.focus) || { x: 1e9, y: 1e9 }, me()) : Infinity;
+    if (Life.targetDist() <= npcD && Life.act()) return;
     if (st.focus) talkTo(st.focus);
     return;
   }
@@ -279,8 +289,8 @@ function renderFight(v) {
   const el = $('#play-fight');
   const mf = myFight();
   const ids = ['strike', 'dodge', ...kit()];
-  // 没有化身技能的世界：只在打起来的时候显示
-  el.hidden = !kit().length && !mf;
+  // 没有化身技能的世界：只在打起来的时候显示；生活世界里平时收起来，身边有怪才亮出来
+  el.hidden = (!kit().length || (Life.enabled() && !inStance(v))) && !mf;
   if (el.hidden) return;
   const hp = mf ? mf.f.hp : v.hp ?? 100;
   const serverCd = mf?.f.cds || {};
@@ -417,6 +427,7 @@ function chase(v) {
 async function openDialog(id) {
   st.talk = id; st.detail = null; st.error = ''; st.focusPinned = id;
   $('#dialog').hidden = false;
+  Life.onDialog(id);
   renderDialog();
   await loadDialog();
   if (!touch()) $('#dlg-input').focus();
@@ -425,6 +436,7 @@ function closeDialog() {
   if (!st.talk) return;
   st.talk = null; st.detail = null;
   $('#dialog').hidden = true;
+  Life.onDialog(null);
   $('#dlg-input').blur();
 }
 async function loadDialog() {
@@ -461,8 +473,9 @@ function renderDialog() {
       text = c.text.slice(0, Math.floor((now() - t0) / 1000 * 30) + 1);
     }
     return lineHTML(c, m?.name || '', text);
-  }).join('');
-  const html = (d ? msgs || noteHTML(whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`) : noteHTML('……'))
+  }).join('') + Life.dialogLines(id);
+  const hello = Life.enabled() && Life.world()?.spec.npcs[id] ? `你站在${esc(m?.name)}面前。点下面的关键词闲聊、打听、打工、交易，或者直接说点什么。` : `你站在${esc(m?.name)}面前。打个招呼吧——TA 会记住是你说的。`;
+  const html = (d ? msgs || noteHTML(whisper ? `化作一个念头，悄悄钻进${esc(m?.name)}心里——TA 会以为这是自己想到的。` : hello) : noteHTML('……'))
     + (st.pending ? noteHTML(`${esc(m?.name || 'TA')}想了想……`, 'agent typing') : '')
     + (st.error ? noteHTML(`⚠️ ${esc(st.error)}`, 'sys err') : '');
   const log = $('#dlg-log');
@@ -583,6 +596,7 @@ export function frame(S) {
   stepInput(v);
   chase(v);
   renderFight(v);
+  Life.frame(v);
   // 战斗姿态：鼠标变成准星（左键攻击、右键闪避）
   app.renderer.canvas.classList.toggle('aiming', Boolean(noLock() && !touch() && inStance(v)));
   // 附近的人

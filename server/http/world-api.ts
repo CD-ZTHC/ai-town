@@ -13,6 +13,7 @@ import { authorize } from '../accounts/authz.ts';
 import { quota, remaining as quotaLeft } from '../accounts/quota.ts';
 import { HttpError } from './util.ts';
 import { storyRoutes } from './story-api.ts';
+import { lifeRoutes } from './life-api.ts';
 import { applyContent } from '../worldai/rerate.ts';
 import { get as setting } from '../settings/index.ts';
 import type { AppEnv, Ctx } from '../types/http.ts';
@@ -458,6 +459,7 @@ export function worldApi(deps: { accounts?: Accounts | null; openStream: (c: Ctx
   });
 
   storyRoutes(api, { reviewer });
+  lifeRoutes(api, { requireUser });
 
   return api;
 }

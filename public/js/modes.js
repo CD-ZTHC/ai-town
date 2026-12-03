@@ -38,6 +38,9 @@ export function start() {
 
 export async function setMode(m, { initial = false } = {}) {
   if (!MODES.includes(m) || m === app.mode) return;
+  // 生活世界（docs/design/mmo-life.md §6）没有沉浸模式：玩家是渡客，不是导演
+  if (m === 'immerse' && app.life) m = 'observe';
+  if (m === app.mode) return;
   if (m === 'play') {
     if (!app.perms.canTry) return UI.toast('👀 当前是只读观赏模式，不能进入游戏');
     if (!app.perms.interaction) { try { await UI.requireLogin('登录之后就能以旅人的身份走进世界了。'); } catch { return; } }
@@ -74,7 +77,7 @@ function onKey(e) {
   if (k === ' ') { e.preventDefault(); UI.togglePause(); }
   if (k === 'Escape') UI.escape();
   if (k === 'f' && app.selected) app.follow = app.selected;
-  if (k === 'i' || k === 'I') setMode('immerse');
+  if ((k === 'i' || k === 'I') && !app.life) setMode('immerse');
   if ((k === 'g' || k === 'G') && app.perms.canTry) setMode('play');
   if (k === '=' || k === '+') app.zoomBy(1.15);
   if (k === '-') app.zoomBy(1 / 1.15);

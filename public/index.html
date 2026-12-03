@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="modes.css" />
   <link rel="stylesheet" href="adventure.css" />
+  <link rel="stylesheet" href="life.css" />
 </head>
 <body>
   <canvas id="world"></canvas>
@@ -160,6 +161,7 @@
         <button id="play-exit" title="退出游戏模式 (Esc)">✕</button>
       </div>
     </div>
+    <div class="life-hud" id="life-hud" hidden></div>
     <div class="play-near" id="play-near"></div>
     <div class="play-ear" id="play-ear" hidden></div>
     <div class="joystick" id="joystick" hidden><i></i></div>
@@ -168,9 +170,25 @@
       <div class="pf-hp"><i id="pf-hp-bar"></i><span id="pf-hp-text"></span></div>
       <div class="pf-skills" id="pf-skills"></div>
     </div>
+    <!-- 生活系统（docs/design/mmo-life.md） -->
+    <button class="life-act" id="life-act" hidden></button>
+    <div class="life-rank" id="life-rank" hidden></div>
+    <div class="life-chat">
+      <ul class="life-says" id="life-says" hidden></ul>
+      <form class="life-say" id="life-say-form" hidden><input id="life-say-input" maxlength="60" autocomplete="off" placeholder="对全镇喊一句……"><button>喊</button></form>
+    </div>
+    <nav class="life-dock" id="life-dock" aria-label="行囊与技能">
+      <button data-life="bag" title="行囊">🎒<span>行囊</span></button>
+      <button data-life="skills" title="技能">📜<span>技能</span></button>
+      <button data-life="jobs" title="今日招工">📋<span>招工</span></button>
+      <button data-life="say" title="喊话">📣<span>喊话</span></button>
+    </nav>
+    <aside class="life-panel" id="life-panel" hidden></aside>
     <section class="dialog" id="dialog" hidden>
       <div class="dlg-head" id="dlg-head"></div>
       <div class="dlg-log transcript" id="dlg-log"></div>
+      <div class="dlg-kw" id="dlg-kw" hidden></div>
+      <div class="dlg-pane" id="dlg-pane" hidden></div>
       <form class="dlg-in" id="dlg-form">
         <button type="button" class="dlg-mode" id="dlg-mode" title="切换：以旅人身份说话 / 化作心声">🧳</button>
         <input id="dlg-input" maxlength="200" autocomplete="off" placeholder="说点什么……">

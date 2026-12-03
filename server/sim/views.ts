@@ -45,6 +45,7 @@ export class Views {
       // 群众（docs/design/populace.md §7）：各地点各类人的人数；人流与聚集随 populace 事件推送
       ...(this.populaceEnabled() ? { crowd: this.populaceSnapshot() } : {}),
       avatars: this.avatars.view(),
+      ...(this.life?.enabled ? { life: this.life.snapshot() } : {}),
       ...(this.fights?.length ? { fights: this.fightsView() } : {}),
       ...(this.hasAdventure() ? { adv: this.adventureView() } : {}),
       story: { tension: this.story?.now?.value ?? null, arc: this.arcs.active()?.phase || null, vote: this.votes.list.some((v) => v.status !== 'closed') },
@@ -128,6 +129,8 @@ export class Views {
       world: this.world,
       regions: Object.fromEntries(Object.entries(this.regions).filter(([id]) => id !== 'town').map(([id, w]) => [id, this.regionActive(id) ? w : { id, name: w.name, W: w.W, H: w.H, stub: true }])),
       worldId: this.worldId,
+      // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面
+      life: this.life?.enabled ? this.life.spec!.world : null,
       regionsOpen: this.regionsView(),
       adventure: this.adventureMeta(),
       populace: this.populaceView(),

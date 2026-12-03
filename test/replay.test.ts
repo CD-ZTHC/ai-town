@@ -23,7 +23,7 @@ test(`回放 ${DAYS} 个游戏日：没有居民卡住、上限生效、世界�
   const mock = fixtureMock();
   llm.setMock(mock);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-replay-'));
-  const town = new Town({ dataDir: dir, instantTalk: true, pacing: false, seed: SEED });
+  const town = new Town({ dataDir: dir, instantTalk: true, pacing: false, seed: SEED , directors: true });
   t.after(() => { town.stop(); llm.setMock(null); });
 
   const residents = town.agents.map((a) => a.id);
@@ -105,7 +105,7 @@ test(`回放 ${DAYS} 个游戏日：没有居民卡住、上限生效、世界�
 /** 跑 days 天，返回最终状态的摘要 */
 async function runDays(seed: number, days: number): Promise<string> {
   llm.setMock(fixtureMock());
-  const town = new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-det-')), instantTalk: true, pacing: false, seed });
+  const town = new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-det-')), instantTalk: true, pacing: false, seed , directors: true });
   try {
     town.speed = 30;
     const end = town.t + days * 1440;

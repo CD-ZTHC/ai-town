@@ -23,6 +23,7 @@ import { freshAdventure } from './sim/adventure-state.ts';
 import { Rerate } from './worldai/rerate.ts';
 import { AiJobs } from './worldai/review-gate.ts';
 import { AvatarSystem } from './avatars.ts';
+import { LifeSystem } from './life/index.ts';
 import { ProposalSystem } from './worldai/proposals.ts';
 import { Council } from './worldai/council.ts';
 import { MapPressure } from './worldai/pressure.ts';
@@ -156,6 +157,7 @@ export class Town extends EventEmitter {
   declare rerate: Rerate;
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
+  declare life: LifeSystem;
   declare proposalSystem: ProposalSystem;
   declare council: Council;
   declare mapPressure: MapPressure;
@@ -288,6 +290,7 @@ export class Town extends EventEmitter {
     this.rerate = new Rerate(this);
     this.aiJobs = new AiJobs(() => this.now());
     this.avatars = new AvatarSystem(this);
+    this.life = new LifeSystem(this);
     // 建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
     this.proposalSystem = new ProposalSystem(this);
     this.council = new Council(this); // 拆除的议事（地图演变 §3.4）
@@ -452,17 +455,19 @@ export class Town extends EventEmitter {
       this.votes.tick();
       this.arcs.tick();
       // 终幕期间导演与人员流动停下，让居民自己反应
-      if (!this.endings.finale) { this.director.tick(); this.migration.tick(); }
-      this.proposalSystem.tick();
-      this.council.tick();
+      // 生活世界（docs/design/mmo-life.md §6）：上帝视角的后台推演整体停下，居民的日常、对话、日记照常
+      const god = !this.life?.directorsOff;
+      if (god && !this.endings.finale) { this.director.tick(); this.migration.tick(); }
+      this.proposalSystem.tick(); // 提案到施工的流水线是确定性的（管理员的改动照样落地）
+      if (god) this.council.tick();
       this.decisions.tick();
       this.hooks.emit('tick', dtGame);
       this.hourHooks();
       this.crisisTick();
       this.dailyHooks();
-      this.outlineSys.tick();
+      if (god) this.outlineSys.tick();
       this.endings.tick();
-      this.epicSys.tick();
+      if (god) this.epicSys.tick();
       this.autoWeather();
       acc.convo += dtReal;
       if (acc.convo > 0.8) { acc.convo = 0; this.checkConversations(); }
