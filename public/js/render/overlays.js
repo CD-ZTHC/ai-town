@@ -1,7 +1,10 @@
 // 叠加层：名字与状态标签、游戏模式提示、思考气泡、对话气泡的排布、小地图
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { SPR_H } from '../sprites.js';
-import { TS, SCALE, clamp01, roundRect } from './util.js';
+import { TS, SCALE, roundRect, badgeAlpha } from './util.js';
+
+const INK = 'rgba(30,26,22,.74)'; // 与界面的「墨」同色（tokens.css --glass）
+const SANS = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
 export class Overlays {
   drawOverlays(ctx, S, ox, oy, z) {
@@ -12,7 +15,8 @@ export class Overlays {
 
     // 地点标签（远景）
     if (z < 0.9) {
-      ctx.font = '600 13px "PingFang SC","Microsoft YaHei",sans-serif';
+      // 远景的地名像地图上的注记：宋体、墨色底
+      ctx.font = '14px "Yunxi Serif","Songti SC",serif';
       ctx.textAlign = 'center';
       for (const l of Object.values(this.world.locations)) {
         if (l.id.startsWith('home_')) continue;
@@ -20,8 +24,8 @@ export class Overlays {
         const [x, y] = toS((r.x + r.w / 2) * TS, (r.y + (l.indoor ? r.h + 0.55 : r.h / 2)) * TS);
         const label = `${l.emoji} ${l.name}`;
         const w = ctx.measureText(label).width + 16;
-        ctx.fillStyle = 'rgba(20,22,35,.55)'; roundRect(ctx, x - w / 2, y - 11, w, 22, 11); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + 1);
+        ctx.fillStyle = INK; roundRect(ctx, x - w / 2, y - 11, w, 22, 6); ctx.fill();
+        ctx.fillStyle = '#f3ece0'; ctx.fillText(label, x, y + 1);
       }
     }
 
@@ -35,7 +39,7 @@ export class Overlays {
       const totalW = ids.length * size + (ids.length - 1) * gap;
       let x = cx - totalW / 2;
       const y = top - size - 4;
-      ctx.fillStyle = 'rgba(20,22,35,.6)';
+      ctx.fillStyle = INK;
       roundRect(ctx, x - 6, y - 5, totalW + 12, size + 10, (size + 10) / 2); ctx.fill();
       for (const id of ids) {
         const a = S.agentMap[id], m = this.meta[id];
@@ -53,7 +57,8 @@ export class Overlays {
           ctx.font = `bold ${Math.round(size * 0.4)}px sans-serif`;
           ctx.fillText('z', x + size * 0.85 + zz * 6, y - zz * 14);
         } else {
-          ctx.fillText(a.emoji || '🙂', x + size * 0.85, y + size * 0.85);
+          const ba = badgeAlpha(this.badges, id, a.emoji, now, S.selected === id || S.hover === id);
+          if (ba > 0) { ctx.save(); ctx.globalAlpha = ba; ctx.fillText(a.emoji || '🙂', x + size * 0.85, y + size * 0.85); ctx.restore(); }
         }
         this.hits.push({ id, x, y, w: size, h: size });
         if (a.thinking) {
@@ -78,13 +83,13 @@ export class Overlays {
       const m = this.meta[a.id];
       // 名牌
       if (z >= 0.75 || S.selected === a.id || S.hover === a.id) {
-        ctx.font = '600 11px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.font = `600 12px ${SANS}`;
         ctx.textAlign = 'center';
         const tw = ctx.measureText(m.name).width + 12;
-        ctx.fillStyle = S.selected === a.id ? 'rgba(255,200,80,.95)' : 'rgba(20,22,35,.7)';
-        roundRect(ctx, x - tw / 2, fy + 5, tw, 16, 8); ctx.fill();
-        ctx.fillStyle = S.selected === a.id ? '#2a1a00' : '#fff';
-        ctx.fillText(m.name, x, fy + 13.5);
+        ctx.fillStyle = S.selected === a.id ? '#f2b46d' : INK;
+        roundRect(ctx, x - tw / 2, fy + 5, tw, 17, 8.5); ctx.fill();
+        ctx.fillStyle = S.selected === a.id ? '#2a1a00' : '#f3ece0';
+        ctx.fillText(m.name, x, fy + 14);
         // 等级徽章（冒险 §4.4）：名牌左边一枚金色小牌
         if (a.lv) {
           ctx.font = '800 9px "PingFang SC","Microsoft YaHei",sans-serif';
@@ -93,15 +98,19 @@ export class Overlays {
           ctx.fillStyle = '#3a2400'; ctx.fillText(`Lv${a.lv}`, x - tw / 2 - lw / 2 + 3, fy + 13.5);
         }
       }
-      // 表情徽章
+      // 表情徽章：只在表情变化后的几秒、或被选中 / 悬停时出现
       const by = headY - 12 + Math.sin(this.time * 2 + a.id.length) * 2;
+      const ba = badgeAlpha(this.badges, a.id, a.emoji, now, S.selected === a.id || S.hover === a.id);
       if (a.thinking) this.drawThinking(ctx, x, by, a.thinking);
-      else if (!a.bubble || a.bubble.kind !== 'say') {
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
+      else if (ba > 0 && (!a.bubble || a.bubble.kind !== 'say')) {
+        ctx.save();
+        ctx.globalAlpha = ba;
+        ctx.fillStyle = 'rgba(255,250,240,.94)';
         ctx.beginPath(); ctx.arc(x, by, 11, 0, 7); ctx.fill();
         ctx.font = '13px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(a.emoji || '🙂', x, by + 1);
+        ctx.restore();
       }
       if (a.bubble) bubbles.push({ a, x, y: headY - (a.thinking ? 34 : 4), below: fy + 24 });
     }
@@ -158,10 +167,10 @@ export class Overlays {
       const top = fy - (SPR_H * SCALE + 18) * z;
       if (id === P.focus) {
         const label = P.touch ? `💬 点一下和${this.meta[id]?.name}聊天` : `E  和${this.meta[id]?.name}聊天`;
-        ctx.font = '600 12px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.font = `600 12px ${SANS}`;
         const w = ctx.measureText(label).width + 20;
         const bob = Math.sin(this.time * 3) * 2;
-        ctx.fillStyle = 'rgba(20,22,35,.85)'; roundRect(ctx, x - w / 2, top - 30 + bob, w, 22, 11); ctx.fill();
+        ctx.fillStyle = 'rgba(30,26,22,.88)'; roundRect(ctx, x - w / 2, top - 30 + bob, w, 22, 11); ctx.fill();
         ctx.strokeStyle = 'rgba(255,214,102,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
         if (!P.touch) { ctx.fillStyle = '#ffd666'; roundRect(ctx, x - w / 2 + 5, top - 26 + bob, 16, 14, 4); ctx.fill(); }
         ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
@@ -177,16 +186,15 @@ export class Overlays {
 
   drawThinking(ctx, x, y, label) {
     const t = this.time;
-    ctx.font = '600 11px "PingFang SC","Microsoft YaHei",sans-serif';
+    // 正在想事情：墨色小牌 + 一圈缓慢呼吸的淡紫描边（紫色只留给「心声 / 思考」）
+    ctx.font = `600 11px ${SANS}`;
     ctx.textAlign = 'center';
     const text = `✦ ${label}`;
     const w = ctx.measureText(text).width + 26;
-    const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-    const p = (t * 0.6) % 1;
-    g.addColorStop(0, '#7c5cff'); g.addColorStop(clamp01(p), '#c084fc'); g.addColorStop(1, '#5b8cff');
-    ctx.fillStyle = g;
+    ctx.fillStyle = 'rgba(30,26,22,.86)';
     roundRect(ctx, x - w / 2, y - 10, w, 20, 10); ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = `rgba(171,152,226,${0.45 + 0.35 * Math.sin(t * 3)})`; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#ece6ff';
     ctx.fillText(text, x - 5, y + 1);
     for (let i = 0; i < 3; i++) {
       const a = (Math.sin(t * 6 - i * 0.8) + 1) / 2;
@@ -204,7 +212,7 @@ export class Overlays {
     // 沉浸模式下对白改由字幕呈现，气泡只留省略号
     const dots = text === '…' || !!S.subtitles;
     if (!dots) text = text.slice(0, Math.floor(age * (think ? 28 : 22)) + 1);
-    ctx.font = `${think ? 'italic ' : ''}13px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.font = `${think ? 'italic ' : ''}13px ${SANS}`;
     const maxW = 210;
     // 折行（逐字）
     const lines = [];

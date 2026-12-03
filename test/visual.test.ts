@@ -43,3 +43,16 @@ test('纸面对白：一句一行、名字在前、玩家记作「你」，文�
   assert.equal(noteHTML('……'), '<div class="msg sys">……</div>');
   assert.equal(noteHTML('想了想', 'agent typing'), '<div class="msg agent typing">想了想</div>');
 });
+
+test('头顶表情：初见不冒、变化后亮 4 秒再淡出；选中 / 悬停时常亮', async () => {
+  const { badgeAlpha, BADGE_MS, BADGE_FADE_MS } = await import('../public/js/render/util.js');
+  const memo = {};
+  assert.equal(badgeAlpha(memo, 'lin', '☕', 0), 0, '第一次见到不算变化');
+  assert.equal(badgeAlpha(memo, 'lin', '☕', 0, true), 1, '选中时常亮');
+  assert.equal(badgeAlpha(memo, 'lin', '😊', 1000), 1, '表情变了就冒出来');
+  assert.equal(badgeAlpha(memo, 'lin', '😊', 1000 + BADGE_MS - 1), 1);
+  const mid = badgeAlpha(memo, 'lin', '😊', 1000 + BADGE_MS + BADGE_FADE_MS / 2);
+  assert.ok(mid > 0.4 && mid < 0.6, `淡出中 ${mid}`);
+  assert.equal(badgeAlpha(memo, 'lin', '😊', 1000 + BADGE_MS + BADGE_FADE_MS), 0);
+  assert.equal(badgeAlpha(memo, 'chen', '🌾', 99999), 0, '每个人分开记');
+});

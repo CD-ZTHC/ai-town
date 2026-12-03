@@ -32,6 +32,7 @@ export class Renderer {
     this.time = 0;
     this.hits = [];
     this.bubbleSeen = new Map();
+    this.badges = {}; // 头顶表情上一次的值与变化时间（见 util.js badgeAlpha）
     this.vfx = [];
     this.creatureSprites = {};
   }

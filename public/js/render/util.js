@@ -26,6 +26,18 @@ export function mix(c1, c2, t) {
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
+// 头顶表情只在「变了」的时候冒出来一会儿（或被选中 / 悬停时常亮），平时不在每个人头上挂一枚 Emoji。
+// memo 记住每个人上一次的表情；第一次见到不算变化（进页面时不会一下子冒出一排）。返回 0~1 的不透明度。
+export const BADGE_MS = 4000, BADGE_FADE_MS = 600;
+export function badgeAlpha(memo, id, emoji, now, focus = false) {
+  const m = memo[id];
+  if (!m) memo[id] = { e: emoji, t: -Infinity };
+  else if (m.e !== emoji) { m.e = emoji; m.t = now; }
+  if (focus) return 1;
+  const age = now - memo[id].t;
+  return age < BADGE_MS ? 1 : age < BADGE_MS + BADGE_FADE_MS ? 1 - (age - BADGE_MS) / BADGE_FADE_MS : 0;
+}
+
 export function roundRect(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y);
