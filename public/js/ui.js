@@ -184,6 +184,8 @@ export function applyPerms() {
   // 游客也能看到互动入口：点下去先弹出登录框
   const canTry = p.interaction || p.loginToInteract;
   $('#speed').hidden = !p.admin;
+  // AI 大脑（模型、队列、用量）是给管理员看的仪表；访客只看小镇
+  $('#brain-btn').hidden = !p.admin;
   $('#mode-chip').hidden = p.admin;
   $('#mode-chip').textContent = p.interaction ? '🌿 访客模式' : p.loginToInteract ? '👀 游客（登录后可互动）' : '👀 观赏模式';
   $('#btn-event').hidden = !canTry;

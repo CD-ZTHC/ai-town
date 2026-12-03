@@ -26,6 +26,7 @@ body:has(#inspector:not([hidden])) #dock { left: calc((100vw - var(--insp-w) - v
 
 /* ---------- 浮层菜单 ---------- */
 .popover.menu { flex-direction: column; flex-wrap: nowrap; width: 230px; padding: 6px; gap: 2px; }
+.popover.menu .menu-sep { display: block; height: 1px; margin: 4px 8px; background: var(--line); }
 .popover.menu button { text-align: left; background: none; padding: 9px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .popover.menu button:hover { background: rgba(255, 255, 255, 0.08); }
 .popover.menu kbd, .keys kbd, .cc-tips kbd, .toast kbd { margin-left: auto; background: rgba(255, 255, 255, 0.1); padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-family: inherit; }
