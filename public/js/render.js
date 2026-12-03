@@ -27,6 +27,7 @@ export class Renderer {
     this.lctx = this.light.getContext('2d');
     this.sprites = {};
     this.portraits = {};
+    this.busts = {};
     this.particles = { rain: [], snow: [], splash: [], smoke: [], petals: [], spray: [], flies: [], lanterns: [], butterflies: [], birds: [] };
     this.flash = 0;
     this.nextLightning = 5;
@@ -79,12 +80,17 @@ export class Renderer {
   setAgents(list) {
     this.meta = Object.fromEntries(list.map((a) => [a.id, a]));
     for (const a of list) {
-      this.sprites[a.id] = buildSprites(a.look);
-      this.portraits[a.id] = makePortrait(this.sprites[a.id], a.look.shirt);
+      // 同一个人只捏一次：外观不变就沿用缓存（快照每次都会带来完整的居民列表）
+      const key = JSON.stringify(a.look);
+      if (this.sprites[a.id]?.key !== key) {
+        this.sprites[a.id] = Object.assign(buildSprites(a.look, a.id), { key });
+        this.portraits[a.id] = makePortrait(a.look, a.id, a.look.shirt);
+        this.busts[a.id] = makeBust(a.look, a.id, a.look.shirt);
+      }
       const img = new Image();
       img.src = this.portraits[a.id];
       this.meta[a.id].portraitImg = img;
-      a.bust = makeBust(this.sprites[a.id], a.look.shirt); // 对话框里的半身像（见 ui/core.js bust）
+      a.bust = this.busts[a.id]; // 对话框里的半身像（见 ui/core.js bust）
     }
   }
 
@@ -116,7 +122,7 @@ export class Renderer {
     this.S = S;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true; // 手绘风：精灵与底图都是高分辨率缓存，缩放时平滑
     ctx.fillStyle = this.moon ? '#0b0820' : '#1a2a1e';
     ctx.fillRect(0, 0, this.vw, this.vh);
 
@@ -131,8 +137,9 @@ export class Renderer {
 
     // 地面
     const sx = Math.max(0, Math.floor(vx0)), sy = Math.max(0, Math.floor(vy0));
-    const sw = Math.min(this.static.width, Math.ceil(vx1)) - sx, sh = Math.min(this.static.height, Math.ceil(vy1)) - sy;
-    if (sw > 0 && sh > 0) ctx.drawImage(this.static, sx, sy, sw, sh, sx, sy, sw, sh);
+    const ss = this.ss || 1;
+    const sw = Math.min(this.world.W * TS, Math.ceil(vx1)) - sx, sh = Math.min(this.world.H * TS, Math.ceil(vy1)) - sy;
+    if (sw > 0 && sh > 0) ctx.drawImage(this.static, sx * ss, sy * ss, sw * ss, sh * ss, sx, sy, sw, sh);
 
     this.drawWater(ctx, vx0, vy0, vx1, vy1);
     this.drawZones(ctx, S);

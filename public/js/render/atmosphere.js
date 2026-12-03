@@ -184,7 +184,6 @@ export class Atmosphere {
       }
     }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = false;
   }
 
   collectLights(S, sky, minute) {

@@ -1,6 +1,7 @@
 // 每帧的物体与角色：水面、动态物件、构筑物与裂隙、异界生物、特效、喷泉、热气球、访客化身、居民
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { SPR_W, SPR_H, buildSprites } from '../sprites.js';
+import { TREE_W, TREE_H, BASE_X as TREE_BASE_X, BASE_Y as TREE_BASE_Y } from '../art/plant.js';
 import { TS, T, SCALE, h2, hexToRgb, roundRect } from './util.js';
 
 export class Objects {
@@ -32,20 +33,19 @@ export class Objects {
     const wind = S.weather === 'storm' ? 3.2 : S.weather === 'rain' ? 1.8 : 1;
     switch (o.type) {
       case 'tree': {
-        const spr = this.trees[o.kind][Math.floor(o.v * 3) % 3];
-        ctx.fillStyle = 'rgba(15,35,15,.25)';
-        ctx.beginPath(); ctx.ellipse(X + 18, Y + 28, 20, 7, 0, 0, 7); ctx.fill();
-        const bx = X + 16 - 42, by = Y + 30 - 88;
-        ctx.drawImage(spr.trunk, bx, by);
+        const set = this.trees[o.kind] || this.trees.oak;
+        const spr = set[Math.floor(o.v * set.length) % set.length];
+        ctx.fillStyle = 'rgba(15,35,15,.22)';
+        ctx.beginPath(); ctx.ellipse(X + 18, Y + 28, 22, 7, 0, 0, 7); ctx.fill();
+        const bx = X + 16 - TREE_BASE_X, by = Y + 30 - TREE_BASE_Y;
+        ctx.drawImage(spr.trunk, bx, by, TREE_W, TREE_H);
         const sway = Math.sin(t * 1.2 + o.v * 20) * 1.4 * wind + Math.sin(t * 2.7 + o.x) * 0.4 * wind;
-        ctx.drawImage(spr.canopy, bx + sway, by);
+        ctx.drawImage(spr.canopy, bx + sway, by, TREE_W, TREE_H);
         break;
       }
       case 'bush': {
         ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 26, 13, 5, 0, 0, 7); ctx.fill();
-        const cols = ['#3e7f3a', '#4f9a45', '#69b456'];
-        [[16, 16, 11], [9, 19, 7], [23, 19, 7], [16, 12, 7]].forEach(([cx, cy, r], i) => { ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.arc(X + cx, Y + cy, r, 0, 7); ctx.fill(); });
-        if (o.v > 0.5) { ctx.fillStyle = o.v > 0.75 ? '#ff6b8a' : '#fff'; for (let i = 0; i < 4; i++) ctx.fillRect(X + 8 + i * 5, Y + 12 + (i % 2) * 6, 3, 3); }
+        ctx.drawImage(this.bushes[Math.floor(o.v * 4) % 4], X, Y, TS, TS);
         break;
       }
       case 'lamp': {
@@ -243,6 +243,7 @@ export class Objects {
     const img = spr[c.dir]?.[fi] || spr.down[0];
     ctx.save();
     ctx.globalAlpha = 0.92;
+    ctx.imageSmoothingEnabled = !spr.pixel;
     const draw = () => ctx.drawImage(img, Math.round(cx - (SPR_W * SCALE) / 2), Math.round(fy - SPR_H * SCALE + 4 + float), SPR_W * SCALE, SPR_H * SCALE);
     draw();
     if (this.flashing(`creature:${c.id}`)) this.flashOver(ctx, draw);
@@ -416,7 +417,7 @@ export class Objects {
     const look = v.look || { skin: '#f7d5bd', hair: '#5a3a22', hairStyle: 'short', shirt: v.color, pants: '#4a4a5a', acc: [] };
     const k = JSON.stringify(look);
     const cache = (this.avatarSprites ||= {});
-    if (cache[v.id]?.k !== k) cache[v.id] = { k, spr: buildSprites(look) };
+    if (cache[v.id]?.k !== k) cache[v.id] = { k, spr: buildSprites(look, v.name) };
     const spr = cache[v.id].spr;
     const fi = v.moving ? [1, 0, 2, 0][Math.floor(this.time * 8) % 4] : 0;
     const img = spr[v.dir]?.[fi] || spr.down[0];

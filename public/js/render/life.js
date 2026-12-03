@@ -1,5 +1,6 @@
 // 生活系统的画面（docs/design/mmo-life.md）：采集节点、工作台、焦点圈、头顶的喊话与飘字。
 // 节点用和地图一样的 2 倍像素画（每「像素」2×2），采空时换成采过的样子。以 Renderer 的方法形式挂载（见 render.js 末尾）。
+import { buildHerb } from '../art/plant.js';
 import { TS, roundRect, reducedMotion } from './util.js';
 
 const P = 2; // 一个像素点
@@ -23,28 +24,13 @@ export class LifeLayer {
     ctx.save();
     if (empty) ctx.globalAlpha = 0.85;
     switch (n.def) {
-      case 'herb_patch': {
-        px(ctx, X + 8, Y + 22, 8, 2, 'rgba(0,0,0,.18)');
-        if (empty) { px(ctx, X + 10, Y + 18, 1, 3, '#5d7a3a'); px(ctx, X + 16, Y + 19, 1, 2, '#5d7a3a'); px(ctx, X + 20, Y + 18, 1, 3, '#5d7a3a'); break; }
-        for (const [dx, dy, c] of [[6, 14, '#3f7a3a'], [12, 10, '#4f9446'], [18, 13, '#3f7a3a'], [10, 16, '#5fae52'], [16, 16, '#5fae52']]) px(ctx, X + dx + sway, Y + dy, 4, 3, c);
-        px(ctx, X + 14 + sway, Y + 8, 2, 2, '#7cc96a');
-        px(ctx, X + 9 + sway, Y + 12, 1, 1, '#e8f4d8'); px(ctx, X + 21 + sway, Y + 14, 1, 1, '#e8f4d8');
-        break;
-      }
-      case 'flower_bed': {
-        px(ctx, X + 6, Y + 22, 10, 2, 'rgba(0,0,0,.16)');
-        for (const [dx, dy] of [[8, 16], [14, 13], [20, 16], [11, 19], [18, 20]]) px(ctx, X + dx, Y + dy + 2, 1, 3, '#4f8a3e');
-        if (empty) break;
-        for (const [dx, dy, c] of [[7, 14, '#f2d16b'], [13, 11, '#f0a3b5'], [19, 14, '#f2d16b'], [10, 17, '#f7f0e0'], [17, 18, '#f0a3b5']]) { px(ctx, X + dx + sway, Y + dy, 2, 2, c); px(ctx, X + dx + 1 + sway, Y + dy + 1, 1, 1, '#c77a2a'); }
-        break;
-      }
-      case 'ramie_field': {
-        px(ctx, X + 6, Y + 24, 10, 2, 'rgba(0,0,0,.16)');
-        for (let i = 0; i < 4; i++) {
-          const x = X + 7 + i * 5, h = empty ? 2 : 9 + (i % 2) * 2;
-          px(ctx, x + (empty ? 0 : sway), Y + 24 - h * P, 1, h, empty ? '#8a8a4a' : '#6f9a45');
-          if (!empty) { px(ctx, x - 2 + sway, Y + 24 - h * P + 4, 1, 1, '#8fbf5a'); px(ctx, x + 2 + sway, Y + 24 - h * P + 8, 1, 1, '#8fbf5a'); px(ctx, x + sway, Y + 24 - h * P - 2, 1, 1, '#c9d98a'); }
-        }
+      case 'herb_patch': case 'flower_bed': case 'ramie_field': {
+        // 种子长出来的小植物（art/plant.js），每种 3 个变体 × 有 / 采空两种状态
+        const v = ((n.x * 7 + n.y * 13) % 3) / 3 + 0.1;
+        const key = `${n.def}|${v}|${empty}`;
+        const cache = (this._herbs ||= new Map());
+        if (!cache.has(key)) cache.set(key, buildHerb(n.def, v, empty));
+        ctx.drawImage(cache.get(key), X + sway * 0.6, Y, TS, TS);
         break;
       }
       case 'deadwood': {

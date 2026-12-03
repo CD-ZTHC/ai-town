@@ -145,12 +145,12 @@ export async function ensureAvatar() {
 /** 角色卡预览：用和小镇里一样的像素精灵（正面，轻轻踏步） */
 function drawPreview(cv, look, label) {
   const g = cv.getContext('2d');
-  const spr = buildSprites(look);
+  const spr = buildSprites(look, label);
   clearInterval(cv._timer);
   let f = 0;
   const paint = () => {
     g.clearRect(0, 0, cv.width, cv.height);
-    g.imageSmoothingEnabled = false;
+    g.imageSmoothingEnabled = true;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(60, 132, 22, 7, 0, 0, 7); g.fill();
     const s = 4;
     g.drawImage(spr.down[[0, 1, 0, 2][f++ % 4]], 60 - (SPR_W * s) / 2, 134 - SPR_H * s, SPR_W * s, SPR_H * s);
