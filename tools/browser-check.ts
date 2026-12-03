@@ -148,6 +148,7 @@ const shot = async (name: string) => {
   fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(data, 'base64'));
 };
 const key = async (k: string) => {
+  if (k.length > 1) { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: k === 'Escape' ? 27 : 0 }); return; }
   for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: `Key${k.toUpperCase()}`, text: type === 'keyDown' ? k : undefined, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
 };
 await send('Runtime.enable');
@@ -207,12 +208,17 @@ await step('09-weather', async () => {
 });
 await step('10-brain', async () => { await evaluate(`document.querySelector('#weather-menu').hidden = true`); await click('#brain-btn'); await waitFor(() => evaluate(`document.querySelector('#brain-stats').textContent.length > 0`), 5000, 'AI 大脑'); });
 // 导演工具在没有生活系统的世界里照常可用（守夜人）
+// 故事面板只有云溪镇有（arcs）：生活世界里隐藏了入口，这里临时露出来检查面板本身
 await step('03-story', async () => {
-  await send('Page.navigate', { url: `${base}/w/night-watch/?mode=observe` });
-  await waitFor(() => evaluate(`Boolean(window.app?.ready && app.snap) && !document.body.classList.contains('life-world')`), 15000, '守夜人');
+  await evaluate(`document.body.classList.remove('life-world')`);
   await click('#story-chip'); await waitFor(() => modalHas(), 8000, '故事面板');
 });
-await step('04-build', async () => { await closeModal(); await click('#btn-build'); await waitFor(() => modalHas(), 8000, '建设面板'); });
+await step('04-build', async () => {
+  await closeModal();
+  await evaluate(`document.body.classList.add('life-world')`);
+  await send('Page.navigate', { url: `${base}/w/night-watch/?mode=observe` });
+  await waitFor(() => evaluate(`Boolean(window.app?.ready && app.snap) && !document.body.classList.contains('life-world')`), 15000, '守夜人');
+  await sleep(1500); await click('#btn-build'); await waitFor(() => modalHas(), 8000, '建设面板'); });
 await step('04b-decisions', async () => { await closeModal(); await click('#btn-evolve'); await waitFor(() => evaluate(`!document.querySelector('#modal').hidden && !document.querySelector('#dec-body')?.textContent.includes('正在读取')`), 8000, '决策队列'); });
 await step('06-graph', async () => { await closeModal(); await click('#btn-graph'); await waitFor(() => modalHas(4), 8000, '关系网'); });
 await step('07-event', async () => { await closeModal(); await click('#btn-event'); await waitFor(() => modalHas(), 8000, '发布事件'); });
@@ -252,6 +258,8 @@ await step('13b-life-loop', async () => {
   for (let i = 0; i < 30 && (await me()).skills.forage.rank < 1; i++) {
     const n = herbs[i % herbs.length];
     if ((await evaluate(`(app.snap.life?.stock || {})[${JSON.stringify(n.id)}] ?? 3`)) <= 0) continue;
+    const q = await me();
+    if (q.stamina < 6) { const t = q.bag.find((x: { item: string }) => x.item === 'herb_tea'); if (t) await evaluate(`app.api('/api/life/eat', { item: 'herb_tea', tier: ${t.tier} })`); else break; }
     await walk(n.x, n.y);
     await key('e');
     await sleep(1500);
@@ -260,8 +268,13 @@ await step('13b-life-loop', async () => {
   if (p.skills.forage.rank < 1) throw new Error(`采集没有升段：${JSON.stringify(p.skills.forage)}`);
   // 制作：灶台上做草药茶
   const stove = W.stations.find((x: { def: string }) => x.def === 'stove');
-  await walk(stove.x, stove.y);
-  await key('e');
+  await sleep(2500); // 等最后一次采集的动作与升段横幅走完
+  for (let k = 0; k < 3; k++) {
+    await walk(stove.x, stove.y + 1);
+    await sleep(400);
+    await key('e');
+    try { await waitFor(() => evaluate(`!document.querySelector('#life-panel').hidden`), 4000, '灶台'); break; } catch (e) { if (k === 2) throw new Error(`没打开灶台：${await evaluate(`JSON.stringify({ dialog: !document.querySelector('#dialog').hidden, act: document.querySelector('#life-act')?.textContent })`)}`); await key('Escape'); }
+  }
   await waitFor(() => evaluate(`Boolean(document.querySelector('[data-craft="herb_tea"]:not([disabled])'))`), 5000, '灶台配方');
   const tea0 = count(p.bag, 'herb_tea');
   for (let i = 0; i < 3 && count((await me()).bag, 'herb_tea') === tea0; i++) { await click('[data-craft="herb_tea"]'); await sleep(1600); }

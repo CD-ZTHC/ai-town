@@ -138,6 +138,10 @@ export function act() {
   const t = st.target;
   if (!t || (st.busy && st.busy.until > now())) return false;
   if (t.kind === 'station') { st.station = t.def; openPanel('craft'); return true; }
+  // 明摆着做不成的就不发请求：采空了、体力不够
+  const d = spec().nodes[t.def];
+  if (stockOf(st.world.nodes.find((x) => x.id === t.id)) <= 0) { UI.toast('这里采空了，等一会儿再来', 1600); return true; }
+  if (st.me && st.me.stamina < d.stamina) { UI.toast('体力不够了，吃点东西或歇一会儿', 1800); return true; }
   const ms = GATHER_MS;
   st.busy = { id: t.id, until: now() + ms, ms };
   setTimeout(async () => {

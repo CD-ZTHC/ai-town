@@ -155,12 +155,17 @@ export class LifeLayer {
     for (const s of L.says) if (s.ago < 7000 && byId[s.avatar]) latest[s.avatar] = s;
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    for (const s of Object.values(latest)) {
+    // 气泡放在名牌之上；离得近的两个人，后说的那句往上叠，不互相遮住
+    const placed = [];
+    for (const s of Object.values(latest).sort((a, b) => b.ago - a.ago)) {
       const v = byId[s.avatar];
-      const x = ox + (v.dx * TS + TS / 2) * z, y = oy + (v.dy * TS) * z - 30 * z - 8;
+      const x = ox + (v.dx * TS + TS / 2) * z;
+      let y = oy + (v.dy * TS) * z - 34 * z - 22;
       ctx.font = `${s.kind === 'feat' ? '600 ' : ''}13px "Yunxi Serif", serif`;
-      const text = s.text.length > 22 ? `${s.text.slice(0, 21)}…` : s.text;
+      const text = s.text.length > 18 ? `${s.text.slice(0, 17)}…` : s.text;
       const w = ctx.measureText(text).width + 18, h = 26;
+      for (let k = 0; k < 4 && placed.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 4 && Math.abs(b.y - y) < h + 4); k++) y -= h + 6;
+      placed.push({ x, y, w });
       ctx.globalAlpha = Math.min(1, (7000 - s.ago) / 800);
       ctx.fillStyle = s.kind === 'feat' ? '#2f261c' : '#f4ead6';
       roundRect(ctx, x - w / 2, y - h / 2, w, h, 6); ctx.fill();
