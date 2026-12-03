@@ -22,7 +22,7 @@ export interface Spot { id: string; def: string; x: number; y: number; region: s
 export interface Say { id: number; uid: string; avatar: string; name: string; text: string; at: number; kind?: 'say' | 'feat' }
 
 const REACH = 2.3; // 离节点 / 工作台多近能用（格）
-const NPC_REACH = 3.6; // 离居民多近能交易（居民会走动，放宽一点）
+const NPC_REACH = 6; // 离居民多近能交易：和对话的「站在面前」一样是 6 格（居民会走动，交易到一半不该因为 TA 挪了两步就断掉）
 const ACT_MS = 900; // 两次采集 / 制作至少隔多久（真实毫秒）
 const SAY_MAX = 30;
 const STRESS_WIN = 30_000, STRESS_MAX = 5;
@@ -385,6 +385,18 @@ export class LifeSystem {
     this.says.push({ ...s, id: ++this.sayId, at: this.now() });
     if (this.says.length > SAY_MAX) this.says.shift();
     this.rev++;
+  }
+
+  /** 招工告示（借鉴打工的告示板）：今天每位店主招的差事，所有人看到的一样 */
+  board(p: Profile | null) {
+    const spec = this.spec!;
+    const day = this.town.day;
+    return Object.entries(spec.npcs).flatMap(([npc, def]) => {
+      const job = R.jobOfDay(def.jobs, npc, day);
+      if (!job || !this.town.byId[npc]) return [];
+      return [{ npc, id: job.id, title: job.title, need: job.need, hours: job.hours, coin: R.jobCoin(spec, job, p?.favor[npc] || 0), skill: job.reward.skill || null,
+        open: R.jobOpen(job, this.town.minute), taken: Boolean(p?.job && p.job.day === day && p.job.npc === npc), done: p?.jobsDone[npc] === day }];
+    });
   }
 
   // ---------- 给前端 ----------

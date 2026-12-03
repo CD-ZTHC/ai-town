@@ -11,7 +11,7 @@ const REACH = 2.0; // 和服务器的 2.3 留一点余量
 const GATHER_MS = 900;
 
 const st = {
-  world: null, me: null, loading: null,
+  world: null, me: null, board: [], loading: null,
   target: null, busy: null, // busy：{ until, label } 正在采集 / 制作
   panel: null, // 'bag' | 'skills' | 'craft'
   station: null,
@@ -49,12 +49,14 @@ export async function load(force = false) {
     if (!d.enabled) return null;
     st.world = { spec: d.spec, nodes: d.nodes, stations: d.stations };
     if (d.me) st.me = d.me;
+    st.board = d.board || [];
     renderHud();
     return st.world;
   }).catch((e) => { st.loading = null; throw e; });
   return st.loading;
 }
-export async function refreshMe() { try { const d = await app.api('/api/life'); if (d.me) { st.me = d.me; renderHud(); renderPanel(); } } catch {} }
+export async function refreshMe() { try { const d = await app.api('/api/life'); st.board = d.board || []; if (d.me) { st.me = d.me; renderHud(); renderPanel(); } } catch {} }
+export const board = () => st.board;
 
 // ---------- 小工具 ----------
 const spec = () => st.world?.spec;
@@ -185,6 +187,7 @@ export function renderHud() {
 // ---------- 面板：行囊 / 技能 / 配方 ----------
 function openPanel(k) {
   st.panel = k;
+  if (k === 'jobs' || k === 'bag') refreshMe();
   $$('#life-dock [data-life]').forEach((b) => b.classList.toggle('on', b.dataset.life === k));
   renderPanel();
 }
@@ -210,6 +213,13 @@ function renderPanel() {
     }).join('');
     body = `<h3>📜 技能 <small>用得越多越熟练 · 满 100 升一段</small></h3><ul class="lp-skills">${rows}</ul>
       <p class="lp-stats">${esc(S.stats.stamina.name)} ${m.maxStamina} · ${esc(S.stats.craft.name)} ${m.stats.craft} · ${esc(S.stats.eye.name)} ${m.stats.eye} · 采集 ${m.totals.gathered} · 制作 ${m.totals.crafted} · 打工 ${m.totals.jobs}</p>`;
+  } else if (st.panel === 'jobs') {
+    const rows = st.board.map((j) => {
+      const need = Object.entries(j.need).map(([id, n]) => `<span class="${count(id) >= n ? 'ok' : 'no'}">${item(id).emoji}${esc(item(id).name)} ${count(id)}/${n}</span>`).join('');
+      const tag = j.done ? '<em class="jb-tag done">已完成</em>' : j.taken ? '<em class="jb-tag on">进行中</em>' : !j.open ? `<em class="jb-tag">${j.hours[0]}–${j.hours[1]} 点</em>` : '<em class="jb-tag open">招人</em>';
+      return `<li class="${j.done ? 'lock' : ''}"><img src="${UI.face(j.npc)}" alt=""><div class="jb"><div class="sk-h"><span>${esc(npcName(j.npc))} · ${esc(j.title)}</span>${tag}</div><div class="rc-in">${need}</div><small>🪙 ${j.coin}${j.skill ? ` · ${esc(spec().skills[j.skill].name)}` : ''} · 找 TA 说「打工」接下</small></div></li>`;
+    }).join('');
+    body = `<h3>📋 今日招工 <small>第 ${m.day} 天 · 每位店主每天一份，交上来的东西越好给得越多</small></h3>${rows ? `<ul class="lp-jobs">${rows}</ul>` : '<p class="lp-empty">今天没有人招工。</p>'}`;
   } else if (st.panel === 'craft') {
     const stn = S.stations[st.station];
     const sk = m.skills[stn.skill] || { rank: 0 };
@@ -342,6 +352,7 @@ async function paneClick(e) {
       if (r.job) p.job = r.job;
       pushLine(id, { from: 'npc', text: r.line, note: r.msg });
       if (r.train?.up) rankUp(r.train);
+      refreshMe();
     }
     if (r?.me) st.me = r.me;
     if (r?.msg && !b.dataset.job) UI.toast(esc(r.msg), 1600);

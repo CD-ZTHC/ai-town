@@ -189,12 +189,13 @@ await step('02-inspector', async () => {
   await waitFor(() => evaluate(`!document.querySelector('#inspector').hidden && document.querySelector('#insp-body').textContent.includes('林晓雨')`), 8000, '检查器');
   for (const tab of ['sched', 'mem', 'rel', 'diary', 'chat', 'attr']) await evaluate(`document.querySelector('#insp-body [data-t="${tab}"]')?.click()`);
 });
-await step('03-story', async () => { await click('#story-chip'); await waitFor(() => modalHas(), 8000, '故事面板'); });
-await step('04-build', async () => { await closeModal(); await click('#btn-build'); await waitFor(() => modalHas(), 8000, '建设面板'); });
-await step('04b-decisions', async () => { await closeModal(); await click('#btn-evolve'); await waitFor(() => evaluate(`!document.querySelector('#modal').hidden && !document.querySelector('#dec-body')?.textContent.includes('正在读取')`), 8000, '决策队列'); });
+// 生活世界（docs/design/mmo-life.md §6）：云溪镇隐藏导演工具（沉浸、故事、事件、建设、决策、关系网）
+await step('02b-life-world', async () => {
+  const hidden = await evaluate(`['#story-chip', '#dock [data-mode="immerse"]', '#btn-event', '#btn-build', '#btn-evolve', '#btn-graph'].filter((s) => { const el = document.querySelector(s); return el && el.offsetParent !== null; })`);
+  if (hidden.length) throw new Error(`生活世界里还看得见：${hidden.join(' ')}`);
+  if (!(await evaluate(`document.body.classList.contains('life-world') && document.querySelector('#dock-play span').textContent === '冒险'`))) throw new Error('没有进入生活世界的界面');
+}, { screenshot: false });
 await step('05-news', async () => { await closeModal(); await click('#btn-news'); await waitFor(() => modalHas(4), 8000, '日报'); });
-await step('06-graph', async () => { await closeModal(); await click('#btn-graph'); await waitFor(() => modalHas(4), 8000, '关系网'); });
-await step('07-event', async () => { await closeModal(); await click('#btn-event'); await waitFor(() => modalHas(), 8000, '发布事件'); });
 await step('08-help', async () => { await closeModal(); await click('#more-menu [data-cmd="help"]'); await waitFor(() => modalHas(), 8000, '说明'); });
 await step('09-weather', async () => {
   await closeModal();
@@ -205,8 +206,18 @@ await step('09-weather', async () => {
   if (box.top < 0 || box.bottom > box.vh || box.left < 0 || box.right > box.vw) throw new Error(`天气菜单超出屏幕：${JSON.stringify(box)}`);
 });
 await step('10-brain', async () => { await evaluate(`document.querySelector('#weather-menu').hidden = true`); await click('#brain-btn'); await waitFor(() => evaluate(`document.querySelector('#brain-stats').textContent.length > 0`), 5000, 'AI 大脑'); });
+// 导演工具在没有生活系统的世界里照常可用（守夜人）
+await step('03-story', async () => {
+  await send('Page.navigate', { url: `${base}/w/night-watch/?mode=observe` });
+  await waitFor(() => evaluate(`Boolean(window.app?.ready && app.snap) && !document.body.classList.contains('life-world')`), 15000, '守夜人');
+  await click('#story-chip'); await waitFor(() => modalHas(), 8000, '故事面板');
+});
+await step('04-build', async () => { await closeModal(); await click('#btn-build'); await waitFor(() => modalHas(), 8000, '建设面板'); });
+await step('04b-decisions', async () => { await closeModal(); await click('#btn-evolve'); await waitFor(() => evaluate(`!document.querySelector('#modal').hidden && !document.querySelector('#dec-body')?.textContent.includes('正在读取')`), 8000, '决策队列'); });
+await step('06-graph', async () => { await closeModal(); await click('#btn-graph'); await waitFor(() => modalHas(4), 8000, '关系网'); });
+await step('07-event', async () => { await closeModal(); await click('#btn-event'); await waitFor(() => modalHas(), 8000, '发布事件'); });
 await step('11-immerse', async () => {
-  await send('Page.navigate', { url: `${base}/w/yunxi/?mode=immerse` });
+  await send('Page.navigate', { url: `${base}/w/night-watch/?mode=immerse` });
   await waitFor(() => evaluate(`document.body.dataset.mode === 'immerse'`), 15000, '沉浸模式');
 }, { wait: 2500 });
 await step('12-charcard', async () => {
@@ -220,6 +231,82 @@ await step('13-play', async () => {
   await waitFor(() => evaluate(`document.body.dataset.mode === 'play'`), 10000, '游戏模式');
   await key('w');
 }, { wait: 1500 });
+// 生活循环（docs/design/mmo-life.md §4）：采集到升段 → 灶台制作 → 卖给店主 → 打工交差
+await step('13b-life-loop', async () => {
+  const L = (expr: string) => evaluate(`import('./js/life.js').then((L) => (${expr}))`);
+  const me = () => evaluate(`app.api('/api/life').then((d) => d.me)`);
+  const pos = () => evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return v && { x: v.x, y: v.y }; })()`);
+  // 白天才有人开店
+  const m0 = await evaluate(`app.snap.t % 1440`);
+  if (m0 < 8 * 60 || m0 > 15 * 60) { await evaluate(`app.api('/api/control', { skipTo: 9 * 60 }).then(() => true)`); await waitFor(async () => { const m = await evaluate(`app.snap.t % 1440`); return m >= 9 * 60 && m < 15 * 60; }, 20000, '跳到白天'); }
+  await waitFor(() => L('Boolean(L.world() && L.me())'), 10000, '生活数据');
+  const W = await L('L.world()');
+  const walk = async (x0: number, y0: number) => {
+    const [x, y] = await evaluate(`(() => { const w = app.regionWorlds.town; const ok = (x, y) => !!w.walk?.[y * w.W + x]; for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]]) if (ok(${x0} + dx, ${y0} + dy)) return [${x0} + dx, ${y0} + dy]; return [${x0}, ${y0}]; })()`);
+    await evaluate(`import('./js/localmove.js').then((M) => (M.active() ? M.goTo(${x}, ${y}) : app.api('/api/avatar/goto', { x: ${x}, y: ${y} })), true)`);
+    await waitFor(async () => { const p = await pos(); return p && Math.hypot(p.x - x, p.y - y) <= 1.4; }, 25000, `走到 ${x},${y}`);
+  };
+  const count = (bag: Array<{ item: string; n: number }>, id: string) => bag.filter((s) => s.item === id).reduce((a, s) => a + s.n, 0);
+  // 采集：草药丛轮着采，直到「采集」升到九品
+  const herbs = W.nodes.filter((n: { def: string }) => n.def === 'herb_patch');
+  for (let i = 0; i < 30 && (await me()).skills.forage.rank < 1; i++) {
+    const n = herbs[i % herbs.length];
+    if ((await evaluate(`(app.snap.life?.stock || {})[${JSON.stringify(n.id)}] ?? 3`)) <= 0) continue;
+    await walk(n.x, n.y);
+    await key('e');
+    await sleep(1500);
+  }
+  let p = await me();
+  if (p.skills.forage.rank < 1) throw new Error(`采集没有升段：${JSON.stringify(p.skills.forage)}`);
+  // 制作：灶台上做草药茶
+  const stove = W.stations.find((x: { def: string }) => x.def === 'stove');
+  await walk(stove.x, stove.y);
+  await key('e');
+  await waitFor(() => evaluate(`Boolean(document.querySelector('[data-craft="herb_tea"]:not([disabled])'))`), 5000, '灶台配方');
+  const tea0 = count(p.bag, 'herb_tea');
+  for (let i = 0; i < 3 && count((await me()).bag, 'herb_tea') === tea0; i++) { await click('[data-craft="herb_tea"]'); await sleep(1600); }
+  p = await me();
+  if (count(p.bag, 'herb_tea') <= tea0) throw new Error('草药茶没有做成');
+  await key('Escape');
+  // 卖出：找最近的醒着的林晓雨 / 周慧 / 孙婆婆，卖一杯草药茶或一株草药
+  const buyer = await evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return app.snap.agents.filter((a) => ['lin', 'zhou', 'chen'].includes(a.id) && !a.inside && a.status !== 'sleeping' && (a.region || 'town') === 'town').sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]?.id || null; })()`);
+  if (!buyer) throw new Error('附近没有醒着的店主');
+  await evaluate(`import('./js/play.js').then((m) => (m.tap(0, 0, ${JSON.stringify(buyer)}), true))`);
+  await waitFor(() => evaluate(`!document.querySelector('#dialog').hidden && !document.querySelector('#dlg-kw').hidden`), 30000, '和店主对话');
+  await click('[data-kw="shop"]');
+  await waitFor(() => evaluate(`!document.querySelector('#dlg-pane').hidden`), 5000, '交易面板');
+  await click('[data-tab="sell"]');
+  const coin0 = (await me()).coin;
+  await waitFor(() => evaluate(`Boolean(document.querySelector('#dlg-pane [data-sell]'))`), 3000, '可卖的东西');
+  await click('#dlg-pane [data-sell]');
+  await waitFor(async () => (await me()).coin > coin0, 5000, '卖出得到铜钱');
+  // 打工：在告示板上找一份采集就能交的差事，采够、接下、交差
+  await key('Escape');
+  const board = await evaluate(`app.api('/api/life').then((d) => d.board)`);
+  const EASY = ['herb', 'wildflower', 'ramie', 'wood', 'herb_tea'];
+  const job = board.find((j: { open: boolean; done: boolean; need: Record<string, number> }) => j.open && !j.done && Object.keys(j.need).every((i) => EASY.includes(i)));
+  if (!job) throw new Error(`今天没有能靠采集完成的差事：${JSON.stringify(board.map((j: { npc: string; id: string }) => j.npc + ':' + j.id))}`);
+  for (const [it, n] of Object.entries(job.need) as Array<[string, number]>) {
+    if (it === 'herb_tea') continue;
+    const def = Object.entries(W.spec.nodes).find(([, d]) => (d as { drops: Array<[string, number]> }).drops[0][0] === it)![0];
+    const nodes = W.nodes.filter((x: { def: string }) => x.def === def);
+    for (let i = 0; i < 40 && count((await me()).bag, it) < n; i++) {
+      const nd = nodes[i % nodes.length];
+      if ((await evaluate(`(app.snap.life?.stock || {})[${JSON.stringify(nd.id)}] ?? 9`)) <= 0) { await sleep(1000); continue; }
+      await walk(nd.x, nd.y); await key('e'); await sleep(1500);
+      const q = await me();
+      if (q.stamina < 6) { const t = q.bag.find((x: { item: string }) => x.item === 'herb_tea'); if (t) await evaluate(`app.api('/api/life/eat', { item: 'herb_tea', tier: ${t.tier} })`); }
+    }
+  }
+  await evaluate(`import('./js/play.js').then((m) => (m.tap(0, 0, ${JSON.stringify(job.npc)}), true))`);
+  await waitFor(() => evaluate(`!document.querySelector('#dialog').hidden && !document.querySelector('#dlg-kw').hidden`), 40000, `找${job.npc}打工`);
+  await click('[data-kw="job"]');
+  await waitFor(() => evaluate(`Boolean(document.querySelector('[data-job="take"], [data-job="turnin"]'))`), 5000, '打工面板');
+  if (await evaluate(`Boolean(document.querySelector('[data-job="take"]'))`)) { await click('[data-job="take"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-job="turnin"]'))`), 5000, '接下差事'); }
+  const c1 = (await me()).coin;
+  await click('[data-job="turnin"]');
+  await waitFor(async () => { const q = await me(); return q.totals.jobs >= 1 && q.coin > c1; }, 5000, '交差领钱');
+}, { wait: 800 });
 await step('18-little-red', async () => {
   await send('Page.navigate', { url: `${base}/w/little-red/?mode=observe` });
   await waitFor(() => evaluate(`document.querySelectorAll('#roster .rcard').length >= 5 && document.title.includes('小红帽')`), 15000, '小红帽世界');

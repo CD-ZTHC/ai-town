@@ -54,7 +54,8 @@ test('规则：好感档位影响卖价与打工报酬；每天的差事按日�
   assert.ok(R.sellPrice(spec, 'herb_tea', 3, 0) > R.sellPrice(spec, 'herb_tea', 0, 0));
   assert.ok(R.sellPrice(spec, 'herb_tea', 1, 40) > R.sellPrice(spec, 'herb_tea', 1, 0));
   const jobs = spec.npcs.lin!.jobs;
-  assert.notEqual(R.jobOfDay(jobs, 'lin', 1)!.id, R.jobOfDay(jobs, 'lin', 2)!.id);
+  assert.ok(new Set(Array.from({ length: 10 }, (_, d) => R.jobOfDay(jobs, 'lin', d + 1)!.id)).size > 1, '十天里至少换过一次');
+  assert.equal(R.jobOfDay(jobs, 'lin', 5)!.id, R.jobOfDay(jobs, 'lin', 5)!.id);
   assert.equal(R.jobOfDay([], 'lin', 1), null);
   assert.ok(R.giftFavor(spec, ['sweet'], [], 'flower_cake', 2) > R.giftFavor(spec, [], [], 'flower_cake', 2));
   assert.ok(R.giftFavor(spec, [], ['wood'], 'bowl', 3) < 0);
@@ -121,9 +122,9 @@ test('完整循环：采集 → 制作 → 卖出 → 升段 → 打工；节点
   const c1 = L.talk('u1', 'lin', 'chat');
   const c2 = L.talk('u1', 'lin', 'chat');
   assert.equal(c2.favor, c1.favor, '同一天第二次闲聊不再加好感');
-  assert.ok(L.talk('u1', 'lin', 'shop').shop!.sells.length > 0);
+  assert.ok((L.talk('u1', 'lin', 'shop') as unknown as { shop: { sells: string[] } }).shop.sells.length > 0);
   // 打工：今天的差事
-  const info = L.talk('u1', 'lin', 'job') as { job: { id: string; need: Record<string, number> } };
+  const info = L.talk('u1', 'lin', 'job') as unknown as { job: { id: string; need: Record<string, number> } };
   assert.ok(info.job);
   L.job('u1', 'lin', 'take');
   assert.throws(() => L.job('u1', 'lin', 'turnin'), /还差/);

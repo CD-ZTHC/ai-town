@@ -12,7 +12,7 @@ body.life-world .play-near { top: 106px; }
 .lh-coin b { color: var(--accent); font-variant-numeric: tabular-nums; }
 .lh-sta { position: relative; width: 132px; height: 18px; border-radius: 9px; background: rgba(255, 240, 220, 0.1); overflow: hidden; }
 .lh-sta i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #6cc4b4, #8bd28f); border-radius: 9px; transition: width 0.3s; }
-.lh-sta em { position: relative; display: block; text-align: center; font: 600 11px/18px var(--font); font-style: normal; color: #10201c; text-shadow: 0 0 3px rgba(255, 255, 255, 0.5); }
+.lh-sta em { position: relative; display: block; text-align: center; font: 600 11px/18px var(--font); font-style: normal; color: var(--text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.6); }
 .lh-job { padding: 2px 8px; border-radius: 999px; background: rgba(242, 180, 109, 0.16); color: var(--accent); font-size: 12px; }
 
 /* 采集 / 工作台的动作按钮：一张小纸签 */
@@ -68,6 +68,13 @@ body:not(.life-world) .life-dock, body:not(.life-world) .life-chat { display: no
 .sk-bar i { display: block; height: 100%; background: var(--seal); border-radius: 3px; }
 .lp-skills small { color: var(--paper-muted); font-size: 11.5px; }
 .lp-recipes li { flex-wrap: wrap; }
+.lp-jobs li { align-items: flex-start; }
+.lp-jobs img { width: 34px; height: 34px; border-radius: 3px; image-rendering: pixelated; background: #fffaf0; box-shadow: 0 0 0 1px var(--paper-line); flex: none; }
+.lp-jobs .jb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lp-jobs small { color: var(--paper-muted); font-size: 11.5px; }
+.jb-tag { font: normal 11px var(--font); padding: 1px 6px; border-radius: 3px; background: rgba(90, 64, 36, 0.1); color: var(--paper-muted); letter-spacing: 0; white-space: nowrap; }
+.jb-tag.open { background: var(--seal); color: var(--paper); }
+.jb-tag.on { background: var(--paper-ink); color: var(--paper); }
 .rc-out { display: flex; flex-direction: column; min-width: 96px; }
 .rc-out small { color: var(--seal); font-size: 11px; }
 .rc-in { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; }
@@ -119,7 +126,8 @@ body[data-mode='play']:has(#dialog:not([hidden])) .life-chat, body[data-mode='pl
   .life-dock { right: 8px; bottom: calc(150px + env(safe-area-inset-bottom)); flex-direction: column; }
   .life-dock button { width: 50px; height: 46px; }
   .life-act { bottom: calc(150px + env(safe-area-inset-bottom)); min-width: 0; max-width: calc(100vw - 90px); }
-  .life-panel { left: 8px; right: 8px; width: auto; bottom: calc(150px + env(safe-area-inset-bottom)); max-height: 52vh; }
+  .life-panel { left: 8px; right: 8px; width: auto; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 56vh; }
+  body[data-mode='play']:has(#life-panel:not([hidden])) :is(.joystick, .life-act, .life-dock, .talk-btn) { display: none; }
   .life-chat { left: 8px; bottom: auto; top: 150px; width: min(260px, 62vw); }
   .life-says { font-size: 12px; }
   body.life-world .talk-btn { bottom: calc(40px + env(safe-area-inset-bottom)); }

@@ -215,7 +215,8 @@ export class Movement {
     if (!e.sleep) {
       if (dest.indoor) a.dir = 'up';
       else a.dir = rand(this.rng, ['down', 'left', 'right', 'down']);
-      if (this.t - a.lastThoughtT > 80 && this.rng() < 0.45) this.innerThought(a);
+      // 生活世界（docs/design/mmo-life.md §7）：内心独白是给旁观者看的，间隔放宽一倍，省下的预算留给玩家的对话
+      if (this.t - a.lastThoughtT > (this.life?.enabled ? 160 : 80) && this.rng() < 0.45) this.innerThought(a);
     }
   }
 }

@@ -20,7 +20,7 @@ export function lifeRoutes(api: Hono<AppEnv>, { requireUser }: { requireUser: (c
     if (!w) return c.json({ enabled: false });
     const vid = c.get('vid');
     const p = vid && t.avatars.mine(vid) ? t.life.profile(vid, t.avatars.mine(vid)!.name) : vid && t.life.state.players[vid] ? t.life.profile(vid) : null;
-    return c.json({ enabled: true, ...w, me: p ? t.life.view(p) : null });
+    return c.json({ enabled: true, ...w, me: p ? t.life.view(p) : null, board: t.life.board(p) });
   });
   api.post('/life/gather', wrap((t, uid, b) => t.life.gather(uid, String(b.node || ''))));
   api.post('/life/craft', wrap((t, uid, b) => t.life.craft(uid, String(b.recipe || ''))));

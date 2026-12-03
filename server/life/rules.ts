@@ -91,11 +91,13 @@ export const buyPrice = (spec: LifeSpec, item: string): number => Math.ceil(spec
 export function hashStr(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  // 末尾再搅一遍：FNV 的低位只随最后一个字符变（取模 2 时会和日期的奇偶绑在一起）
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
   return h >>> 0;
 }
 /** 今天这位居民招的差事（按游戏日轮换，所有人看到的一样） */
 export function jobOfDay(jobs: JobDef[], npc: string, day: number): JobDef | null {
-  return jobs.length ? jobs[(day + hashStr(npc)) % jobs.length]! : null;
+  return jobs.length ? jobs[hashStr(`${npc}:${day}`) % jobs.length]! : null;
 }
 export const jobOpen = (job: JobDef, minute: number): boolean => { const h = minute / 60; return h >= job.hours[0] && h < job.hours[1]; };
 /** 打工报酬：好感从「熟人」起每档多 10% */
