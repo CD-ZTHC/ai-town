@@ -58,9 +58,7 @@ export function paintBuilding(g, b, out, ss = 1) {
 
   // 投影画在描边之外（直接画到底图上，软一些）
   g.save();
-  const sg = g.createLinearGradient(X, Y + h, X + w + 16, Y + h + 10);
-  sg.addColorStop(0, 'rgba(20,30,20,.28)'); sg.addColorStop(1, 'rgba(20,30,20,0)');
-  g.fillStyle = sg;
+  g.fillStyle = 'rgba(40,50,90,.22)'; // 动画背景式的平涂投影（偏冷色）
   g.beginPath(); g.moveTo(X + w, Y + 16); g.lineTo(X + w + 14, Y + 26); g.lineTo(X + w + 14, Y + h + 8); g.lineTo(X + 10, Y + h + 8); g.lineTo(X, Y + h); g.lineTo(X + w, Y + h); g.fill();
   g.restore();
 
@@ -71,7 +69,7 @@ export function paintBuilding(g, b, out, ss = 1) {
   paintBase(ctx);
   paintRoof(ctx);
   paintDecor(ctx, doorX, door);
-  outline(c, 1.1 * ss, 'rgba(42,30,24,.75)');
+  outline(c, 1.2 * ss);
   g.drawImage(c, X - padX, Y - padTop, cw, ch);
   // 招牌画在描边之后（emoji 不描边）
   paintSign(g, ctx, doorX, door);
@@ -83,9 +81,7 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
   const wallH = Y + h - wy;
   const W = ramp(R.wall);
   q.beginPath(); q.rect(X + 2, wy, w - 4, wallH);
-  const gr = q.createLinearGradient(X, wy, X + w * 0.4, Y + h);
-  gr.addColorStop(0, W.light); gr.addColorStop(0.5, W.base); gr.addColorStop(1, W.shadow);
-  q.fillStyle = gr; q.fill();
+  q.fillStyle = W.base; q.fill();
   q.save(); q.beginPath(); q.rect(X + 2, wy, w - 4, wallH); q.clip();
   if (R.material === 'stone') {
     // 不规则的石块：每行高度、每块宽度都随种子
@@ -112,10 +108,8 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
     q.fillStyle = rgba(W.deep, 0.35); for (let xx = X + 8.4; xx < X + w; xx += 7) q.fillRect(xx, wy, 0.6, wallH);
   } else {
     // 粉墙：大块的水渍与墙根的潮痕（江南白墙最有味道的地方）
-    for (let i = 0; i < 4; i++) glow(q, X + r() * w, wy + r() * wallH, 10 + r() * 16, 8 + r() * 10, 'rgba(120,125,110,1)', 0.12);
-    const gg = q.createLinearGradient(0, Y + h - 16, 0, Y + h);
-    gg.addColorStop(0, 'rgba(90,100,80,0)'); gg.addColorStop(1, 'rgba(90,100,80,.28)');
-    q.fillStyle = gg; q.fillRect(X, Y + h - 16, w, 16);
+    // 粉墙：平涂，墙根一道浅浅的潮痕
+    q.fillStyle = 'rgba(110,120,100,.16)'; q.fillRect(X, Y + h - 7, w, 7);
   }
   if (R.material === 'timber') {
     // 木构架：墙角立柱、腰梁、斜撑
@@ -133,9 +127,7 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
     q.beginPath(); q.rect(X + 2, wy, w - 4, 4); shadeFill(q, R.trim, [X, wy, X + w, wy + 4]);
   }
   // 右侧背光
-  const sh = q.createLinearGradient(X + w - 20, 0, X + w, 0);
-  sh.addColorStop(0, 'rgba(30,20,40,0)'); sh.addColorStop(1, 'rgba(30,20,40,.16)');
-  q.fillStyle = sh; q.fillRect(X + w - 20, wy, 20, wallH);
+  q.fillStyle = 'rgba(70,50,110,.16)'; q.fillRect(X + w - 14, wy, 14, wallH); // 右侧背光：硬边
   q.restore();
   if (R.columns) {
     for (let i = 0; i < 5; i++) {
@@ -179,11 +171,10 @@ function paintWindows(ctx, doorX) {
     shadeFill(q, R.trim, [x, y, x + winW, y + winH]);
     pane();
     const lattice = R.window === 'lattice' || R.window === 'round';
-    const gr = q.createLinearGradient(x, y, x + winW, y + winH);
-    if (lattice) { gr.addColorStop(0, '#f6ead0'); gr.addColorStop(1, '#d9c39a'); } // 窗纸
-    else { gr.addColorStop(0, '#cfeaf7'); gr.addColorStop(1, '#6f9fc4'); }
-    q.fillStyle = gr; q.fill();
+    q.fillStyle = lattice ? '#f4e7c9' : '#a8d6ef'; q.fill(); // 窗纸 / 玻璃
     q.save(); pane(); q.clip();
+    q.fillStyle = lattice ? '#dcc59a' : '#6f9fc8'; q.beginPath(); q.moveTo(x + winW, y + winH * 0.2); q.lineTo(x + winW, y + winH); q.lineTo(x + winW * 0.15, y + winH); q.fill();
+    if (!lattice) { q.fillStyle = 'rgba(255,255,255,.7)'; q.beginPath(); q.moveTo(x + winW * 0.15, y); q.lineTo(x + winW * 0.42, y); q.lineTo(x, y + winH * 0.5); q.lineTo(x, y + winH * 0.2); q.fill(); }
     if (lattice) {
       // 花格：横竖细木条 + 中间一个方框
       q.strokeStyle = T.base; q.lineWidth = 1;
@@ -292,17 +283,17 @@ function paintRoof(ctx) {
   // 檐下的阴影
   q.fillStyle = rgba(C.deep, 0.55); q.fillRect(X + 2, eaveY - 2, w - 4, 6);
   roofOutline(q, kind, X, Y, w, roofH);
-  const gr = q.createLinearGradient(0, top, 0, eaveY);
-  gr.addColorStop(0, C.light); gr.addColorStop(0.55, C.base); gr.addColorStop(1, C.shadow);
-  q.fillStyle = gr; q.fill();
+  q.fillStyle = C.base; q.fill();
   q.save(); roofOutline(q, kind, X, Y, w, roofH); q.clip();
+  // 赛璐璐：屋檐一侧一块硬边暗部，屋脊一侧一窄条亮色
+  q.fillStyle = C.shadow; q.fillRect(X - 20, top + roofH * 0.66, w + 40, roofH);
+  q.fillStyle = rgba(C.light, 0.85); q.fillRect(X - 20, top - 20, w + 40, 20 + roofH * 0.14);
   if (kind === 'eave' || kind === 'gable' || kind === 'hip') {
     if (kind === 'eave') {
       // 筒瓦：竖向的一垄垄瓦，左亮右暗；檐口一排圆瓦当
       for (let xx = X - 14, i = 0; xx < X + w + 14; xx += 5.5, i++) {
-        const lg = q.createLinearGradient(xx, 0, xx + 5.5, 0);
-        lg.addColorStop(0, rgba(C.glint, 0.35)); lg.addColorStop(0.5, rgba(C.base, 0)); lg.addColorStop(1, rgba(C.deep, 0.45));
-        q.fillStyle = lg; q.fillRect(xx, top, 5.5, roofH + 4);
+        q.fillStyle = rgba(C.glint, 0.3); q.fillRect(xx, top, 1.4, roofH + 4);
+        q.fillStyle = rgba(C.deep, 0.35); q.fillRect(xx + 3.8, top, 1.7, roofH + 4);
       }
       for (let yy = top + 12; yy < eaveY; yy += 9) { q.fillStyle = rgba(C.deep, 0.18); q.fillRect(X - 14, yy, w + 28, 1); }
     } else {
@@ -327,9 +318,7 @@ function paintRoof(ctx) {
     for (let yy = top - 18; yy < eaveY; yy += 6) { q.fillStyle = rgba(C.deep, 0.25); q.fillRect(X - 8, yy + 4, w + 16, 1); }
   }
   // 左亮右暗的一层整体光
-  const lg = q.createLinearGradient(X, 0, X + w, 0);
-  lg.addColorStop(0, 'rgba(255,250,235,.14)'); lg.addColorStop(0.6, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(20,10,30,.2)');
-  q.fillStyle = lg; q.fillRect(X - 20, top - 20, w + 40, roofH + 24);
+  q.fillStyle = 'rgba(60,40,100,.13)'; q.fillRect(X + w - 16, top - 20, 40, roofH + 24);
   q.restore();
   // 屋脊
   if (kind === 'eave') {

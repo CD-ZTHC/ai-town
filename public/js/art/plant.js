@@ -1,7 +1,8 @@
-// 植物：种子驱动的分枝生长（L-system 式的递归分叉 + 管道模型的枝粗），叶子是一团团「叶簇」，
-// 用三层上色（暗部垫底 → 中间色 → 受光面亮色）再点上叶片笔触，像水彩里一笔笔点出来的树冠。
+// 植物：种子驱动的分枝生长（L-system 式的递归分叉 + 管道模型的枝粗），叶子是一团团「叶簇」。
+// 画法是日式动画背景（洛奇提尔科内尔那种圆滚滚的树）：叶簇是带扇贝边的色块，
+// 暗部 → 中间色 → 亮部三层平涂、硬边，不点杂乱的笔触；线条是同色系深色。
 import { rng } from './rng.js';
-import { ramp, tone, rgba, jitter } from './color.js';
+import { ramp, tone, rgba, jitter, mixHex } from './color.js';
 import { makeCanvas, shadeFill, outline, ellipsePath } from './paint.js';
 import { TREE_SPECIES } from './catalog.js';
 
@@ -49,46 +50,55 @@ function drawSegs(g, segs, bark) {
     g.lineTo(s.ex - nx * s.w1 / 2, s.ey - ny * s.w1 / 2);
     g.quadraticCurveTo(s.cx - nx * (s.w0 + s.w1) / 4, s.cy - ny * (s.w0 + s.w1) / 4, s.x - nx * s.w0 / 2, s.y - ny * s.w0 / 2);
     g.closePath();
-    const gr = g.createLinearGradient(s.x - s.w0, 0, s.x + s.w0, 0);
-    gr.addColorStop(0, R.light); gr.addColorStop(0.45, R.base); gr.addColorStop(1, R.deep);
-    g.fillStyle = gr; g.fill();
+    g.fillStyle = R.shadow; g.fill();
+    // 受光的左半边：同一段枝、右边线往里收（赛璐璐的硬边明暗）
+    g.beginPath();
+    g.moveTo(s.x + nx * s.w0 / 2, s.y + ny * s.w0 / 2);
+    g.quadraticCurveTo(s.cx + nx * (s.w0 + s.w1) / 4, s.cy + ny * (s.w0 + s.w1) / 4, s.ex + nx * s.w1 / 2, s.ey + ny * s.w1 / 2);
+    g.lineTo(s.ex - nx * s.w1 * 0.05, s.ey - ny * s.w1 * 0.05);
+    g.quadraticCurveTo(s.cx - nx * (s.w0 + s.w1) * 0.02, s.cy - ny * (s.w0 + s.w1) * 0.02, s.x - nx * s.w0 * 0.1, s.y - ny * s.w0 * 0.1);
+    g.closePath();
+    g.fillStyle = R.base; g.fill();
   }
 }
 
 /** 一团叶簇：若干个重叠的圆（puff），返回圆心列表 */
 function cluster(r, x, y, rad) {
-  const puffs = [[x, y, rad * 0.75]];
-  const n = 5 + Math.floor(r() * 4);
+  // 少而大的叶团（动画背景里圆滚滚的树冠），不是一堆碎泡泡
+  const puffs = [[x, y, rad * 0.82]];
+  const n = 3 + Math.floor(r() * 3);
   for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, d = rad * (0.35 + r() * 0.45);
-    puffs.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, rad * (0.38 + r() * 0.3)]);
+    const a = (i / n) * Math.PI * 2 + r() * 0.8, d = rad * (0.4 + r() * 0.3);
+    puffs.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, rad * (0.5 + r() * 0.22)]);
   }
   return puffs;
 }
 
-/** 叶簇上色：暗部垫底 → 中间色往左上挪 → 亮部 → 笔触（叶片）与花、果 */
+/** 叶簇上色：暗部垫底 → 中间色往左上挪 → 亮部扇贝边 → 几笔叶簇的分界线（都是硬边平涂） */
 function paintFoliage(g, r, puffs, sp, box) {
   const leaf = jitter(sp.leaf, (r() - 0.5) * 10, (r() - 0.5) * 0.05);
   const L = ramp(leaf);
   const [x0, y0, x1, y1] = box;
-  const fillPuffs = (dx, dy, k, color) => { g.fillStyle = color; g.beginPath(); for (const [x, y, rr] of puffs) { g.moveTo(x + dx + rr * k, y + dy); g.arc(x + dx, y + dy, rr * k, 0, Math.PI * 2); } g.fill(); };
-  fillPuffs(0.8, 1.6, 1.0, L.deep);
-  fillPuffs(0, 0, 0.92, L.shadow);
-  // 中间色：只画在偏左上的圆上
-  const lit = puffs.filter(([x, y]) => (x - x0) / (x1 - x0) * 0.6 + (y - y0) / (y1 - y0) < 0.95);
-  g.fillStyle = L.base; g.beginPath(); for (const [x, y, rr] of lit) { g.moveTo(x - rr * 0.18 + rr * 0.78, y - rr * 0.22); g.arc(x - rr * 0.18, y - rr * 0.22, rr * 0.78, 0, Math.PI * 2); } g.fill();
-  const top = lit.filter(([x, y]) => (x - x0) / (x1 - x0) * 0.6 + (y - y0) / (y1 - y0) < 0.6);
-  g.fillStyle = L.light; g.beginPath(); for (const [x, y, rr] of top) { g.moveTo(x - rr * 0.32 + rr * 0.48, y - rr * 0.4); g.arc(x - rr * 0.32, y - rr * 0.4, rr * 0.48, 0, Math.PI * 2); } g.fill();
-  // 叶片笔触
+  const litOf = (x, y) => ((x - x0) / (x1 - x0)) * 0.6 + (y - y0) / (y1 - y0);
+  const fillPuffs = (list, dx, dy, k, color) => { g.fillStyle = color; g.beginPath(); for (const [x, y, rr] of list) { g.moveTo(x + dx * rr + rr * k, y + dy * rr); g.arc(x + dx * rr, y + dy * rr, rr * k, 0, Math.PI * 2); } g.fill(); };
+  fillPuffs(puffs, 0.06, 0.12, 1.0, mixHex(L.deep, '#2a3a5a', 0.15));
+  fillPuffs(puffs, 0, 0, 0.94, L.shadow);
+  const lit = puffs.filter(([x, y]) => litOf(x, y) < 1.0);
+  fillPuffs(lit, -0.16, -0.2, 0.8, L.base);
+  const top = lit.filter(([x, y]) => litOf(x, y) < 0.62);
+  fillPuffs(top, -0.3, -0.38, 0.5, L.light);
+  // 叶簇的分界：每团叶子下沿一笔弧线（动画背景里常见的简写）
+  g.strokeStyle = rgba(L.deep, 0.55); g.lineWidth = 0.7; g.lineCap = 'round';
   for (const [x, y, rr] of puffs) {
-    const n = Math.round(rr * 0.9);
-    for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, d = rr * Math.sqrt(r()) * 0.85;
-      const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-      const litK = (px - x0) / (x1 - x0) * 0.6 + (py - y0) / (y1 - y0);
-      g.fillStyle = litK < 0.55 ? rgba(L.glint, 0.75) : litK < 0.95 ? rgba(L.light, 0.55) : rgba(L.deep, 0.5);
-      ellipsePath(g, px, py, 1.5, 0.8, r() * Math.PI); g.fill();
-    }
+    if (r() < 0.45) continue;
+    g.beginPath(); g.arc(x - rr * 0.1, y - rr * 0.15, rr * 0.62, Math.PI * 0.2, Math.PI * 0.75); g.stroke();
+  }
+  // 少量小高光叶（亮部里几片尖叶）
+  g.fillStyle = rgba(L.glint, 0.85);
+  for (const [x, y, rr] of top) {
+    if (r() < 0.5) continue;
+    const px = x - rr * 0.45, py = y - rr * 0.5;
+    g.beginPath(); g.moveTo(px - 1.6, py + 0.6); g.quadraticCurveTo(px, py - 1.2, px + 1.6, py + 0.2); g.quadraticCurveTo(px, py - 0.1, px - 1.6, py + 0.6); g.fill();
   }
   if (sp.bloom) {
     const B = ramp(sp.bloom);
@@ -97,6 +107,7 @@ function paintFoliage(g, r, puffs, sp, box) {
       const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
       const litK = (px - x0) / (x1 - x0) * 0.6 + (py - y0) / (y1 - y0);
       g.fillStyle = litK < 0.7 ? B.glint : litK < 1 ? B.light : B.base;
+      if (i > rr * 0.6) continue; // 花比以前少、更干净
       ellipsePath(g, px, py, 1.4, 1.2); g.fill();
     }
   }
@@ -120,16 +131,14 @@ function drawPine(g, r, sp, k) {
     for (let j = 0; j <= teeth; j++) { const u = j / teeth; edge.push([BASE_X - half + u * half * 2, y1 + (j % 2 ? 2.5 : -1) + Math.sin(u * Math.PI) * 2.5]); }
     const path = () => { g.beginPath(); g.moveTo(BASE_X + (r() - 0.5), y0 - 3); for (const p of edge.slice().reverse()) g.lineTo(p[0], p[1]); g.closePath(); };
     path();
-    const gr = g.createLinearGradient(BASE_X - half, y0, BASE_X + half * 0.8, y1);
-    gr.addColorStop(0, L.light); gr.addColorStop(0.45, L.base); gr.addColorStop(1, L.deep);
-    g.fillStyle = gr; g.fill();
+    g.fillStyle = L.shadow; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = L.base; g.beginPath(); g.moveTo(BASE_X - half - 2, y0 - 4); g.lineTo(BASE_X + half * 0.25, y0 - 4); g.lineTo(BASE_X - half * 0.1, y1 + 4); g.lineTo(BASE_X - half - 2, y1 + 4); g.fill();
+    g.fillStyle = L.light; g.beginPath(); g.moveTo(BASE_X - half - 2, y0 - 4); g.lineTo(BASE_X - half * 0.1, y0 - 4); g.lineTo(BASE_X - half * 0.55, y1 - 2); g.lineTo(BASE_X - half - 2, y1 - 2); g.fill();
+    g.restore();
     // 下沿的暗边 + 针叶笔触
     g.strokeStyle = rgba(L.deep, 0.6); g.lineWidth = 1.2; g.beginPath(); for (const [j, p] of edge.entries()) j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); g.stroke();
-    for (let j = 0; j < 8 + i * 3; j++) {
-      const u = r(), x = BASE_X - half * 0.9 + u * half * 1.8, y = y0 + (y1 - y0) * (0.4 + r() * 0.55);
-      g.strokeStyle = u < 0.45 ? rgba(L.glint, 0.6) : rgba(L.deep, 0.45); g.lineWidth = 0.8;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (u - 0.5) * 4, y + 2.5); g.stroke();
-    }
+
   }
 }
 
@@ -165,8 +174,8 @@ export function buildTree(kind, v = 0) {
       }
     }
   }
-  outline(trunk, RES * 0.55, 'rgba(36,26,22,0.55)');
-  outline(canopy, RES * 0.55, 'rgba(24,38,26,0.55)');
+  outline(trunk, RES * 0.6);
+  outline(canopy, RES * 0.6);
   return { trunk, canopy, res: RES };
 }
 
@@ -179,7 +188,7 @@ export function buildBush(v = 0) {
   const puffs = cluster(r, 16, 18, 10);
   const sp = { leaf: r() < 0.5 ? '#4f8f44' : '#5d9a4a', bloom: v > 0.75 ? '#f58fa8' : v > 0.5 ? '#f8f4ea' : null };
   paintFoliage(g, r, puffs.map(([x, y, rr]) => [x, Math.min(y, 22), rr]), sp, [4, 6, 28, 30]);
-  outline(c, RES * 0.7, 'rgba(24,38,26,0.5)');
+  outline(c, RES * 0.75);
   return c;
 }
 
@@ -223,6 +232,6 @@ export function buildHerb(def, v = 0, empty = false) {
       for (let j = 0; j < 3; j++) { const y = 25 - h * (0.35 + j * 0.25); leaf(x, y, -Math.PI / 2 + (j % 2 ? 0.9 : -0.9), 4.5 - j * 0.8, 1.6, '#7fae55'); }
     }
   }
-  outline(c, 1.4, 'rgba(30,40,24,0.55)');
+  outline(c, 1.4);
   return c;
 }

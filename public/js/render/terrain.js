@@ -4,6 +4,7 @@ import { shade } from '../sprites.js';
 import { buildTree, buildBush } from '../art/plant.js';
 import { TREE_SPECIES } from '../art/catalog.js';
 import { paintBuilding } from '../art/building.js';
+import * as P from '../art/props.js';
 import { TS, T, h2, vnoise, mix, clamp01, roundRect } from './util.js';
 
 // 默认色板偏灰绿、偏柔（江南水乡的雨后草地，而不是荧光绿），湖水带一点青
@@ -178,7 +179,9 @@ export class Terrain {
       const wx = px * k, wy = py * k;
       let a, b, n;
       if (t === T.WATER || t === T.DEEP) { [a, b] = t === T.DEEP ? DEEP : WATER; n = vnoise(wx / 90, wy / 90, 3) * 0.8 + vnoise(wx / 23, wy / 23, 5) * 0.2; }
-      else { [a, b] = pal(this.grassPal(x, y)); n = vnoise(wx / 150, wy / 150) * 0.7 + vnoise(wx / 37, wy / 37, 2) * 0.3 + (h2(px, py) - 0.5) * 0.12; }
+      else { [a, b] = pal(this.grassPal(x, y)); n = vnoise(wx / 150, wy / 150) * 0.7 + vnoise(wx / 37, wy / 37, 2) * 0.3; }
+      // 动画背景式的色块：把连续的明暗压成三档（暗 / 中 / 亮），边缘由放大时的平滑柔一点
+      n = n < 0.4 ? 0.1 : n < 0.62 ? 0.5 : 0.92;
       const i = (py * wc.width + px) * 4;
       for (let j = 0; j < 3; j++) d[i + j] = a[j] + (b[j] - a[j]) * clamp01(n);
       d[i + 3] = 255;
@@ -282,93 +285,15 @@ export class Terrain {
     }
   }
 
-  drawFence(g, o, X, Y) {
-    // 木栅栏：圆头立柱 + 两道横木，左亮右暗
-    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(X, Y + 25, TS, 3);
-    const rail = g.createLinearGradient(0, Y + 10, 0, Y + 22); rail.addColorStop(0, '#a77d52'); rail.addColorStop(1, '#6e4c2e');
-    g.fillStyle = rail;
-    if (o.dir === 'h') { roundRect(g, X, Y + 10, TS, 4, 1.5); g.fill(); roundRect(g, X, Y + 18, TS, 4, 1.5); g.fill(); }
-    else { roundRect(g, X + 13, Y, 6, TS, 2); g.fill(); }
-    const post = g.createLinearGradient(X + 12, 0, X + 20, 0); post.addColorStop(0, '#c9a072'); post.addColorStop(0.5, '#a57b50'); post.addColorStop(1, '#6e4c2e');
-    g.fillStyle = post; g.beginPath(); g.moveTo(X + 12, Y + 26); g.lineTo(X + 12, Y + 7); g.quadraticCurveTo(X + 16, Y + 2, X + 20, Y + 7); g.lineTo(X + 20, Y + 26); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(50,30,20,.5)'; g.lineWidth = 0.8; g.stroke();
-  }
-
-  drawCrop(g, o, X, Y) {
-    for (let i = 0; i < 3; i++) {
-      const cx = X + 5 + i * 10, cy = Y + 16;
-      if (o.kind === 'melon') {
-        g.fillStyle = '#3c7a2e'; g.fillRect(cx - 4, cy - 6, 8, 3);
-        g.fillStyle = '#2f6d2f'; g.beginPath(); g.ellipse(cx, cy + 2, 5, 4, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#5aa84a'; g.fillRect(cx - 3, cy, 1, 5); g.fillRect(cx, cy - 1, 1, 6); g.fillRect(cx + 3, cy, 1, 5);
-      } else {
-        g.fillStyle = '#4f9a3c'; g.fillRect(cx - 1, cy - 6, 2, 8);
-        g.fillStyle = '#6fc24f'; g.fillRect(cx - 4, cy - 3, 3, 2); g.fillRect(cx + 1, cy - 5, 3, 2);
-        if (h2(i, o.x, o.y) > 0.5) { g.fillStyle = '#e04a3a'; g.fillRect(cx - 1, cy + 1, 3, 3); }
-      }
-    }
-  }
-
-  drawBench(g, X, Y) {
-    g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(X + 17, Y + 24, 15, 3.5, 0, 0, 7); g.fill();
-    g.fillStyle = '#3e3a40'; g.fillRect(X + 4, Y + 15, 3, 9); g.fillRect(X + 25, Y + 15, 3, 9);
-    const seat = g.createLinearGradient(0, Y + 12, 0, Y + 19); seat.addColorStop(0, '#d29a66'); seat.addColorStop(1, '#8a5a32');
-    g.fillStyle = seat; roundRect(g, X + 2, Y + 12.5, 28, 5.5, 2); g.fill();
-    const back = g.createLinearGradient(0, Y + 5, 0, Y + 10); back.addColorStop(0, '#c08a58'); back.addColorStop(1, '#7e5230');
-    g.fillStyle = back; roundRect(g, X + 2, Y + 5.5, 28, 4.5, 2); g.fill();
-    g.strokeStyle = 'rgba(60,35,20,.45)'; g.lineWidth = 0.8; roundRect(g, X + 2, Y + 12.5, 28, 5.5, 2); g.stroke(); roundRect(g, X + 2, Y + 5.5, 28, 4.5, 2); g.stroke();
-  }
-
-  drawRock(g, o, X, Y) {
-    // 圆润的石头：顶光径向渐变 + 一道高光 + 底部苔痕
-    const r = 5 + o.v * 5, cx = X + 16, cy = Y + 18;
-    g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(cx + 1.5, cy + r * 0.55, r + 2.5, r * 0.45, 0, 0, 7); g.fill();
-    const rg = g.createRadialGradient(cx - r * 0.4, cy - r * 0.5, 1, cx, cy, r * 1.2);
-    rg.addColorStop(0, '#d4d8dc'); rg.addColorStop(0.6, '#9aa0a8'); rg.addColorStop(1, '#6a6f78');
-    g.fillStyle = rg; g.beginPath(); g.ellipse(cx, cy, r, r * 0.75, 0, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(40,40,50,.45)'; g.lineWidth = 0.8; g.stroke();
-    g.fillStyle = 'rgba(90,140,70,.45)'; g.beginPath(); g.ellipse(cx + r * 0.2, cy + r * 0.5, r * 0.6, r * 0.18, 0, 0, 7); g.fill();
-  }
-
-  drawStage(g, o, X, Y) {
-    const w = o.w * TS, h = o.h * TS;
-    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(X + 4, Y + 6, w, h);
-    g.fillStyle = '#7a4f2e'; g.fillRect(X, Y + h - 8, w, 8);
-    for (let i = 0; i < w; i += 8) { g.fillStyle = i % 16 ? '#c08a55' : '#b37d4a'; g.fillRect(X + i, Y, 7, h - 8); }
-    g.fillStyle = '#d9a46a'; g.fillRect(X, Y, w, 2);
-    // 彩旗
-    const cols = ['#ff6b6b', '#ffd166', '#4ecdc4', '#a78bfa', '#ff9f68'];
-    g.strokeStyle = '#5a4030'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(X, Y + 2); g.quadraticCurveTo(X + w / 2, Y + 14, X + w, Y + 2); g.stroke();
-    for (let i = 1; i < 12; i++) {
-      const t = i / 12, fx = X + w * t, fy = Y + 2 + Math.sin(t * Math.PI) * 6;
-      g.fillStyle = cols[i % cols.length];
-      g.beginPath(); g.moveTo(fx - 4, fy); g.lineTo(fx + 4, fy); g.lineTo(fx, fy + 7); g.fill();
-    }
-  }
-
-  drawHay(g, X, Y) {
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(X + 17, Y + 26, 15, 5, 0, 0, 7); g.fill();
-    g.fillStyle = '#d9b44a'; g.beginPath(); g.ellipse(X + 16, Y + 18, 14, 11, 0, 0, 7); g.fill();
-    g.fillStyle = '#e9cb6a'; for (let i = 0; i < 8; i++) g.fillRect(X + 5 + i * 3, Y + 10 + (i % 3) * 3, 2, 8);
-    g.fillStyle = '#b58f2f'; g.fillRect(X + 3, Y + 18, 26, 2);
-  }
-
-  drawAnvil(g, X, Y) {
-    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(X + 6, Y + 24, 22, 4);
-    g.fillStyle = '#6a4a30'; g.fillRect(X + 9, Y + 16, 14, 10);
-    g.fillStyle = '#4a4e57'; g.fillRect(X + 5, Y + 9, 22, 7); g.fillRect(X + 11, Y + 15, 10, 4);
-    g.fillStyle = '#6f7582'; g.fillRect(X + 5, Y + 9, 22, 2);
-  }
-
-  drawWoodpile(g, X, Y) {
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) {
-      const cx = X + 8 + i * 9 + r * 4.5, cy = Y + 24 - r * 7;
-      g.fillStyle = '#8a5a30'; g.beginPath(); g.arc(cx, cy, 4.5, 0, 7); g.fill();
-      g.fillStyle = '#d9b27a'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill();
-      g.fillStyle = '#b48650'; g.fillRect(cx - 1, cy - 1, 2, 2);
-    }
-  }
+  // 静态道具：art/props.js 里按 key 缓存的赛璐璐小图
+  drawFence(g, o, X, Y) { P.stampProp(g, P.fence(o.dir === 'h' ? 'h' : 'v'), X, Y); }
+  drawCrop(g, o, X, Y) { P.stampProp(g, P.crop(o.kind === 'melon' ? 'melon' : 'veg', Math.floor(h2(o.x, o.y, 7) * 8)), X, Y); }
+  drawBench(g, X, Y) { P.stampProp(g, P.bench(), X, Y); }
+  drawRock(g, o, X, Y) { P.stampProp(g, P.rock(o.v || 0), X, Y); }
+  drawStage(g, o, X, Y) { P.stampProp(g, P.stage(o.w * TS, o.h * TS), X, Y); }
+  drawHay(g, X, Y) { P.stampProp(g, P.hay(), X, Y); }
+  drawAnvil(g, X, Y) { P.stampProp(g, P.anvil(), X, Y); }
+  drawWoodpile(g, X, Y) { P.stampProp(g, P.woodpile(), X, Y); }
 
   /**
    * 建筑：按形状文法拼出来（art/building.js）。云溪镇的建筑按类型取风格；世界包里的建筑带 style（多世界设计 §3.2）：
