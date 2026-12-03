@@ -69,15 +69,23 @@ const SPEED_SLACK = 1.2; // 上报的速度允许超出这么多（网络抖动�
 const STRIKE_MAX = 10; // 一分钟内被拒绝这么多次：退回由服务器决定位置
 const REGEN = 8; // 不在战斗里时每真实秒回多少血
 /** 旅人可选的发型、发色、肤色（白名单，前端角色卡与之一致） */
-export const HAIR_STYLES = ['short', 'long', 'bun', 'spiky', 'messy', 'braid'];
+export const HAIR_STYLES = ['short', 'long', 'bob', 'ponytail', 'twin', 'bun', 'braid', 'messy', 'spiky', 'buzz'];
+/** 捏人的其余部件（与 public/js/art/catalog.js 一致）：眼型、衣着款式、体型；不传就由种子决定 */
+export const EYE_STYLES = ['round', 'almond', 'bright', 'sleepy', 'smile'];
+export const OUTFITS = ['tunic', 'robe', 'dress', 'vest', 'jacket'];
+export const AV_BUILDS = ['normal', 'tall', 'short', 'stout'];
 export const HAIR_COLORS = ['#2b1d14', '#5a3a22', '#8a5a2b', '#d9b26a', '#c8c8c8', '#7a2e2e'];
 export const SKINS = ['#f7d5bd', '#eec39a', '#d9a88a', '#b98c66', '#8d5f43'];
-export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[] }
+export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[]; eyes?: string; outfit?: string; build?: string }
 const PANTS: Record<string, string> = { '#e57373': '#5a4a6a', '#64b5f6': '#3e4a5e', '#81c784': '#4a5a3a', '#ffb74d': '#5a4632', '#ba68c8': '#4a3a5a', '#4db6ac': '#3a4f4c', '#f06292': '#5a3a4a', '#a1887f': '#4a3e38' };
 /** 角色卡给的形象：不在白名单里的值用默认值（旧客户端只传颜色时也一样） */
 export function avatarLook(color: string, raw: Partial<AvatarLook> | null | undefined): AvatarLook {
   const pick = (list: string[], v: unknown, d: string) => (list.includes(v as string) ? (v as string) : d);
-  return { skin: pick(SKINS, raw?.skin, SKINS[0]!), hair: pick(HAIR_COLORS, raw?.hair, HAIR_COLORS[1]!), hairStyle: pick(HAIR_STYLES, raw?.hairStyle, 'short'), shirt: color, pants: PANTS[color] || '#4a4a5a', acc: [] };
+  const opt = (k: 'eyes' | 'outfit' | 'build', list: string[]) => (list.includes(raw?.[k] as string) ? { [k]: raw![k] as string } : {});
+  return {
+    skin: pick(SKINS, raw?.skin, SKINS[0]!), hair: pick(HAIR_COLORS, raw?.hair, HAIR_COLORS[1]!), hairStyle: pick(HAIR_STYLES, raw?.hairStyle, 'short'), shirt: color, pants: PANTS[color] || '#4a4a5a', acc: [],
+    ...opt('eyes', EYE_STYLES), ...opt('outfit', OUTFITS), ...opt('build', AV_BUILDS),
+  };
 }
 const COLORS = ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4db6ac', '#f06292', '#a1887f'];
 const err = (status: number, message: string): Error & { status: number } => Object.assign(new Error(message), { status });

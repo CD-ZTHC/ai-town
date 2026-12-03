@@ -49,8 +49,11 @@ export interface Look {
   shirt: string;
   pants: string;
   acc?: string[];
-  /** 体型：高 / 矮 / 壮（缺省为普通），只影响像素小人的轮廓 */
+  /** 体型：高 / 矮 / 壮（缺省为普通），只影响小人的轮廓 */
   build?: 'tall' | 'short' | 'stout';
+  /** 捏人部件（public/js/art/catalog.js）：眼型、衣着款式；缺省时前端按居民 id 作种子挑 */
+  eyes?: string;
+  outfit?: string;
 }
 
 export interface ScheduleEntry {

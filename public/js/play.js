@@ -1,6 +1,7 @@
 // 🎮 游戏模式：以旅人化身在小镇里走动，走到居民身边和 TA 面对面聊天
 import { TS } from './render.js';
 import { buildSprites, SPR_W, SPR_H } from './sprites.js';
+import { HAIR_STYLES, EYE_STYLES, OUTFITS, BUILDS } from './art/catalog.js';
 import * as Local from './localmove.js';
 import * as Realtime from './realtime.js';
 import * as UI from './ui.js';
@@ -19,13 +20,17 @@ const LEAVE_R = 5; // 走开多远自动结束对话（服务端认定「站在�
 const EAR_R = 6; // 旁听范围
 const DIRS = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const AV_COLORS = ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4db6ac', '#f06292', '#a1887f'];
-// 旅人的像素形象（与服务器 avatars.ts 的白名单一致）
-const AV_STYLES = [['short', '短发'], ['long', '长发'], ['bun', '盘发'], ['spiky', '刺头'], ['messy', '乱发'], ['braid', '麻花辫']];
+// 旅人的捏人选项（与服务器 avatars.ts 的白名单一致；名字来自 art/catalog.js）
+const AV_STYLES = Object.entries(HAIR_STYLES);
+const AV_PARTS = [['eyes', '眼睛', Object.entries(EYE_STYLES)], ['outfit', '衣着', Object.entries(OUTFITS)], ['build', '体型', Object.entries(BUILDS)]];
 const AV_HAIRS = ['#2b1d14', '#5a3a22', '#8a5a2b', '#d9b26a', '#c8c8c8', '#7a2e2e'];
 const AV_SKINS = ['#f7d5bd', '#eec39a', '#d9a88a', '#b98c66', '#8d5f43'];
 const AV_PANTS = { '#e57373': '#5a4a6a', '#64b5f6': '#3e4a5e', '#81c784': '#4a5a3a', '#ffb74d': '#5a4632', '#ba68c8': '#4a3a5a', '#4db6ac': '#3a4f4c', '#f06292': '#5a3a4a', '#a1887f': '#4a3e38' };
 /** 角色卡上的选择 → 精灵生成器用的形象 */
-export const avatarLook = (color, look = {}) => ({ skin: look.skin || AV_SKINS[0], hair: look.hair || AV_HAIRS[1], hairStyle: look.hairStyle || 'short', shirt: color, pants: AV_PANTS[color] || '#4a4a5a', acc: [] });
+export const avatarLook = (color, look = {}) => ({
+  skin: look.skin || AV_SKINS[0], hair: look.hair || AV_HAIRS[1], hairStyle: look.hairStyle || 'short', shirt: color, pants: AV_PANTS[color] || '#4a4a5a', acc: [],
+  ...(look.eyes ? { eyes: look.eyes } : {}), ...(look.outfit ? { outfit: look.outfit } : {}), ...(look.build ? { build: look.build } : {}),
+});
 
 const st = {
   keys: new Set(), joy: null, lastDir: null, sendT: 0, sending: false, queued: null,
@@ -93,6 +98,8 @@ export async function ensureAvatar() {
     let color = app.storage.get('town-avatar-color') || AV_COLORS[0];
     let look = {};
     try { look = JSON.parse(app.storage.get('town-avatar-look') || '{}') || {}; } catch { look = {}; }
+    // 没选过的部件先填上第一项，让预览和走进小镇后的样子一致
+    for (const [k, , opts] of AV_PARTS) look[k] ||= opts[0][0];
     const swatches = (key, list, cur) => list.map((c) => `<button class="av-c${c === cur ? ' on' : ''}" data-k="${key}" data-c="${c}" style="background:${c}" aria-label="${key}"></button>`).join('');
     // 登录的用户用账号昵称现身，只需要挑衣服
     const nick = app.perms.user?.nickname || '';
@@ -106,6 +113,7 @@ export async function ensureAvatar() {
         <div class="av-row"><span>发型</span><div class="av-styles">${AV_STYLES.map(([k, n]) => `<button class="av-s${k === (look.hairStyle || 'short') ? ' on' : ''}" data-style="${k}">${n}</button>`).join('')}</div></div>
         <div class="av-row"><span>发色</span><div class="av-colors">${swatches('hair', AV_HAIRS, look.hair || AV_HAIRS[1])}</div></div>
         <div class="av-row"><span>肤色</span><div class="av-colors">${swatches('skin', AV_SKINS, look.skin || AV_SKINS[0])}</div></div>
+        ${AV_PARTS.map(([k, label, opts]) => `<div class="av-row"><span>${label}</span><div class="av-styles">${opts.map(([v, n]) => `<button class="av-p${v === (look[k] || opts[0][0]) ? ' on' : ''}" data-part="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`).join('')}
         <div class="row"><button class="primary" id="cc-go">走进小镇 ✨</button><span class="quota" id="cc-msg"></span></div>
         <div class="sub cc-tips">点击地面或用 <kbd>WASD</kbd> 走路 · 走到居民身边按 <kbd>E</kbd> 聊天 · <kbd>Esc</kbd> 退出</div>
       </div></div>`, 'charcard-wrap');
@@ -118,6 +126,12 @@ export async function ensureAvatar() {
       draw();
     }));
     $$('.av-s', card).forEach((b) => b.addEventListener('click', () => { look = { ...look, hairStyle: b.dataset.style }; $$('.av-s', card).forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+    $$('.av-p', card).forEach((b) => b.addEventListener('click', () => {
+      look = { ...look, [b.dataset.part]: b.dataset.v };
+      $$(`.av-p[data-part="${b.dataset.part}"]`, card).forEach((x) => x.classList.toggle('on', x === b));
+      draw();
+    }));
+
     let done = false;
     const finish = (ok) => { if (done) return; done = true; obs.disconnect(); resolve(ok); };
     // 弹窗被关掉（✕ / 点背景 / Esc）就当取消
@@ -128,7 +142,8 @@ export async function ensureAvatar() {
       try {
         const r = await app.api('/api/avatar', { name: nm, color, look });
         app.storage.set('town-avatar-name', r.avatar.name); app.storage.set('town-avatar-color', r.avatar.color);
-        app.storage.set('town-avatar-look', JSON.stringify({ hairStyle: r.avatar.look?.hairStyle, hair: r.avatar.look?.hair, skin: r.avatar.look?.skin }));
+        const L = r.avatar.look || {};
+        app.storage.set('town-avatar-look', JSON.stringify({ hairStyle: L.hairStyle, hair: L.hair, skin: L.skin, eyes: L.eyes, outfit: L.outfit, build: L.build }));
         await app.refreshPerms();
         // 等下一帧快照里出现自己的化身
         for (let i = 0; i < 20 && !me(); i++) await new Promise((res) => setTimeout(res, 100));
