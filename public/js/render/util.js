@@ -26,6 +26,9 @@ export function mix(c1, c2, t) {
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
+// 系统要求减少动效时：气泡与对白直接整句出现、头顶小牌不再上下浮动（Node 里没有 matchMedia，视为否）
+export const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
 // 头顶表情只在「变了」的时候冒出来一会儿（或被选中 / 悬停时常亮），平时不在每个人头上挂一枚 Emoji。
 // memo 记住每个人上一次的表情；第一次见到不算变化（进页面时不会一下子冒出一排）。返回 0~1 的不透明度。
 export const BADGE_MS = 4000, BADGE_FADE_MS = 600;

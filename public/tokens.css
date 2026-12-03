@@ -18,7 +18,7 @@
   --card: rgba(255, 245, 230, 0.045);
   --line: rgba(255, 240, 220, 0.1);
   --text: #f3ece0;
-  --muted: #b5ab9b;
+  --muted: #c0b6a6;   /* 盖在最亮的纸色上也有 4.8:1 */
   --accent: #f2b46d;   /* 灯笼琥珀：唯一的强调色 */
   --sakura: #e993a8;
   --teal: #6cc4b4;

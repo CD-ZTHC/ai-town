@@ -455,7 +455,7 @@ function renderDialog() {
   const msgs = chat.map((c, i) => {
     let text = c.text;
     // 最新一句回复逐字出现
-    if (c.from !== 'user' && i === last) {
+    if (c.from !== 'user' && i === last && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const key = `${id}:${i}:${c.text}`;
       const t0 = st.typed[key] ||= now();
       text = c.text.slice(0, Math.floor((now() - t0) / 1000 * 30) + 1);

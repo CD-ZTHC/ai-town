@@ -1,7 +1,7 @@
 // 叠加层：名字与状态标签、游戏模式提示、思考气泡、对话气泡的排布、小地图
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { SPR_H } from '../sprites.js';
-import { TS, SCALE, roundRect, badgeAlpha } from './util.js';
+import { TS, SCALE, roundRect, badgeAlpha, reducedMotion } from './util.js';
 
 const INK = 'rgba(30,26,22,.74)'; // 与界面的「墨」同色（tokens.css --glass）
 const SANS = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
@@ -9,6 +9,7 @@ const SANS = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 export class Overlays {
   drawOverlays(ctx, S, ox, oy, z) {
     const now = performance.now();
+    this.still = reducedMotion();
     const toS = (wx, wy) => [wx * z + ox, wy * z + oy];
     const bubbles = [];
     ctx.textBaseline = 'middle';
@@ -105,7 +106,7 @@ export class Overlays {
         }
       }
       // 表情徽章：只在表情变化后的几秒、或被选中 / 悬停时出现
-      const by = headY - 12 + Math.sin(this.time * 2 + a.id.length) * 2;
+      const by = headY - 12 + (this.still ? 0 : Math.sin(this.time * 2 + a.id.length) * 2);
       const ba = badgeAlpha(this.badges, a.id, a.emoji, now, S.selected === a.id || S.hover === a.id);
       if (a.thinking) this.drawThinking(ctx, x, by, a.thinking);
       else if (ba > 0 && (!a.bubble || a.bubble.kind !== 'say')) {
@@ -217,7 +218,7 @@ export class Overlays {
     let text = b.text;
     // 沉浸模式下对白改由字幕呈现，气泡只留省略号
     const dots = text === '…' || !!S.subtitles;
-    if (!dots) text = text.slice(0, Math.floor(age * (think ? 28 : 22)) + 1);
+    if (!dots && !this.still) text = text.slice(0, Math.floor(age * (think ? 28 : 22)) + 1);
     ctx.font = `${think ? 'italic ' : ''}13px ${SANS}`;
     const maxW = 210;
     // 折行（逐字）

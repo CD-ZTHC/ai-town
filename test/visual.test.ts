@@ -79,3 +79,23 @@ test('体型：高 / 矮的行映射与壮的列映射都正好 27 行 / 20 列�
   assert.equal(normalizeLook({ build: 'stout' }, 'x').build, 'stout');
   assert.equal('build' in normalizeLook({ build: 'giant' }, 'x'), false, '未知体型丢掉');
 });
+
+test('对比度：纸面与墨面上的正文、次要文字都达到 WCAG AA（4.5:1）', () => {
+  const css = read('tokens.css');
+  const v = (k: string) => new RegExp(`--${k}:\\s*([^;]+);`).exec(css)![1].trim();
+  const rgb = (c: string): number[] => {
+    const m = /^#([0-9a-f]{6})$/i.exec(c);
+    if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    const r = /rgba?\(([^)]+)\)/.exec(c)!; return r[1].split(',').map(Number);
+  };
+  // 半透明的墨面按最坏情况算：盖在最亮的纸色 / 浅草地上
+  const over = (fg: string, bg: number[]) => { const [r, g, b, a = 1] = rgb(fg); return [r, g, b].map((x, i) => x * a + bg[i] * (1 - a)); };
+  const lum = (c: number[]) => { const f = (x: number) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const paper = rgb(v('paper'));
+  for (const k of ['paper-ink', 'paper-muted', 'seal']) assert.ok(ratio(rgb(v(k)), paper) >= 4.5, `${k} 在纸上 ${ratio(rgb(v(k)), paper).toFixed(2)}`);
+  for (const bright of [rgb('#f4ead6'), rgb('#88b268')]) {
+    const glass = over(v('glass'), bright);
+    for (const k of ['text', 'muted', 'accent']) assert.ok(ratio(rgb(v(k)), glass) >= 4.5, `${k} 在墨面上 ${ratio(rgb(v(k)), glass).toFixed(2)}`);
+  }
+});
