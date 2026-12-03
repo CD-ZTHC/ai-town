@@ -155,6 +155,22 @@ test('常驻世界不休眠；已经休眠的世界改成常驻后立即恢复',
   assert.ok(manager.get('moon-town'));
 });
 
+test('定时任务不重试没启用（WORLDS_ENABLED）的常驻世界，也不刷「加载失败」日志；启用后照常加载', (t) => {
+  const { manager } = twoWorlds(t);
+  settings._setForTest({ MAX_ACTIVE_WORLDS: 4, PINNED_WORLDS: ['moon-town'], IDLE_PAUSE_SEC: 60, WORLD_UNLOAD_SEC: 60 });
+  let allowed = false;
+  manager.canOpenWorld = () => allowed;
+  const warns: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => { warns.push(a.join(' ')); };
+  try { manager.tick(); manager.tick(); } finally { console.warn = warn; }
+  assert.deepEqual(warns, [], '没启用的常驻世界不该每次都报加载失败');
+  assert.equal(manager.get('moon-town'), null);
+  allowed = true;
+  manager.tick();
+  assert.ok(manager.get('moon-town'), '启用后定时任务把常驻世界加载起来');
+});
+
 test('下架立即停止运行；暂停的世界不推进时间', (t) => {
   const { manager, reg } = twoWorlds(t);
   manager.open('moon-town');
