@@ -21,7 +21,8 @@ export class Terrain {
     const { W, H } = this.world;
     // 底图超采样：在像素预算内按 1~2 倍画，放大镜头时边缘仍然干净（低内存设备预算减半）
     const budget = (globalThis.navigator?.deviceMemory ?? 8) <= 2 ? 4.5e6 : 9e6;
-    const ss = this.ss = Math.max(1, Math.min(2, Math.floor(Math.sqrt(budget / (W * H * TS * TS)) * 4) / 4));
+    const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
+    const ss = this.ss = Math.max(1, Math.min(2, dpr, Math.floor(Math.sqrt(budget / (W * H * TS * TS)) * 4) / 4));
     const c = document.createElement('canvas');
     c.width = W * TS * ss; c.height = H * TS * ss;
     const g = c.getContext('2d');
@@ -194,13 +195,17 @@ export class Terrain {
     const X = x * TS, Y = y * TS;
     const pal = this.grassPal(x, y);
     g.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
+    // 一格两簇：细、短、半透明，只是给大色块加一点质感
+    for (let i = 0; i < 2; i++) {
+      if (h2(x, y, i + 70) < 0.35) continue;
       const tx = X + 3 + h2(x, y, i) * 26, ty = Y + 6 + h2(y, x, i + 9) * 22;
+      g.globalAlpha = 0.6;
       for (let j = -1; j <= 1; j++) {
         g.strokeStyle = h2(x, y, i * 3 + j + 3) > 0.5 ? pal.blade[0] : pal.blade[1];
-        g.lineWidth = 1.1;
-        g.beginPath(); g.moveTo(tx + j * 1.6, ty + 4); g.quadraticCurveTo(tx + j * 2.2, ty + 1, tx + j * 3.2, ty - 2 - (j ? 0 : 1.5)); g.stroke();
+        g.lineWidth = 0.8;
+        g.beginPath(); g.moveTo(tx + j * 1.2, ty + 3); g.quadraticCurveTo(tx + j * 1.6, ty + 1, tx + j * 2.4, ty - 1.2 - (j ? 0 : 1.2)); g.stroke();
       }
+      g.globalAlpha = 1;
     }
     if (flowers) {
       const cols = ['#ff8fb0', '#ffd96a', '#ffffff', '#c0a0ff', '#ffa86a', '#8fd0ff'];
@@ -278,15 +283,15 @@ export class Terrain {
   }
 
   drawFence(g, o, X, Y) {
-    g.fillStyle = 'rgba(0,0,0,.15)';
-    g.fillRect(X, Y + 24, TS, 4);
-    g.fillStyle = '#8a6440';
-    if (o.dir === 'h') { g.fillRect(X, Y + 10, TS, 4); g.fillRect(X, Y + 18, TS, 4); }
-    else { g.fillRect(X + 13, Y, 6, TS); }
-    g.fillStyle = '#a57b50';
-    g.fillRect(X + 12, Y + 4, 8, 22);
-    g.fillStyle = '#c29a6c';
-    g.fillRect(X + 12, Y + 4, 8, 3);
+    // 木栅栏：圆头立柱 + 两道横木，左亮右暗
+    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(X, Y + 25, TS, 3);
+    const rail = g.createLinearGradient(0, Y + 10, 0, Y + 22); rail.addColorStop(0, '#a77d52'); rail.addColorStop(1, '#6e4c2e');
+    g.fillStyle = rail;
+    if (o.dir === 'h') { roundRect(g, X, Y + 10, TS, 4, 1.5); g.fill(); roundRect(g, X, Y + 18, TS, 4, 1.5); g.fill(); }
+    else { roundRect(g, X + 13, Y, 6, TS, 2); g.fill(); }
+    const post = g.createLinearGradient(X + 12, 0, X + 20, 0); post.addColorStop(0, '#c9a072'); post.addColorStop(0.5, '#a57b50'); post.addColorStop(1, '#6e4c2e');
+    g.fillStyle = post; g.beginPath(); g.moveTo(X + 12, Y + 26); g.lineTo(X + 12, Y + 7); g.quadraticCurveTo(X + 16, Y + 2, X + 20, Y + 7); g.lineTo(X + 20, Y + 26); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(50,30,20,.5)'; g.lineWidth = 0.8; g.stroke();
   }
 
   drawCrop(g, o, X, Y) {
@@ -305,18 +310,24 @@ export class Terrain {
   }
 
   drawBench(g, X, Y) {
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(X + 3, Y + 22, 28, 5);
-    g.fillStyle = '#5b4030'; g.fillRect(X + 4, Y + 16, 3, 8); g.fillRect(X + 25, Y + 16, 3, 8);
-    g.fillStyle = '#b07a48'; g.fillRect(X + 2, Y + 13, 28, 5);
-    g.fillStyle = '#c99060'; g.fillRect(X + 2, Y + 13, 28, 2);
-    g.fillStyle = '#9a6a3e'; g.fillRect(X + 2, Y + 6, 28, 4);
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(X + 17, Y + 24, 15, 3.5, 0, 0, 7); g.fill();
+    g.fillStyle = '#3e3a40'; g.fillRect(X + 4, Y + 15, 3, 9); g.fillRect(X + 25, Y + 15, 3, 9);
+    const seat = g.createLinearGradient(0, Y + 12, 0, Y + 19); seat.addColorStop(0, '#d29a66'); seat.addColorStop(1, '#8a5a32');
+    g.fillStyle = seat; roundRect(g, X + 2, Y + 12.5, 28, 5.5, 2); g.fill();
+    const back = g.createLinearGradient(0, Y + 5, 0, Y + 10); back.addColorStop(0, '#c08a58'); back.addColorStop(1, '#7e5230');
+    g.fillStyle = back; roundRect(g, X + 2, Y + 5.5, 28, 4.5, 2); g.fill();
+    g.strokeStyle = 'rgba(60,35,20,.45)'; g.lineWidth = 0.8; roundRect(g, X + 2, Y + 12.5, 28, 5.5, 2); g.stroke(); roundRect(g, X + 2, Y + 5.5, 28, 4.5, 2); g.stroke();
   }
 
   drawRock(g, o, X, Y) {
-    const r = 5 + o.v * 5;
-    g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(X + 17, Y + 22, r + 2, r * 0.5, 0, 0, 7); g.fill();
-    g.fillStyle = '#8f949c'; g.beginPath(); g.ellipse(X + 16, Y + 18, r, r * 0.75, 0, 0, 7); g.fill();
-    g.fillStyle = '#b4b9c0'; g.beginPath(); g.ellipse(X + 14, Y + 16, r * 0.5, r * 0.35, 0, 0, 7); g.fill();
+    // 圆润的石头：顶光径向渐变 + 一道高光 + 底部苔痕
+    const r = 5 + o.v * 5, cx = X + 16, cy = Y + 18;
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(cx + 1.5, cy + r * 0.55, r + 2.5, r * 0.45, 0, 0, 7); g.fill();
+    const rg = g.createRadialGradient(cx - r * 0.4, cy - r * 0.5, 1, cx, cy, r * 1.2);
+    rg.addColorStop(0, '#d4d8dc'); rg.addColorStop(0.6, '#9aa0a8'); rg.addColorStop(1, '#6a6f78');
+    g.fillStyle = rg; g.beginPath(); g.ellipse(cx, cy, r, r * 0.75, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(40,40,50,.45)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(90,140,70,.45)'; g.beginPath(); g.ellipse(cx + r * 0.2, cy + r * 0.5, r * 0.6, r * 0.18, 0, 0, 7); g.fill();
   }
 
   drawStage(g, o, X, Y) {

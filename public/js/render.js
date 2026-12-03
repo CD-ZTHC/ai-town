@@ -139,7 +139,10 @@ export class Renderer {
     const sx = Math.max(0, Math.floor(vx0)), sy = Math.max(0, Math.floor(vy0));
     const ss = this.ss || 1;
     const sw = Math.min(this.world.W * TS, Math.ceil(vx1)) - sx, sh = Math.min(this.world.H * TS, Math.ceil(vy1)) - sy;
+    // 底图放大时用最近邻（底图本身已抗锯齿，软件渲染下平滑放大整屏很贵）；缩小时才平滑，避免闪烁
+    ctx.imageSmoothingEnabled = dpr * z / ss < 1.25;
     if (sw > 0 && sh > 0) ctx.drawImage(this.static, sx * ss, sy * ss, sw * ss, sh * ss, sx, sy, sw, sh);
+    ctx.imageSmoothingEnabled = true;
 
     this.drawWater(ctx, vx0, vy0, vx1, vy1);
     this.drawZones(ctx, S);

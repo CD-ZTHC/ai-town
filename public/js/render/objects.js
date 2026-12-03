@@ -3,6 +3,7 @@
 import { SPR_W, SPR_H, buildSprites } from '../sprites.js';
 import { TREE_W, TREE_H, BASE_X as TREE_BASE_X, BASE_Y as TREE_BASE_Y } from '../art/plant.js';
 import { TS, T, SCALE, h2, hexToRgb, roundRect } from './util.js';
+import { tone as shadeHex } from '../art/color.js';
 
 export class Objects {
   drawWater(ctx, vx0, vy0, vx1, vy1) {
@@ -49,29 +50,40 @@ export class Objects {
         break;
       }
       case 'lamp': {
+        // 铸铁路灯：渐变的灯杆、带顶帽的灯笼，夜里灯罩发暖光
         const on = this.sky.dark > 0.15;
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X + 12, Y + 26, 10, 3);
-        ctx.fillStyle = '#34343f'; ctx.fillRect(X + 14, Y - 18, 4, 46);
-        ctx.fillStyle = '#4a4a58'; ctx.fillRect(X + 12, Y + 24, 8, 4);
-        ctx.fillStyle = '#2a2a33'; ctx.fillRect(X + 9, Y - 28, 14, 3); ctx.fillRect(X + 11, Y - 31, 10, 3);
-        ctx.fillStyle = on ? '#ffe7a3' : '#cfd8dc'; ctx.fillRect(X + 10, Y - 25, 12, 9);
-        ctx.fillStyle = '#2a2a33'; ctx.fillRect(X + 10, Y - 17, 12, 2); ctx.fillRect(X + 15, Y - 25, 2, 9);
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 28, 7, 2.5, 0, 0, 7); ctx.fill();
+        const pg = ctx.createLinearGradient(X + 14, 0, X + 18, 0); pg.addColorStop(0, '#5a5a6a'); pg.addColorStop(1, '#25252e');
+        ctx.fillStyle = pg; ctx.fillRect(X + 14.2, Y - 16, 3.6, 43);
+        ctx.fillStyle = '#3a3a46'; roundRect(ctx, X + 11.5, Y + 23, 9, 5, 1.5); ctx.fill();
+        ctx.fillStyle = '#2a2a33'; ctx.beginPath(); ctx.moveTo(X + 8.5, Y - 25); ctx.lineTo(X + 23.5, Y - 25); ctx.lineTo(X + 16, Y - 32); ctx.closePath(); ctx.fill();
+        const lg = ctx.createLinearGradient(0, Y - 25, 0, Y - 15);
+        lg.addColorStop(0, on ? '#fff3c4' : '#e6edf0'); lg.addColorStop(1, on ? '#ffc861' : '#b9c6cc');
+        ctx.fillStyle = lg; roundRect(ctx, X + 10, Y - 25, 12, 10, 2); ctx.fill();
+        ctx.strokeStyle = '#2a2a33'; ctx.lineWidth = 1.2; roundRect(ctx, X + 10, Y - 25, 12, 10, 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X + 16, Y - 25); ctx.lineTo(X + 16, Y - 15); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(X + 11.5, Y - 23.5, 2, 6);
         break;
       }
       case 'stall': {
+        // 集市摊位：木台面 + 一排扇贝边的条纹布篷（篷布左亮右暗）
         const w = o.w * TS;
-        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(X + 4, Y + 24, w, 6);
-        ctx.fillStyle = '#8a5a34'; ctx.fillRect(X + 2, Y + 12, w - 4, 14);
-        ctx.fillStyle = '#a56d40'; ctx.fillRect(X + 2, Y + 12, w - 4, 3);
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(X + w / 2 + 3, Y + 28, w / 2 + 2, 5, 0, 0, 7); ctx.fill();
+        const wood = ctx.createLinearGradient(0, Y + 12, 0, Y + 27); wood.addColorStop(0, '#b07a4a'); wood.addColorStop(1, '#6e4628');
+        ctx.fillStyle = wood; roundRect(ctx, X + 2, Y + 12, w - 4, 15, 2.5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,230,190,.35)'; ctx.fillRect(X + 3, Y + 12.5, w - 6, 2);
+        ctx.strokeStyle = 'rgba(60,35,20,.35)'; ctx.lineWidth = 0.8; for (let i = X + 10; i < X + w - 4; i += 9) { ctx.beginPath(); ctx.moveTo(i, Y + 16); ctx.lineTo(i, Y + 26); ctx.stroke(); }
         ctx.font = '12px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000';
         for (let i = 0; i < 4; i++) ctx.fillText(o.goods, X + 10 + i * 14, Y + 10);
         ctx.fillStyle = '#5a3a22'; ctx.fillRect(X + 3, Y - 22, 3, 36); ctx.fillRect(X + w - 6, Y - 22, 3, 36);
         for (let i = 0; i < w + 4; i += 8) {
-          ctx.fillStyle = (i / 8) % 2 ? '#fff8ec' : o.color;
-          ctx.fillRect(X - 2 + i, Y - 26, 8, 10);
-          ctx.beginPath(); ctx.arc(X + 2 + i, Y - 16, 4, 0, Math.PI); ctx.fill();
+          const c = (i / 8) % 2 ? '#fff8ec' : o.color;
+          const g2 = ctx.createLinearGradient(0, Y - 26, 0, Y - 12); g2.addColorStop(0, c); g2.addColorStop(1, (i / 8) % 2 ? '#e8dcc8' : shadeHex(o.color, -0.22));
+          ctx.fillStyle = g2;
+          ctx.beginPath(); ctx.moveTo(X - 2 + i, Y - 27); ctx.lineTo(X + 6 + i, Y - 27); ctx.lineTo(X + 6 + i, Y - 16); ctx.arc(X + 2 + i, Y - 16, 4, 0, Math.PI); ctx.closePath(); ctx.fill();
         }
+        ctx.strokeStyle = 'rgba(50,30,20,.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(X - 2, Y - 27); ctx.lineTo(X + w + 2, Y - 27); ctx.stroke();
         break;
       }
       case 'fountain': this.drawFountain(ctx, X, Y, S); break;
@@ -348,8 +360,8 @@ export class Objects {
       ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - p)})`; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(cx, cy, 8 + p * 30, 4 + p * 16, 0, 0, 7); ctx.stroke();
     }
-    ctx.fillStyle = '#b4b9c2'; ctx.fillRect(cx - 5, cy - 30, 10, 30);
-    ctx.fillStyle = '#d4d8de'; ctx.fillRect(cx - 5, cy - 30, 4, 30);
+    const pg = ctx.createLinearGradient(cx - 5, 0, cx + 5, 0); pg.addColorStop(0, '#e2e6ea'); pg.addColorStop(1, '#8e949e');
+    ctx.fillStyle = pg; ctx.fillRect(cx - 5, cy - 30, 10, 30);
     ctx.fillStyle = '#c3c8d0'; ctx.beginPath(); ctx.ellipse(cx, cy - 30, 16, 7, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#6fc0e8'; ctx.beginPath(); ctx.ellipse(cx, cy - 31, 12, 4, 0, 0, 7); ctx.fill();
     // 水柱粒子
@@ -358,8 +370,11 @@ export class Objects {
       const a = Math.random() * Math.PI * 2;
       P.push({ x: cx, y: cy - 34, vx: Math.cos(a) * (14 + Math.random() * 10), vy: -40 - Math.random() * 20, z: cy - 34, life: 0 });
     }
-    ctx.fillStyle = 'rgba(210,240,255,.85)';
-    for (const p of P) ctx.fillRect(p.x - 1, p.y - 1, 2.5, 2.5);
+    // 水珠：小圆点，越往下越淡
+    ctx.fillStyle = 'rgba(215,242,255,.8)';
+    ctx.beginPath();
+    for (const p of P) { const r = 1.5 - Math.min(1, p.life) * 0.6; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
+    ctx.fill();
   }
 
   drawBalloon(ctx, X, Y, S) {

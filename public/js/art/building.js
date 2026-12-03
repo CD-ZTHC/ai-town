@@ -112,7 +112,7 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
     q.fillStyle = rgba(W.deep, 0.35); for (let xx = X + 8.4; xx < X + w; xx += 7) q.fillRect(xx, wy, 0.6, wallH);
   } else {
     // 粉墙：大块的水渍与墙根的潮痕（江南白墙最有味道的地方）
-    for (let i = 0; i < 4; i++) glow(q, X + r() * w, wy + r() * wallH, 10 + r() * 16, 8 + r() * 10, rgba(W.shadow, 1), 0.18);
+    for (let i = 0; i < 4; i++) glow(q, X + r() * w, wy + r() * wallH, 10 + r() * 16, 8 + r() * 10, 'rgba(120,125,110,1)', 0.12);
     const gg = q.createLinearGradient(0, Y + h - 16, 0, Y + h);
     gg.addColorStop(0, 'rgba(90,100,80,0)'); gg.addColorStop(1, 'rgba(90,100,80,.28)');
     q.fillStyle = gg; q.fillRect(X, Y + h - 16, w, 16);
