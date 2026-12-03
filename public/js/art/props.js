@@ -19,6 +19,8 @@ export function propSprite(key, box, fn) {
     g.lineJoin = 'round'; g.lineCap = 'round';
     fn(g);
     outline(c, K * 0.55);
+    // 地上的投影最后垫在下面（不描线，否则会变成一圈黑）
+    for (const f of g._after || []) { g.save(); g.globalCompositeOperation = 'destination-over'; f(); g.restore(); }
     c.box = box;
     cache.set(key, c);
   }
@@ -33,7 +35,9 @@ export function stampProp(ctx, c, X, Y) {
 const rect = (x, y, w, h, r = 0) => (g) => (r ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h));
 const ell = (x, y, rx, ry) => (g) => { g.moveTo(x + rx, y); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); };
 const poly = (...pts) => (g) => { g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); };
-const shadow = (g, x, y, rx, ry) => { g.fillStyle = 'rgba(40,50,90,.22)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+/** 描线之后再画的东西（投影） */
+const later = (g, f) => (g._after ||= []).push(f);
+const shadow = (g, x, y, rx, ry) => later(g, () => { g.fillStyle = 'rgba(40,50,90,.22)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); });
 const O = { line: 0.5, sh: 1.6 };
 const WOOD = '#a8774a', DARKWOOD = '#7a5234', STONE = '#b4b2ae', STRAW = '#e6c45e';
 
@@ -116,7 +120,7 @@ export function scarecrow() {
 // ---------------------------------------------------------------- 小船（以船心为原点）
 export function boat() {
   return propSprite('boat', [-30, -12, 30, 14], (g) => {
-    g.fillStyle = 'rgba(20,50,90,.25)'; g.beginPath(); g.ellipse(2, 8, 27, 6, 0, 0, 7); g.fill();
+    later(g, () => { g.fillStyle = 'rgba(20,50,90,.25)'; g.beginPath(); g.ellipse(2, 8, 27, 6, 0, 0, 7); g.fill(); });
     cel(g, (q) => { q.moveTo(-27, -3); q.quadraticCurveTo(0, -6, 27, -3); q.quadraticCurveTo(22, 9, 0, 9); q.quadraticCurveTo(-22, 9, -27, -3); q.closePath(); }, '#8a5634', O);
     cel(g, (q) => { q.moveTo(-23, -2.5); q.quadraticCurveTo(0, -4.8, 23, -2.5); q.quadraticCurveTo(18, 4, 0, 4.4); q.quadraticCurveTo(-18, 4, -23, -2.5); q.closePath(); }, '#c8925a', { line: 0.4, sh: 1.2 });
     for (const x of [-10, 9]) cel(g, rect(x - 1.8, -4, 3.6, 8, 0.8), '#a06a3e', { line: 0.4, sh: 0.6 });
@@ -127,7 +131,7 @@ export function boat() {
 // ---------------------------------------------------------------- 舞台
 export function stage(w, h) {
   return propSprite(`stage|${w}|${h}`, [-2, -4, w + 6, h + 4], (g) => {
-    g.fillStyle = 'rgba(40,50,90,.22)'; g.fillRect(4, 6, w, h);
+    later(g, () => { g.fillStyle = 'rgba(40,50,90,.22)'; g.fillRect(4, 6, w, h); });
     cel(g, rect(0, h - 9, w, 9), '#7a4f2e', O);
     // 台口的布帘边（三角旗下的红色帷幔）
     for (let x = 0; x < w; x += 8) cel(g, (q) => { q.moveTo(x, h - 9); q.lineTo(x + 8, h - 9); q.quadraticCurveTo(x + 4, h - 3, x, h - 9); q.closePath(); }, '#b8443a', { line: 0.35, sh: 0.6 });
@@ -180,7 +184,7 @@ export function crop(kind, v) {
   return propSprite(`crop|${kind}|${v}`, [0, 2, 32, 30], (g) => {
     for (let i = 0; i < 3; i++) {
       const cx = 5 + i * 10, cy = 16;
-      g.fillStyle = 'rgba(70,50,30,.3)'; g.beginPath(); g.ellipse(cx, cy + 7, 4.5, 1.6, 0, 0, 7); g.fill();
+      later(g, () => { g.fillStyle = 'rgba(70,50,30,.3)'; g.beginPath(); g.ellipse(cx, cy + 7, 4.5, 1.6, 0, 0, 7); g.fill(); });
       if (kind === 'melon') {
         cel(g, (q) => { q.moveTo(cx - 5, cy - 3); q.quadraticCurveTo(cx, cy - 8, cx + 5, cy - 3); q.quadraticCurveTo(cx, cy - 4.5, cx - 5, cy - 3); q.closePath(); }, '#5aa84a', { line: 0.35, sh: 0.6 });
         cel(g, ell(cx, cy + 2.5, 5, 4), '#3f8a3a', { line: 0.45, sh: 1 });
@@ -199,7 +203,7 @@ export function crop(kind, v) {
 export function fountainBase() {
   return propSprite('fountain', [-4, -32, 100, 90], (g) => {
     const cx = 48, cy = 50;
-    g.fillStyle = 'rgba(40,50,90,.22)'; g.beginPath(); g.ellipse(cx + 3, cy + 8, 50, 30, 0, 0, 7); g.fill();
+    later(g, () => { g.fillStyle = 'rgba(40,50,90,.22)'; g.beginPath(); g.ellipse(cx + 3, cy + 8, 50, 30, 0, 0, 7); g.fill(); });
     cel(g, (q) => { q.ellipse(cx, cy + 4, 48, 30, 0, 0, Math.PI * 2); }, '#a9adb6', { line: 0.7, sh: 3 });
     cel(g, (q) => { q.ellipse(cx, cy, 48, 28, 0, 0, Math.PI * 2); }, '#d3d6dc', { line: 0.6, sh: 1.6 });
     // 池沿的石块缝
@@ -220,7 +224,7 @@ export function fountainBase() {
 // ---------------------------------------------------------------- 栅栏、长椅、石头
 export function fence(dir) {
   return propSprite(`fence|${dir}`, [0, 0, 32, 32], (g) => {
-    g.fillStyle = 'rgba(40,50,90,.16)'; g.fillRect(0, 25, 32, 3);
+    later(g, () => { g.fillStyle = 'rgba(40,50,90,.16)'; g.fillRect(0, 25, 32, 3); });
     if (dir === 'h') { cel(g, rect(0, 10, 32, 4, 1.5), WOOD, { line: 0.4, sh: 1 }); cel(g, rect(0, 18, 32, 4, 1.5), WOOD, { line: 0.4, sh: 1 }); }
     else cel(g, rect(13, 0, 6, 32, 2), WOOD, { line: 0.4, sh: 1 });
     cel(g, (q) => { q.moveTo(12, 26); q.lineTo(12, 7); q.quadraticCurveTo(16, 2, 20, 7); q.lineTo(20, 26); q.closePath(); }, '#b88a5c', { line: 0.45, sh: 1.6, hi: 0.6 });

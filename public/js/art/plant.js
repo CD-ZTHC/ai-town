@@ -152,7 +152,6 @@ export function buildTree(kind, v = 0) {
   tg.scale(RES, RES); cg.scale(RES, RES);
   const { segs, tips, k } = grow(r, sp);
   // 树根的阴影与根脚
-  tg.fillStyle = rgba(tone(sp.trunk, -0.6), 0.5); ellipsePath(tg, BASE_X, BASE_Y, 9, 2.6); tg.fill();
   if (sp.crown === 'tiers') {
     drawSegs(tg, [{ x: BASE_X, y: BASE_Y, cx: BASE_X, cy: BASE_Y - 30, ex: BASE_X, ey: BASE_Y - 40, w0: 6.5, w1: 4 }], sp.trunk);
     drawPine(cg, r, sp, k * sp.size);
@@ -175,6 +174,8 @@ export function buildTree(kind, v = 0) {
     }
   }
   outline(trunk, RES * 0.6);
+  // 树根的投影最后垫在下面（不描线）
+  tg.globalCompositeOperation = 'destination-over'; tg.fillStyle = 'rgba(40,50,90,.28)'; ellipsePath(tg, BASE_X + 2, BASE_Y, 11, 3); tg.fill(); tg.globalCompositeOperation = 'source-over';
   outline(canopy, RES * 0.6);
   return { trunk, canopy, res: RES };
 }
@@ -206,7 +207,6 @@ export function buildHerb(def, v = 0, empty = false) {
     g.strokeStyle = rgba(tone(color, 0.5), 0.6); g.lineWidth = 0.35; g.beginPath(); g.moveTo(0.5, 0); g.lineTo(len * 0.85, 0); g.stroke();
     g.restore();
   };
-  g.fillStyle = 'rgba(30,40,20,.22)'; ellipsePath(g, 16, 25, 9, 2.4); g.fill();
   if (def === 'herb_patch') {
     const n = empty ? 3 : 9;
     for (let i = 0; i < n; i++) {
@@ -233,5 +233,6 @@ export function buildHerb(def, v = 0, empty = false) {
     }
   }
   outline(c, 1.4);
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(40,50,60,.22)'; ellipsePath(g, 16, 25, 9, 2.4); g.fill();
   return c;
 }
