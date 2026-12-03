@@ -33,6 +33,12 @@ export class Overlays {
     for (const b of this.world.buildings) {
       const ids = S.occupancy[b.id] || [];
       if (!ids.length) continue;
+      // 有人在屋里：门里透出一点暖光（白天也看得出「屋里有人」）
+      if (b.door && b.state !== 'closed') {
+        const [dx, dy] = toS(b.door.x * TS + TS / 2 - 6, (b.y + b.h) * TS - 27);
+        ctx.fillStyle = 'rgba(255,196,110,.38)';
+        ctx.fillRect(dx, dy, 12 * z, 18 * z);
+      }
       const [cx, top] = toS((b.x + b.w / 2) * TS, b.y * TS - 6);
       const size = Math.max(22, Math.min(34, 26 * z));
       const gap = 4;

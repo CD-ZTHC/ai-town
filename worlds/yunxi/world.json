@@ -351,6 +351,7 @@
     "skin": "#d9a07a",
     "hair": "#6b6b6b",
     "hairStyle": "short",
+    "build": "stout",
     "shirt": "#7c9a45",
     "pants": "#3f5f8a",
     "acc": [
@@ -400,6 +401,7 @@
     "skin": "#f3d6c0",
     "hair": "#1d1d26",
     "hairStyle": "messy",
+    "build": "tall",
     "shirt": "#5a70aa",
     "pants": "#3a3a46",
     "acc": [
@@ -443,6 +445,7 @@
     "skin": "#c98a5c",
     "hair": "#2a1a10",
     "hairStyle": "buzz",
+    "build": "stout",
     "shirt": "#c8553d",
     "pants": "#4b3a2a",
     "acc": [
@@ -495,6 +498,7 @@
     "skin": "#f2cfb3",
     "hair": "#2e2b2b",
     "hairStyle": "bun",
+    "build": "tall",
     "shirt": "#f4f4f8",
     "pants": "#5b6f8a",
     "acc": [
@@ -643,6 +647,7 @@
     "skin": "#f3d3be",
     "hair": "#dedede",
     "hairStyle": "bun",
+    "build": "short",
     "shirt": "#8a6ab0",
     "pants": "#5a4a5a",
     "acc": [

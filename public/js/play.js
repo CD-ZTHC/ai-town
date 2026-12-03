@@ -10,7 +10,7 @@ import { lineHTML, noteHTML } from './ui/transcript.js';
 let app;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const { esc, face, name } = UI;
+const { esc, face, bust, name } = UI;
 const now = () => performance.now();
 
 const TALK_R = 2.5; // 多近可以开口
@@ -443,7 +443,7 @@ function renderDialog() {
   const d = st.detail, m = app.meta[id], s = app.snap?.agents.find((x) => x.id === id);
   const whisper = st.mode === 'whisper';
   $('#dialog').classList.toggle('whisper', whisper);
-  const head = `<img src="${face(id)}" alt=""><div class="dh"><b>${esc(m?.name || id)}</b><small>${esc(m?.role || '')}${s ? ` · ${esc(s.mood || '')} ${esc(s.emoji)} ${esc(s.action)}` : ''}</small></div>
+  const head = `<img src="${bust(id)}" alt=""><div class="dh"><b>${esc(m?.name || id)}</b><small>${esc(m?.role || '')}${s ? ` · ${esc(s.mood || '')} ${esc(s.emoji)} ${esc(s.action)}` : ''}</small></div>
     <button class="mini" id="dlg-info" title="查看 TA 的日程、记忆与关系">📋 详情</button><button class="mini" id="dlg-x" title="结束对话 (Esc)">✕</button>`;
   if ($('#dlg-head').dataset.h !== head) {
     $('#dlg-head').innerHTML = head; $('#dlg-head').dataset.h = head;

@@ -49,6 +49,8 @@ export interface Look {
   shirt: string;
   pants: string;
   acc?: string[];
+  /** 体型：高 / 矮 / 壮（缺省为普通），只影响像素小人的轮廓 */
+  build?: 'tall' | 'short' | 'stout';
 }
 
 export interface ScheduleEntry {

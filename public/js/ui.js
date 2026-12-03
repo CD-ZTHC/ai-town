@@ -6,7 +6,7 @@ import { closeInspector, loadDetail, openInspector } from './ui/inspector.js';
 import { storyModal } from './ui/story.js';
 import { isPasserby, passerbyTip } from './ui/passerby.js';
 
-export { esc, fmtTime, weekday, face, name, toast, openModal, closeModal } from './ui/core.js';
+export { esc, fmtTime, weekday, face, bust, name, toast, openModal, closeModal } from './ui/core.js';
 export { onLog } from './ui/feed.js';
 export { openInspector, closeInspector, onAgentChanged, bodyHTML } from './ui/inspector.js';
 export { onStory, storyModal, sparkline } from './ui/story.js';
