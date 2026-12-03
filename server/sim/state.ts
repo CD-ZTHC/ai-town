@@ -28,6 +28,8 @@ import { freshAdventure } from './adventure-state.ts';
 import type { AdventureState, RegionStates } from './adventure-state.ts';
 import { freshPopulace } from './populace-rules.ts';
 import type { PopulaceState } from './populace-rules.ts';
+import { freshLife } from '../life/index.ts';
+import type { LifeState } from '../life/index.ts';
 
 const isObj = (v: unknown): boolean => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const arr = <T>() => z.custom<T[]>((v) => Array.isArray(v));
@@ -107,6 +109,8 @@ export const STATE = {
   regionState: field(obj<RegionStates>(), { load: orDefault, fallback: () => ({}) }),
   // 群众（docs/design/populace.md）：人在哪里、路上的人流、情绪、传闻、民意；旧存档缺的字段用初值补齐
   populace: field(obj<PopulaceState>(), { load: (v) => (v ? { ...freshPopulace(), ...(v as object) } : undefined), fallback: () => freshPopulace() }),
+  // 生活系统（docs/design/mmo-life.md）：渡客的档案（按账号）、共享采集节点的库存、随机数状态
+  lifeState: field(obj<LifeState>(), { load: (v) => (v ? { ...freshLife(), ...(v as object) } : undefined), fallback: () => freshLife() }),
 };
 
 export type StateKey = keyof typeof STATE;

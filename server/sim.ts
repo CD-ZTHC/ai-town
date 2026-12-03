@@ -23,6 +23,7 @@ import { freshAdventure } from './sim/adventure-state.ts';
 import { Rerate } from './worldai/rerate.ts';
 import { AiJobs } from './worldai/review-gate.ts';
 import { AvatarSystem } from './avatars.ts';
+import { LifeSystem } from './life/index.ts';
 import { ProposalSystem } from './worldai/proposals.ts';
 import { Council } from './worldai/council.ts';
 import { MapPressure } from './worldai/pressure.ts';
@@ -156,6 +157,7 @@ export class Town extends EventEmitter {
   declare rerate: Rerate;
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
+  declare life: LifeSystem;
   declare proposalSystem: ProposalSystem;
   declare council: Council;
   declare mapPressure: MapPressure;
@@ -288,6 +290,7 @@ export class Town extends EventEmitter {
     this.rerate = new Rerate(this);
     this.aiJobs = new AiJobs(() => this.now());
     this.avatars = new AvatarSystem(this);
+    this.life = new LifeSystem(this);
     // 建设提案（世界架构师、施工等功能由 plugins/builtin/ 下的插件提供）
     this.proposalSystem = new ProposalSystem(this);
     this.council = new Council(this); // 拆除的议事（地图演变 §3.4）
