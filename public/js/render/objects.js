@@ -3,7 +3,6 @@
 import { buildSprites, sprSize } from '../sprites.js';
 import { TREE_W, TREE_H, BASE_X as TREE_BASE_X, BASE_Y as TREE_BASE_Y } from '../art/plant.js';
 import { TS, T, SCALE, h2, hexToRgb, roundRect } from './util.js';
-import { tone as shadeHex } from '../art/color.js';
 import * as P from '../art/props.js';
 
 export class Objects {
@@ -50,41 +49,13 @@ export class Objects {
         ctx.drawImage(this.bushes[Math.floor(o.v * 4) % 4], X, Y, TS, TS);
         break;
       }
-      case 'lamp': {
-        // 铸铁路灯：渐变的灯杆、带顶帽的灯笼，夜里灯罩发暖光
-        const on = this.sky.dark > 0.15;
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 28, 7, 2.5, 0, 0, 7); ctx.fill();
-        const pg = ctx.createLinearGradient(X + 14, 0, X + 18, 0); pg.addColorStop(0, '#5a5a6a'); pg.addColorStop(1, '#25252e');
-        ctx.fillStyle = pg; ctx.fillRect(X + 14.2, Y - 16, 3.6, 43);
-        ctx.fillStyle = '#3a3a46'; roundRect(ctx, X + 11.5, Y + 23, 9, 5, 1.5); ctx.fill();
-        ctx.fillStyle = '#2a2a33'; ctx.beginPath(); ctx.moveTo(X + 8.5, Y - 25); ctx.lineTo(X + 23.5, Y - 25); ctx.lineTo(X + 16, Y - 32); ctx.closePath(); ctx.fill();
-        const lg = ctx.createLinearGradient(0, Y - 25, 0, Y - 15);
-        lg.addColorStop(0, on ? '#fff3c4' : '#e6edf0'); lg.addColorStop(1, on ? '#ffc861' : '#b9c6cc');
-        ctx.fillStyle = lg; roundRect(ctx, X + 10, Y - 25, 12, 10, 2); ctx.fill();
-        ctx.strokeStyle = '#2a2a33'; ctx.lineWidth = 1.2; roundRect(ctx, X + 10, Y - 25, 12, 10, 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(X + 16, Y - 25); ctx.lineTo(X + 16, Y - 15); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(X + 11.5, Y - 23.5, 2, 6);
-        break;
-      }
+      case 'lamp': P.stampProp(ctx, P.lamp(this.sky.dark > 0.15), X, Y); break; // 夜里灯罩换暖光（光晕在氛围层）
       case 'stall': {
-        // 集市摊位：木台面 + 一排扇贝边的条纹布篷（篷布左亮右暗）
-        const w = o.w * TS;
-        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(X + w / 2 + 3, Y + 28, w / 2 + 2, 5, 0, 0, 7); ctx.fill();
-        const wood = ctx.createLinearGradient(0, Y + 12, 0, Y + 27); wood.addColorStop(0, '#b07a4a'); wood.addColorStop(1, '#6e4628');
-        ctx.fillStyle = wood; roundRect(ctx, X + 2, Y + 12, w - 4, 15, 2.5); ctx.fill();
-        ctx.fillStyle = 'rgba(255,230,190,.35)'; ctx.fillRect(X + 3, Y + 12.5, w - 6, 2);
-        ctx.strokeStyle = 'rgba(60,35,20,.35)'; ctx.lineWidth = 0.8; for (let i = X + 10; i < X + w - 4; i += 9) { ctx.beginPath(); ctx.moveTo(i, Y + 16); ctx.lineTo(i, Y + 26); ctx.stroke(); }
+        // 集市摊位：赛璐璐的台面与条纹布篷（缓存），货物 emoji 摆在台面上
+        P.stampProp(ctx, P.stall(o.w * TS, o.color), X, Y);
         ctx.font = '12px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000';
         for (let i = 0; i < 4; i++) ctx.fillText(o.goods, X + 10 + i * 14, Y + 10);
-        ctx.fillStyle = '#5a3a22'; ctx.fillRect(X + 3, Y - 22, 3, 36); ctx.fillRect(X + w - 6, Y - 22, 3, 36);
-        for (let i = 0; i < w + 4; i += 8) {
-          const c = (i / 8) % 2 ? '#fff8ec' : o.color;
-          const g2 = ctx.createLinearGradient(0, Y - 26, 0, Y - 12); g2.addColorStop(0, c); g2.addColorStop(1, (i / 8) % 2 ? '#e8dcc8' : shadeHex(o.color, -0.22));
-          ctx.fillStyle = g2;
-          ctx.beginPath(); ctx.moveTo(X - 2 + i, Y - 27); ctx.lineTo(X + 6 + i, Y - 27); ctx.lineTo(X + 6 + i, Y - 16); ctx.arc(X + 2 + i, Y - 16, 4, 0, Math.PI); ctx.closePath(); ctx.fill();
-        }
-        ctx.strokeStyle = 'rgba(50,30,20,.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(X - 2, Y - 27); ctx.lineTo(X + w + 2, Y - 27); ctx.stroke();
         break;
       }
       case 'fountain': this.drawFountain(ctx, X, Y, S); break;
@@ -111,43 +82,32 @@ export class Objects {
         break;
       }
       case 'moonwell': {
+        P.stampProp(ctx, P.moonwell(), X, Y);
+        // 井里往上飘的光点
         const cx = X + TS, cy = Y + TS + 4;
-        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx + 2, cy + 8, 30, 14, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#6d6699'; ctx.beginPath(); ctx.ellipse(cx, cy + 4, 28, 14, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#9a93c8'; ctx.beginPath(); ctx.ellipse(cx, cy, 28, 13, 0, 0, 7); ctx.fill();
-        const wg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 22);
-        wg.addColorStop(0, '#e6f4ff'); wg.addColorStop(1, '#6a8cff');
-        ctx.fillStyle = wg; ctx.beginPath(); ctx.ellipse(cx, cy, 22, 9, 0, 0, 7); ctx.fill();
         for (let i = 0; i < 5; i++) {
           const p = (t * 0.4 + i / 5) % 1;
           ctx.fillStyle = `rgba(220,235,255,${1 - p})`;
-          ctx.fillRect(cx - 14 + i * 7, cy - p * 40, 2, 2);
+          ctx.beginPath(); ctx.arc(cx - 14 + i * 7, cy - p * 40, 1.2, 0, 7); ctx.fill();
         }
         break;
       }
       case 'moonflower': {
-        const glow = 0.6 + Math.sin(t * 2 + o.v * 10) * 0.3;
-        ctx.fillStyle = '#2d5a55'; ctx.fillRect(X + 15, Y + 14, 2, 12);
-        ctx.fillStyle = `rgba(160,235,255,${glow})`;
-        for (const [dx, dy] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) { ctx.beginPath(); ctx.arc(X + 16 + dx, Y + 12 + dy, 3, 0, 7); ctx.fill(); }
-        ctx.fillStyle = '#fffbe0'; ctx.fillRect(X + 15, Y + 11, 2, 2);
+        // 花心的微光随呼吸明灭（花本身是缓存图）
+        const glow = 0.35 + Math.sin(t * 2 + o.v * 10) * 0.2;
+        ctx.fillStyle = `rgba(160,235,255,${glow * 0.5})`; ctx.beginPath(); ctx.arc(X + 16, Y + 12, 7, 0, 7); ctx.fill();
+        P.stampProp(ctx, P.moonflower(o.v), X, Y);
         break;
       }
       case 'crystal': {
-        const h = 20 + o.v * 18;
-        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 26, 10, 4, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#7b5cd6';
-        ctx.beginPath(); ctx.moveTo(X + 10, Y + 26); ctx.lineTo(X + 14, Y + 26 - h); ctx.lineTo(X + 20, Y + 26 - h * 0.8); ctx.lineTo(X + 22, Y + 26); ctx.fill();
-        ctx.fillStyle = '#b69bff';
-        ctx.beginPath(); ctx.moveTo(X + 14, Y + 26); ctx.lineTo(X + 14, Y + 26 - h); ctx.lineTo(X + 17, Y + 26 - h * 0.9); ctx.lineTo(X + 17, Y + 26); ctx.fill();
-        if (Math.sin(t * 1.5 + o.v * 30) > 0.9) { ctx.fillStyle = '#fff'; ctx.fillRect(X + 15, Y + 24 - h, 2, 2); }
+        P.stampProp(ctx, P.crystal(o.v), X, Y);
+        const h = 20 + (Math.round(o.v * 3) / 3) * 18;
+        if (Math.sin(t * 1.5 + o.v * 30) > 0.9) this.sparkle(ctx, X + 16, Y + 26 - h + 3, 2.6, '#ffffff');
         break;
       }
       case 'lily': {
         const bob = Math.sin(t + o.v * 9) * 1;
-        ctx.fillStyle = '#3f8f45'; ctx.beginPath(); ctx.arc(X + 16, Y + 16 + bob, 7, 0.4, Math.PI * 2 - 0.1); ctx.lineTo(X + 16, Y + 16 + bob); ctx.fill();
-        ctx.fillStyle = '#5bb15e'; ctx.beginPath(); ctx.arc(X + 14, Y + 14 + bob, 3, 0, 7); ctx.fill();
-        if (o.v > 0.6) { ctx.fillStyle = '#ffc2d8'; ctx.beginPath(); ctx.arc(X + 19, Y + 13 + bob, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#fff3a0'; ctx.fillRect(X + 18, Y + 12 + bob, 2, 2); }
+        P.stampProp(ctx, P.lily(o.v), X, Y + bob);
         break;
       }
       default: {
@@ -208,29 +168,14 @@ export class Objects {
     ctx.restore();
   }
 
-  /** 异界生物：沿用角色精灵管线，漂浮 + 底部微光 */
+  /** 异界生物：和威胁同一个怪物画法（冒险 §4.1），名字挂在头顶 */
   drawCreature(ctx, c) {
-    const spr = this.creatureSprites[c.type];
-    if (!spr) return;
-    // 怪物体型的异界生物：和威胁一样画（冒险 §4.1）
-    if (spr.palette) return this.drawMonster(ctx, { ...c, type: `c_${c.type}`, maxHp: null }, this.creatureLooks?.[c.type] || { bodyPlan: 'blob' }, this.S);
-    const cx = c.dx * TS + TS / 2, fy = c.dy * TS + TS - 2;
-    const fi = c.moving ? [1, 0, 2, 0][Math.floor(this.time * 6) % 4] : Math.floor(this.time * 2) % 2;
-    const float = Math.sin(this.time * 3 + c.dx) * 2;
-    ctx.fillStyle = c.friendly ? 'rgba(255,170,220,.35)' : 'rgba(110,80,220,.35)';
-    ctx.beginPath(); ctx.ellipse(cx, fy, 10, 4, 0, 0, 7); ctx.fill();
-    const img = spr[c.dir]?.[fi] || spr.down[0];
-    ctx.save();
-    ctx.globalAlpha = 0.92;
-    ctx.imageSmoothingEnabled = !spr.pixel;
-    const [lw, lh] = sprSize(img);
-    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(fy - lh * SCALE + 4 + float), lw * SCALE, lh * SCALE);
-    draw();
-    if (this.flashing(`creature:${c.id}`)) this.flashOver(ctx, draw);
-    ctx.restore();
+    if (!this.creatureSprites[c.type]) return;
+    this.drawMonster(ctx, { ...c, type: `c_${c.type}`, maxHp: null }, this.creatureLooks?.[c.type] || { bodyPlan: 'blob' }, this.S);
     if (c.friendly && c.name) {
+      const m = this.monSeen?.[c.id];
       ctx.save(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd6ee';
-      ctx.fillText(`💜${c.name}`, cx, fy - lh * SCALE - 2); ctx.restore();
+      ctx.fillText(`💜${c.name}`, c.dx * TS + TS / 2, (m ? m.fy - m.H : c.dy * TS) - 2); ctx.restore();
     }
   }
 
@@ -336,46 +281,61 @@ export class Objects {
     ctx.fill();
   }
 
+  /** 热气球：节庆前几天在地上慢慢充气，节庆夜里升空（球皮、吊篮是缓存图，只做缩放与平移） */
   drawBalloon(ctx, X, Y, S) {
     const t = this.time;
     const minute = S.t % 1440;
     const launched = S.festival && minute > 19.5 * 60;
     const inflating = S.day >= 3 && !launched;
-    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(X + 16, Y + 28, 14, 5, 0, 0, 7); ctx.fill();
+    const env = P.balloonEnvelope(), [ex0, ey0, ex1, ey1] = env.box;
+    const envAt = (x, y, s) => ctx.drawImage(env, x + ex0 * s, y + ey0 * s, (ex1 - ex0) * s, (ey1 - ey0) * s);
     if (!launched) {
-      ctx.fillStyle = '#8a5a30'; ctx.fillRect(X + 6, Y + 12, 20, 16);
-      ctx.fillStyle = '#b07a44'; for (let i = 0; i < 20; i += 4) ctx.fillRect(X + 6 + i, Y + 12, 2, 16);
-      if (inflating) {
-        const s = 0.6 + Math.sin(t * 0.8) * 0.05;
-        this.balloonShape(ctx, X + 16, Y - 30, 26 * s);
-        ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(X + 8, Y + 12); ctx.lineTo(X + 4, Y - 20); ctx.moveTo(X + 24, Y + 12); ctx.lineTo(X + 28, Y - 20); ctx.stroke();
-      } else {
-        ctx.fillStyle = '#e9a23b'; ctx.beginPath(); ctx.ellipse(X + 20, Y + 4, 14, 7, 0.3, 0, 7); ctx.fill();
-        ctx.fillStyle = '#d9534f'; ctx.beginPath(); ctx.ellipse(X + 12, Y + 6, 9, 5, -0.3, 0, 7); ctx.fill();
-      }
-    } else {
-      const rise = Math.min(260, (minute - 19.5 * 60) * 6);
-      const bx = X + 16 + Math.sin(t * 0.4) * 10, by = Y - 60 - rise + Math.sin(t * 0.9) * 4;
-      this.balloonShape(ctx, bx, by, 34);
-      ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(bx - 14, by + 26); ctx.lineTo(bx - 8, by + 48); ctx.moveTo(bx + 14, by + 26); ctx.lineTo(bx + 8, by + 48); ctx.stroke();
-      ctx.fillStyle = '#8a5a30'; ctx.fillRect(bx - 9, by + 48, 18, 12);
-      const fl = 0.6 + Math.random() * 0.4;
-      ctx.fillStyle = `rgba(255,170,60,${fl})`; ctx.beginPath(); ctx.ellipse(bx, by + 40, 3, 6 * fl, 0, 0, 7); ctx.fill();
-      this.balloonLight = { x: bx, y: by };
+      if (!inflating) return P.stampProp(ctx, P.balloonPile(), X, Y);
+      P.stampProp(ctx, P.balloonBasket(), X + 16, Y + 14);
+      envAt(X + 16, Y - 22, (0.6 + Math.sin(t * 0.8) * 0.05) * (26 / 34));
+      return;
     }
+    const rise = Math.min(260, (minute - 19.5 * 60) * 6);
+    const bx = X + 16 + Math.sin(t * 0.4) * 10, by = Y - 60 - rise + Math.sin(t * 0.9) * 4;
+    envAt(bx, by, 1);
+    P.stampProp(ctx, P.balloonBasket(), bx, by + 48);
+    const fl = 0.6 + Math.random() * 0.4;
+    ctx.fillStyle = `rgba(255,170,60,${fl})`; ctx.beginPath(); ctx.ellipse(bx, by + 40, 3, 6 * fl, 0, 0, 7); ctx.fill();
+    this.balloonLight = { x: bx, y: by };
   }
 
-  balloonShape(ctx, x, y, r) {
-    const cols = ['#e74c3c', '#f1c40f', '#3498db', '#f1c40f', '#e74c3c'];
-    ctx.save();
-    ctx.beginPath(); ctx.ellipse(x, y, r * 0.9, r, 0, 0, Math.PI * 2); ctx.clip();
-    for (let i = 0; i < 5; i++) { ctx.fillStyle = cols[i]; ctx.fillRect(x - r + (i * 2 * r) / 5, y - r, (2 * r) / 5 + 1, r * 2); }
-    const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, 2, x, y, r);
-    g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(0,0,0,.25)');
-    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.restore();
+  /** 四角星闪光 */
+  sparkle(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+  }
+
+  /**
+   * 画一个人：按姿势取帧（art/character.js 按需生成），站着时轻轻呼吸（以脚底为轴竖向缩放 ±1%，不另画帧）。
+   * 返回 { y0 头顶, draw }，draw 可以重复调用（受击闪白）。
+   */
+  figure(ctx, spr, cx, fy, dir, pose, i, { k = 1, seed = '' } = {}) {
+    const img = spr.frame ? spr.frame(pose, dir, i) : spr[dir]?.[0] || spr.down[0];
+    const [lw, lh] = sprSize(img);
+    const w = lw * SCALE * k;
+    let h = lh * SCALE * k;
+    if (pose === 'stand' || pose === 'sit') h *= 1 + Math.sin(this.time * 2.4 + (seed.length || 0) * 1.7) * 0.01;
+    const y0 = fy - h + 4 * k;
+    return { y0, draw: () => ctx.drawImage(img, Math.round(cx - w / 2), Math.round(y0), Math.round(w), Math.round(h)) };
+  }
+
+  /** 居民这一帧的姿势：走 / 跑（战斗中或赶路）、在长椅上坐、在田里采、在工作点干活、站 */
+  agentPose(a, S) {
+    if (a.moving) return [a.spd > 3.2 || S.fightKeys?.has(`agent:${a.id}`) ? 'run' : 'walk', a.walkPhase * 3];
+    const at = this.objectAt(Math.round(a.dx), Math.round(a.dy));
+    if (a.status === 'working' || a.status === 'acting') return [at === 'crop' ? 'gather' : 'craft', this.time * 2.5 + a.dx];
+    if (at === 'bench' && a.status !== 'sleeping') return ['sit', 0];
+    return ['stand', 0];
+  }
+  /** 这一格上的静态物体类型（长椅、作物……），按世界缓存成表 */
+  objectAt(x, y) {
+    if (this._objAtWorld !== this.world) { this._objAtWorld = this.world; this._objAt = new Map((this.world?.objects || []).map((o) => [`${o.x},${o.y}`, o.type])); }
+    return this._objAt.get(`${x},${y}`);
   }
 
   /** 访客化身：带兜帽的斗篷小人 + 名牌（自己的化身有金色光圈） */
@@ -393,13 +353,13 @@ export class Objects {
     const cache = (this.avatarSprites ||= {});
     if (cache[v.id]?.k !== k) cache[v.id] = { k, spr: buildSprites(look, v.name) };
     const spr = cache[v.id].spr;
-    const fi = v.moving ? [1, 0, 2, 0][Math.floor(this.time * 8) % 4] : 0;
-    const img = spr[v.dir]?.[fi] || spr.down[0];
-    const [lw, lh] = sprSize(img);
-    const y0 = fy - lh * SCALE + 4;
+    // 动作：走路 6 帧；自己正在采集 / 制作时蹲下采、抡锤（生活系统的读条）
+    const busy = v.mine && S.life?.busy;
+    const work = busy ? (S.life.nodes?.some((n) => n.id === busy.id) ? 'gather' : 'craft') : null;
+    const [pose, i] = v.moving ? ['walk', this.time * 12] : work ? [work, this.time * 3] : ['stand', 0];
+    const { y0, draw } = this.figure(ctx, spr, cx, fy, v.dir, pose, i, { seed: v.id });
     ctx.save();
     if (v.down) ctx.globalAlpha = 0.35 + (Math.sin(this.time * 12) > 0 ? 0.3 : 0);
-    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(y0), lw * SCALE, lh * SCALE);
     draw();
     if (this.flashing(`avatar:${v.id}`)) this.flashOver(ctx, draw);
     ctx.restore();
@@ -416,10 +376,8 @@ export class Objects {
     const spr = this.sprites[a.id];
     if (!spr) return;
     const cx = a.dx * TS + TS / 2, fy = a.dy * TS + TS - 2;
-    const walking = a.moving;
-    const fi = walking ? [1, 0, 2, 0][Math.floor(a.walkPhase * 2) % 4] : 0;
-    let bob = walking && fi ? -1 : 0;
-    if (a.speaking) bob -= Math.abs(Math.sin(this.time * 9)) * 2;
+    const [pose, i] = this.agentPose(a, S);
+    const bob = a.speaking && pose !== 'sit' ? -Math.abs(Math.sin(this.time * 9)) * 2 : 0;
     const sel = S.selected === a.id;
     // 影子
     ctx.fillStyle = 'rgba(0,0,0,.22)';
@@ -430,9 +388,7 @@ export class Objects {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(cx, fy, 15 + p * 3, 6 + p, 0, 0, 7); ctx.stroke();
     }
-    const img = spr[a.dir]?.[fi] || spr.down[0];
-    const [lw, lh] = sprSize(img);
-    const draw = () => ctx.drawImage(img, Math.round(cx - (lw * SCALE) / 2), Math.round(fy - lh * SCALE + 4 + bob), lw * SCALE, lh * SCALE);
+    const { draw } = this.figure(ctx, spr, cx, fy + bob, a.dir, pose, i, { seed: a.id });
     // 武器与盾（冒险 §4.2）：朝上时在身后
     if (a.dir === 'up') this.drawGear(ctx, `agent:${a.id}`, cx, fy + bob, a.dir, a.wp, a.sh);
     draw();

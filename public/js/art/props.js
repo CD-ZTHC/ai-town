@@ -247,3 +247,174 @@ export function rock(v) {
     g.fillStyle = 'rgba(100,150,80,.6)'; g.beginPath(); g.ellipse(cx + r * 0.2, cy + r * 0.45, r * 0.55, r * 0.16, 0, 0, 7); g.fill();
   });
 }
+
+// ---------------------------------------------------------------- 路灯（铸铁杆 + 带顶帽的灯笼；夜里灯罩换成暖光）
+export function lamp(on) {
+  return propSprite(`lamp|${on ? 1 : 0}`, [4, -36, 28, 32], (g) => {
+    shadow(g, 16, 28, 7, 2.2);
+    const iron = '#3e3e4c';
+    cel(g, rect(11.5, 23, 9, 5, 1.5), iron, { line: 0.45, sh: 1 });
+    cel(g, rect(14.3, -15, 3.4, 39, 1), iron, { line: 0.45, sh: 1.2, hi: 0.5 });
+    cel(g, rect(12.5, -16, 7, 2.2, 1), iron, { line: 0.4, sh: 0.6 });
+    // 灯笼：玻璃（亮着是暖黄平涂 + 中心一块更亮的色），四根框
+    const glass = on ? '#ffd97a' : '#cfdbe2';
+    cel(g, rect(10, -25.5, 12, 10, 2), glass, { line: 0.45, sh: on ? 0 : 1.2, shadow: on ? undefined : '#a9bac4' });
+    g.fillStyle = on ? '#fff4c8' : 'rgba(255,255,255,.6)'; g.beginPath(); g.roundRect(on ? 12.5 : 11.4, -23.6, on ? 7 : 2, on ? 6.5 : 6, 1.5); g.fill();
+    g.strokeStyle = iron; g.lineWidth = 0.9; g.beginPath(); g.moveTo(16, -25.5); g.lineTo(16, -15.5); g.stroke();
+    cel(g, poly(8.5, -25, 23.5, -25, 16, -32), iron, { line: 0.45, sh: 1, hi: 0.4 });
+    cel(g, ell(16, -33, 1.4, 1.4), iron, { line: 0.3, sh: 0.4 });
+  });
+}
+
+// ---------------------------------------------------------------- 集市摊位（木台面 + 扇贝边的条纹布篷；货物 emoji 由画面另画）
+export function stall(w, color) {
+  return propSprite(`stall|${w}|${color}`, [-6, -32, w + 6, 32], (g) => {
+    later(g, () => { g.fillStyle = 'rgba(40,50,90,.2)'; g.beginPath(); g.ellipse(w / 2 + 3, 28, w / 2 + 2, 5, 0, 0, 7); g.fill(); });
+    for (const x of [3, w - 6]) cel(g, rect(x, -22, 3, 36), '#6a4428', { line: 0.4, sh: 0.8 });
+    cel(g, rect(2, 12, w - 4, 15, 2.5), WOOD, { ...O, sh: 2.4 });
+    g.strokeStyle = rgba(DARKWOOD, 0.6); g.lineWidth = 0.7; for (let i = 10; i < w - 4; i += 9) { g.beginPath(); g.moveTo(i, 16); g.lineTo(i, 26); g.stroke(); }
+    cel(g, rect(1, 11, w - 2, 3, 1.2), '#c99560', { line: 0.4, sh: 0.6 });
+    // 布篷：一条一条，色 / 白相间，下沿是半圆的扇贝边
+    for (let i = 0, k = 0; i < w + 4; i += 8, k++) {
+      const c = k % 2 ? '#fff6e6' : color;
+      cel(g, (q) => { q.moveTo(-2 + i, -27); q.lineTo(6 + i, -27); q.lineTo(6 + i, -16); q.arc(2 + i, -16, 4, 0, Math.PI); q.closePath(); }, c, { line: 0.4, sh: 1.6, dir: [0, -1] });
+    }
+    cel(g, rect(-3, -29, w + 6, 3, 1.4), tone(color, -0.18), { line: 0.45, sh: 0.6 });
+  });
+}
+
+// ---------------------------------------------------------------- 热气球（球皮、吊篮、瘪着的一堆，分开缓存，充气 / 升空时只缩放与平移）
+const GORES = ['#e74c3c', '#f1c40f', '#3498db', '#f1c40f', '#e74c3c'];
+export function balloonEnvelope() {
+  return propSprite('balloon|env', [-38, -40, 38, 36], (g) => {
+    const r = 34, body = (q) => { q.moveTo(0, r); q.bezierCurveTo(-r * 0.55, r * 0.55, -r * 0.98, r * 0.1, -r * 0.9, -r * 0.25); q.bezierCurveTo(-r * 0.8, -r * 1.05, r * 0.8, -r * 1.05, r * 0.9, -r * 0.25); q.bezierCurveTo(r * 0.98, r * 0.1, r * 0.55, r * 0.55, 0, r); q.closePath(); };
+    g.save(); g.beginPath(); body(g); g.clip();
+    // 五片球皮：每片平涂，右边一条硬边阴影，最右的两片整体压暗（球是圆的）
+    for (let i = 0; i < 5; i++) {
+      const x0 = -r + (i * 2 * r) / 5, x1 = x0 + (2 * r) / 5;
+      const c = i >= 3 ? tone(GORES[i], -0.16) : GORES[i];
+      g.fillStyle = c; g.fillRect(x0, -r - 2, x1 - x0 + 0.5, r * 2 + 4);
+      g.fillStyle = tone(c, -0.2); g.fillRect(x1 - 3, -r - 2, 3.5, r * 2 + 4);
+    }
+    g.fillStyle = 'rgba(80,50,120,.28)'; g.beginPath(); g.ellipse(r * 0.35, r * 0.35, r * 0.9, r * 0.6, -0.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-r * 0.42, -r * 0.5, r * 0.16, r * 0.3, 0.4, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.beginPath(); body(g); g.strokeStyle = '#6a2a30'; g.lineWidth = 0.6; g.stroke();
+    cel(g, rect(-7, r - 3, 14, 4, 1.5), '#c08a58', { line: 0.4, sh: 0.6 });
+  });
+}
+export function balloonBasket() {
+  return propSprite('balloon|basket', [-12, -24, 12, 14], (g) => {
+    g.strokeStyle = '#5a3a22'; g.lineWidth = 0.8;
+    g.beginPath(); g.moveTo(-7, -22); g.lineTo(-8, 0); g.moveTo(7, -22); g.lineTo(8, 0); g.stroke();
+    cel(g, rect(-9, 0, 18, 12, 2), '#a8743e', { ...O, sh: 2 });
+    g.strokeStyle = rgba(DARKWOOD, 0.7); g.lineWidth = 0.6; for (let x = -6; x < 9; x += 4) { g.beginPath(); g.moveTo(x, 1); g.lineTo(x, 11); g.stroke(); }
+    cel(g, rect(-10, -1, 20, 3, 1.5), '#c99560', { line: 0.4, sh: 0.5 });
+  });
+}
+export function balloonPile() {
+  return propSprite('balloon|pile', [0, -6, 36, 32], (g) => {
+    shadow(g, 16, 28, 15, 4);
+    cel(g, rect(6, 12, 20, 16, 2), '#a8743e', { ...O, sh: 2 });
+    g.strokeStyle = rgba(DARKWOOD, 0.7); g.lineWidth = 0.6; for (let x = 9; x < 26; x += 4) { g.beginPath(); g.moveTo(x, 13); g.lineTo(x, 27); g.stroke(); }
+    cel(g, (q) => q.ellipse(20, 4, 14, 7, 0.3, 0, Math.PI * 2), '#e9a23b', { ...O, sh: 2 });
+    cel(g, (q) => q.ellipse(12, 6, 9, 5, -0.3, 0, Math.PI * 2), '#d9534f', { ...O, sh: 1.6 });
+  });
+}
+
+// ---------------------------------------------------------------- 暗月界：月井、晶簇、月光花、睡莲
+export function moonwell() {
+  return propSprite('moonwell', [-2, -4, 66, 56], (g) => {
+    const cx = 32, cy = 36;
+    later(g, () => { g.fillStyle = 'rgba(10,6,30,.35)'; g.beginPath(); g.ellipse(cx + 2, cy + 8, 31, 14, 0, 0, 7); g.fill(); });
+    cel(g, ell(cx, cy + 4, 28, 14), '#5d5690', { line: 0.6, sh: 2.4 });
+    cel(g, ell(cx, cy, 28, 13), '#9a93c8', { line: 0.6, sh: 1.4, hi: 0.6 });
+    g.strokeStyle = rgba('#5d5690', 0.6); g.lineWidth = 0.6;
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 22.5, cy + Math.sin(a) * 9.5); g.lineTo(cx + Math.cos(a) * 27.5, cy + Math.sin(a) * 12.5); g.stroke(); }
+    // 井水：平涂的月光蓝，外圈一道深色、左上一块亮
+    cel(g, ell(cx, cy, 22, 9), '#86a6ff', { line: 0.5, sh: 0 });
+    g.save(); g.beginPath(); g.ellipse(cx, cy, 22, 9, 0, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#5a78e0'; g.beginPath(); g.ellipse(cx + 3, cy + 3, 22, 8, 0, 0, Math.PI * 2); g.rect(-100, -100, 300, 300); g.fill('evenodd');
+    g.fillStyle = '#e6f0ff'; g.beginPath(); g.ellipse(cx - 6, cy - 2, 8, 2.6, -0.1, 0, Math.PI * 2); g.fill();
+    g.restore();
+  });
+}
+export function crystal(v) {
+  const q = Math.round(v * 3) / 3;
+  return propSprite(`crystal|${q}`, [0, -26, 32, 32], (g) => {
+    shadow(g, 16, 26, 10, 3.2);
+    const prism = (x, h, w, lean) => {
+      const top = [x + lean, 26 - h];
+      // 三个面：左亮、右暗、中间是底色（平涂的宝石切面）
+      cel(g, poly(x - w, 26, x - w * 0.9 + lean * 0.7, 26 - h * 0.78, top[0], top[1], x + w * 0.9 + lean * 0.7, 26 - h * 0.78, x + w, 26), '#7b5cd6', { line: 0.45, sh: 0 });
+      g.fillStyle = '#b69bff'; g.beginPath(); g.moveTo(x - w, 26); g.lineTo(x - w * 0.9 + lean * 0.7, 26 - h * 0.78); g.lineTo(top[0], top[1]); g.lineTo(x - w * 0.15, 26); g.closePath(); g.fill();
+      g.fillStyle = '#5a3fae'; g.beginPath(); g.moveTo(x + w * 0.4, 26); g.lineTo(x + w * 0.9 + lean * 0.7, 26 - h * 0.78); g.lineTo(top[0], top[1]); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(x - w * 0.55, 24); g.lineTo(x - w * 0.5 + lean * 0.6, 26 - h * 0.7); g.lineTo(x - w * 0.3 + lean * 0.6, 26 - h * 0.66); g.lineTo(x - w * 0.35, 24); g.closePath(); g.fill();
+    };
+    const h = 20 + q * 18;
+    prism(9.5, h * 0.55, 3.2, -2.5);
+    prism(22, h * 0.7, 3.6, 2.5);
+    prism(15.5, h, 4.6, 0.5);
+  });
+}
+export function moonflower(v) {
+  const q = Math.round(v * 2) / 2;
+  return propSprite(`moonflower|${q}`, [4, 0, 28, 30], (g) => {
+    later(g, () => { g.fillStyle = 'rgba(10,6,30,.3)'; g.beginPath(); g.ellipse(16, 27, 5, 1.6, 0, 0, 7); g.fill(); });
+    g.strokeStyle = '#2d6a62'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(16, 27); g.quadraticCurveTo(15 + q * 2, 20, 16, 13); g.stroke();
+    for (const s of [-1, 1]) cel(g, (p) => { p.moveTo(16, 23); p.quadraticCurveTo(16 + s * 3, 19.5, 16 + s * 6, 21); p.quadraticCurveTo(16 + s * 3, 23.5, 16, 23); p.closePath(); }, '#3f8a7a', { line: 0.3, sh: 0.5 });
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * Math.PI * 2; cel(g, ell(16 + Math.cos(a) * 3.2, 12 + Math.sin(a) * 3.2, 2.6, 2.6), '#a8ecff', { line: 0.3, sh: 0.6, shadow: '#6cc2e8' }); }
+    cel(g, ell(16, 12, 1.6, 1.6), '#fff6c8', { line: 0.25, sh: 0.3 });
+  });
+}
+export function lily(v) {
+  const flower = v > 0.6;
+  return propSprite(`lily|${flower ? 1 : 0}`, [4, 4, 28, 26], (g) => {
+    cel(g, (p) => { p.moveTo(16, 16); p.arc(16, 16, 7, 0.4, Math.PI * 2 - 0.1); p.closePath(); }, '#3f8f45', { line: 0.4, sh: 1 });
+    g.strokeStyle = '#2c6e34'; g.lineWidth = 0.4; for (const a of [1.2, 2.4, 3.6, 4.8]) { g.beginPath(); g.moveTo(16, 16); g.lineTo(16 + Math.cos(a) * 5.5, 16 + Math.sin(a) * 5.5); g.stroke(); }
+    if (flower) { for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; cel(g, ell(19 + Math.cos(a) * 1.8, 13 + Math.sin(a) * 1.8, 1.8, 1.8), '#ffc2d8', { line: 0.25, sh: 0.4 }); } cel(g, ell(19, 13, 1, 1), '#fff3a0', { line: 0.2, sh: 0 }); }
+  });
+}
+
+// ---------------------------------------------------------------- 生活系统：枯木、钓点木桩、工作台（灶台、织机、工作台）
+export function deadwood(empty) {
+  return propSprite(`deadwood|${empty ? 1 : 0}`, [0, 6, 34, 30], (g) => {
+    shadow(g, 16, 25, 12, 2.8);
+    if (empty) { cel(g, rect(10, 17, 12, 6, 2), '#6b4a30', O); cel(g, ell(12.5, 20, 2.4, 2.8), '#c9a070', { line: 0.3, sh: 0.5 }); return; }
+    cel(g, (p) => p.roundRect(4, 15, 23, 8, 3.5), '#7a5534', { ...O, sh: 1.6 });
+    cel(g, ell(26, 19, 3, 4), '#c9a070', { line: 0.35, sh: 0.8 });
+    g.strokeStyle = rgba('#8a6040', 0.8); g.lineWidth = 0.4; g.beginPath(); g.arc(26, 19, 1.6, 0, 7); g.stroke();
+    cel(g, (p) => { p.moveTo(10, 15); p.quadraticCurveTo(8, 10, 11, 8); p.quadraticCurveTo(11.5, 12, 12.5, 15); p.closePath(); }, '#5b8a3a', { line: 0.3, sh: 0.4 });
+  });
+}
+export function post() {
+  return propSprite('post', [8, 6, 24, 30], (g) => {
+    shadow(g, 16, 25, 5, 1.8);
+    cel(g, rect(13, 10, 6, 15, 1.5), '#6b4a30', { ...O, sh: 1.2, hi: 0.5 });
+    cel(g, ell(16, 10.5, 3, 1.2), '#a07a50', { line: 0.3, sh: 0.3 });
+  });
+}
+export function station(kind) {
+  return propSprite(`station|${kind}`, [0, -4, 34, 32], (g) => {
+    shadow(g, 16, 27, 13, 3);
+    if (kind === 'stove') {
+      cel(g, (p) => p.roundRect(8, 12, 18, 14, 3), '#a65d44', { ...O, sh: 2 });
+      for (const [x, y] of [[11, 17], [19, 20], [14, 23]]) { g.fillStyle = rgba('#6e3a2a', 0.7); g.fillRect(x, y, 5, 1); }
+      cel(g, (p) => { p.moveTo(13, 26); p.lineTo(13, 21); p.arc(17, 21, 4, Math.PI, 0); p.lineTo(21, 26); p.closePath(); }, '#2a1a14', { line: 0.3, sh: 0 });
+      cel(g, (p) => p.roundRect(11, 4, 12, 7, 2), '#4a4a52', { ...O, sh: 1, hi: 0.4 });
+      cel(g, rect(10, 3, 14, 2, 1), '#5d5d66', { line: 0.3, sh: 0.3 });
+    } else if (kind === 'loom') {
+      for (const x of [6, 25]) cel(g, rect(x, 2, 3, 24), '#7a5534', { ...O, sh: 0.8 });
+      cel(g, rect(6, 2, 22, 3, 1), '#956a42', { line: 0.4, sh: 0.6 });
+      cel(g, rect(6, 19, 22, 3, 1), '#956a42', { line: 0.4, sh: 0.6 });
+      g.strokeStyle = '#efe4cc'; g.lineWidth = 0.6; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(10 + i * 1.8, 5); g.lineTo(10 + i * 1.8, 19); g.stroke(); }
+      cel(g, rect(9.5, 12, 15, 5, 0.6), '#d9c7a0', { line: 0.35, sh: 0.8 });
+      g.fillStyle = '#a8402c'; g.fillRect(9.5, 14, 15, 1);
+    } else {
+      for (const x of [6, 24]) cel(g, rect(x, 16, 3, 10), '#6b4a30', { line: 0.4, sh: 0.6 });
+      cel(g, rect(3, 12, 27, 5, 1.5), '#a8774a', { ...O, sh: 1.2, hi: 0.4 });
+      cel(g, rect(8, 9, 11, 3, 1), '#c8ccd4', { line: 0.35, sh: 0.6, hi: 0.3 });
+      cel(g, rect(21, 8, 4, 4, 1), '#c9a070', { line: 0.3, sh: 0.5 });
+    }
+  });
+}

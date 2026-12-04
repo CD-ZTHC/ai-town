@@ -1,8 +1,8 @@
 // 群众的画面（docs/design/populace.md §7）：各地点按人数画出路人，人流沿着道路走，聚集的人围成一圈。
 // 服务器只给人数（快照的 crowd）和人流的路径（populace 推送），每个路人的位置由地点、类别、序号决定（每帧稳定）。
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
-import { TS, SCALE } from './util.js';
-import { buildSprites, sprSize } from '../sprites.js';
+import { TS } from './util.js';
+import { buildSprites } from '../sprites.js';
 
 const SKIN = ['#e8c6a0', '#d9b99b', '#c99a78', '#f0d2b0', '#b98a68'];
 const HAIR = ['#2a2a2a', '#3b2a20', '#5a4030', '#1f1f28', '#7a6a5a', '#c8c0b0'];
@@ -119,7 +119,7 @@ export class PopulaceLayer {
     const X = p.x * TS + TS / 2, Y = p.y * TS + TS - 2;
     const sp = p.hurry ? 12 : 6;
     const k = 0.8; // 比居民小一号，但看得清
-    const fi = p.moving ? [1, 0, 2, 0][Math.floor((this.time * sp + p.seed) / 1.6) % 4] : 0;
+    const pose = p.moving ? (p.hurry ? 'run' : 'walk') : 'stand', i = ((this.time * sp + p.seed) / 1.6) * 1.5;
     const dir = p.face ? (Math.abs(p.face.x - p.x) > Math.abs(p.face.y - p.y) ? (p.face.x > p.x ? 'right' : 'left') : p.face.y > p.y ? 'down' : 'up') : 'down';
     const sel = S?.selected === p.id || S?.hover === p.id;
     ctx.save();
@@ -127,9 +127,7 @@ export class PopulaceLayer {
     ctx.fillStyle = 'rgba(0,0,0,.2)';
     ctx.beginPath(); ctx.ellipse(X, Y, 8, 3, 0, 0, 7); ctx.fill();
     if (sel) { ctx.strokeStyle = '#ffd666'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X, Y, 11, 4, 0, 0, 7); ctx.stroke(); }
-    const img = spr[dir][fi], [lw, lh] = sprSize(img);
-    const w = lw * SCALE * k, h = lh * SCALE * k;
-    ctx.drawImage(img, X - w / 2, Y - h + 3, w, h);
+    this.figure(ctx, spr, X, Y - 1, dir, pose, i, { k, seed: String(p.seed) }).draw();
     ctx.restore();
   }
 

@@ -10,9 +10,10 @@ import { DarkLayer } from './render/dark.js';
 import { PopulaceLayer } from './render/populace.js';
 import { CombatLayer } from './render/combat.js';
 import { StageLayer } from './render/stage.js';
-import { AdventureLayer, MONSTER_PLANS } from './render/adventure.js';
+import { AdventureLayer } from './render/adventure.js';
 import { LifeLayer } from './render/life.js';
-import { buildMonster } from './monsters.js';
+import { buildMonster } from './art/monster.js';
+import { artBudget } from './art/character.js';
 
 // 其他模块与测试从这里导入
 export { TS, skyAt, h2, vnoise, hexToRgb, mix, lerp, clamp01 } from './render/util.js';
@@ -39,10 +40,10 @@ export class Renderer {
     this.creatureSprites = {};
   }
 
-  /** 世界规格里的异界生物图鉴 → 预生成像素精灵 */
+  /** 世界规格里的异界生物图鉴 → 预生成精灵 */
   setCreatureTypes(types = {}) {
-    // 冒险的怪物体型（docs/design/adventure.md §4.1）用怪物生成器，原有的三种沿用角色精灵管线
-    for (const [id, c] of Object.entries(types)) if (!this.creatureSprites[id] && c.look?.bodyPlan) this.creatureSprites[id] = MONSTER_PLANS.includes(c.look.bodyPlan) ? buildMonster(c.look) : buildSprites(c.look);
+    // 所有体型（含幽影 / 影犬 / 守望者）都用怪物生成器（docs/design/adventure.md §4.1）
+    for (const [id, c] of Object.entries(types)) if (!this.creatureSprites[id] && c.look?.bodyPlan) this.creatureSprites[id] = buildMonster(c.look);
   }
 
   /** 能力等产生的一次性特效（世界坐标，单位：格） */
@@ -110,6 +111,7 @@ export class Renderer {
 
   frame(S, dt) {
     this.time += dt;
+    artBudget(4); // 这一帧最多花 4ms 生成新的动作帧，其余的下一帧再补
     const { ctx, dpr } = this;
     const cam = S.cam;
     const minute = S.t % 1440;

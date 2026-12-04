@@ -1,14 +1,17 @@
 // 静态层：地形瓦片、树木、围栏与农田等静态物件、建筑、小地图底图（世界变化时重建一次）
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
-import { shade } from '../sprites.js';
 import { buildTree, buildBush } from '../art/plant.js';
 import { TREE_SPECIES } from '../art/catalog.js';
-import { paintBuilding } from '../art/building.js';
+import { paintBuilding, paintRuin } from '../art/building.js';
+import { tone as shadeHex } from '../art/color.js';
 import * as P from '../art/props.js';
-import { TS, T, h2, vnoise, mix, clamp01, roundRect } from './util.js';
+import { TS, T, h2, vnoise, clamp01, roundRect } from './util.js';
 
 // 默认色板偏灰绿、偏柔（江南水乡的雨后草地，而不是荧光绿），湖水带一点青
 const DEFAULT_PAL = { grass: ['#6a9a50', '#88b268'], blade: ['#5b8a46', '#9cc27c'] };
+/** 石板路的色：缝、两种石色、上沿亮边、下沿暗边（暗月界的月石路偏紫） */
+const COBBLE = { gap: '#a89676', a: '#e0d0aa', b: '#cdbb92', hi: 'rgba(255,250,230,.45)', lo: 'rgba(110,85,60,.28)' };
+const MOON_STONE = { gap: '#4a3f86', a: '#9c90d8', b: '#887cc4', hi: 'rgba(230,220,255,.5)', lo: 'rgba(40,28,90,.4)' };
 
 export class Terrain {
   /** 树与灌木：按种子长出来的矢量植物（art/plant.js），每个树种缓存 4 个变体 */
@@ -40,15 +43,15 @@ export class Terrain {
       if (t === T.GRASS || t === T.FLOWER) this.paintGrass(g, x, y, t === T.FLOWER);
       else if (t === T.PATH) this.paintCobble(g, x, y);
       else if (t === T.MOON) this.paintMoonGrass(g, x, y);
-      else if (t === T.MOONPATH) this.paintSpeckle(g, x, y, '#8d86b8', '#77709f', '#a9a2d4');
+      else if (t === T.MOONPATH) this.paintCobble(g, x, y, MOON_STONE);
       else if (t === T.VOID) this.paintVoid(g, x, y);
       else if (t === T.PLAZA) this.paintPlaza(g, x, y);
-      else if (t === T.DIRT) this.paintSpeckle(g, x, y, '#c9a46e', '#b58f5a', '#d8b884');
-      else if (t === T.SAND) this.paintSpeckle(g, x, y, '#ecd9a2', '#dcc68a', '#f6e8bd');
+      else if (t === T.DIRT) this.paintGround(g, x, y, '#c9a46e');
+      else if (t === T.SAND) this.paintGround(g, x, y, '#ecd9a2');
       else if (t === T.SOIL) {
-        this.paintSpeckle(g, x, y, '#8a5c3a', '#744a2c', '#9a6a45');
-        g.fillStyle = 'rgba(60,35,20,.45)';
-        for (let i = 4; i < TS; i += 8) g.fillRect(X, Y + i, TS, 2);
+        this.paintGround(g, x, y, '#8a5c3a');
+        // 垄沟：一道暗一道亮的平涂条
+        for (let i = 4; i < TS; i += 8) { g.fillStyle = 'rgba(60,35,20,.4)'; g.fillRect(X, Y + i, TS, 2); g.fillStyle = 'rgba(190,140,100,.25)'; g.fillRect(X, Y + i - 1.5, TS, 1.2); }
       } else if (isWater(t)) {
         // 底色已由 paintWash 铺好（平滑过渡），这里只加几道粼光
         if (h2(x, y, 41) > 0.6) { g.strokeStyle = 'rgba(220,240,250,.18)'; g.lineWidth = 1; g.beginPath(); const lx = X + h2(x, y, 42) * 20, ly = Y + 6 + h2(x, y, 43) * 20; g.moveTo(lx, ly); g.quadraticCurveTo(lx + 5, ly - 1.5, lx + 10, ly); g.stroke(); }
@@ -109,19 +112,16 @@ export class Terrain {
         }
       }
     }
-    // 暗月界：浮岛边缘的微光
+    // 暗月界：浮岛的崖壁（下方是虚空时画一截带硬边阴影的岩壁），其余边缘一道微光
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (tile(x, y) !== T.VOID) continue;
-      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        const nt = tile(x + dx, y + dy);
-        if (nt !== T.MOON && nt !== T.MOONPATH) continue;
-        const X = x * TS, Y = y * TS;
-        g.fillStyle = dy === -1 ? 'rgba(60,40,110,.95)' : 'rgba(170,140,255,.35)';
-        if (dy === -1) g.fillRect(X, Y, TS, 10); // 岛的侧面
-        if (dy === 1) g.fillRect(X, Y + TS - 3, TS, 3);
-        if (dx === -1) g.fillRect(X, Y, 3, TS);
-        if (dx === 1) g.fillRect(X + TS - 3, Y, 3, TS);
-      }
+      const X = x * TS, Y = y * TS;
+      const land = (dx, dy) => { const nt = tile(x + dx, y + dy); return nt === T.MOON || nt === T.MOONPATH; };
+      if (land(0, -1)) this.paintCliff(g, x, y);
+      g.fillStyle = 'rgba(190,165,255,.45)';
+      if (land(0, 1)) g.fillRect(X, Y + TS - 2, TS, 2);
+      if (land(-1, 0)) g.fillRect(X, Y, 2, TS);
+      if (land(1, 0)) g.fillRect(X + TS - 2, Y, 2, TS);
     }
     // 广场马赛克：云溪镇喷泉周围的圆环（手工布局的坐标）
     if (this.world.id === 'town' && (!this.world.generator || this.world.generator === 'yunxi-v1')) {
@@ -174,11 +174,14 @@ export class Terrain {
     const cache = new Map();
     const pal = (p) => { if (!cache.has(p)) cache.set(p, [rgb(p.grass[0]), rgb(p.grass[1])]); return cache.get(p); };
     const WATER = [rgb('#478ea3'), rgb('#68abb8')], DEEP = [rgb('#2e6d86'), rgb('#3f8399')];
+    const MOON = [rgb('#3d3574'), rgb('#6457a8')], VOID = [rgb('#0c0a24'), rgb('#2a1d5c')];
     for (let py = 0; py < wc.height; py++) for (let px = 0; px < wc.width; px++) {
       const x = Math.floor(px / 4), y = Math.floor(py / 4), t = this.tileAt(x, y);
       const wx = px * k, wy = py * k;
       let a, b, n;
       if (t === T.WATER || t === T.DEEP) { [a, b] = t === T.DEEP ? DEEP : WATER; n = vnoise(wx / 90, wy / 90, 3) * 0.8 + vnoise(wx / 23, wy / 23, 5) * 0.2; }
+      else if (t === T.MOON || t === T.MOONPATH) { [a, b] = MOON; n = vnoise(wx / 120, wy / 120, 5) * 0.75 + vnoise(wx / 31, wy / 31, 6) * 0.25; }
+      else if (t === T.VOID) { [a, b] = VOID; n = vnoise(wx / 160, wy / 90, 9) * 0.8 + vnoise(wx / 40, wy / 40, 8) * 0.2; }
       else { [a, b] = pal(this.grassPal(x, y)); n = vnoise(wx / 150, wy / 150) * 0.7 + vnoise(wx / 37, wy / 37, 2) * 0.3; }
       // 动画背景式的色块：把连续的明暗压成三档（暗 / 中 / 亮），边缘由放大时的平滑柔一点
       n = n < 0.4 ? 0.1 : n < 0.62 ? 0.5 : 0.92;
@@ -223,30 +226,52 @@ export class Terrain {
     }
   }
 
+  /** 暗月草：底色在 paintWash；这里是几簇发微光的弯草和偶尔一颗四角星的亮点（sparkle 在 objects.js） */
   paintMoonGrass(g, x, y) {
     const X = x * TS, Y = y * TS;
-    for (let by = 0; by < TS; by += 4) for (let bx = 0; bx < TS; bx += 4) {
-      const n = vnoise((X + bx) / 120, (Y + by) / 120, 5) * 0.8 + (h2(X + bx, Y + by, 3) - 0.5) * 0.3;
-      g.fillStyle = mix('#3b3470', '#5a4f9a', n);
-      g.fillRect(X + bx, Y + by, 4, 4);
+    g.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      if (h2(x, y, i + 70) < 0.4) continue;
+      const tx = X + 3 + h2(x, y, i) * 26, ty = Y + 6 + h2(y, x, i + 9) * 22;
+      for (let j = -1; j <= 1; j++) {
+        g.strokeStyle = h2(x, y, i * 3 + j + 3) > 0.5 ? '#7d6fc8' : '#a493e6';
+        g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(tx + j * 1.2, ty + 3); g.quadraticCurveTo(tx + j * 1.6, ty + 1, tx + j * 2.4, ty - 1.4 - (j ? 0 : 1.4)); g.stroke();
+      }
     }
-    if (h2(x, y, 11) > 0.7) { g.fillStyle = '#b9a8ff'; g.fillRect(X + h2(x, y, 12) * 28, Y + h2(x, y, 13) * 28, 2, 2); }
+    if (h2(x, y, 11) > 0.72) this.sparkle(g, X + 4 + h2(x, y, 12) * 24, Y + 4 + h2(x, y, 13) * 24, 1.8, '#d9ccff');
   }
 
+  /** 虚空：底色（深靛的星云带）在 paintWash；这里撒星星 */
   paintVoid(g, x, y) {
     const X = x * TS, Y = y * TS;
-    g.fillStyle = mix('#0b0820', '#1a1240', vnoise(x / 6, y / 6, 9));
-    g.fillRect(X, Y, TS, TS);
-    for (let i = 0; i < 2; i++) if (h2(x, y, 20 + i) > 0.55) {
-      g.fillStyle = h2(x, y, 30 + i) > 0.8 ? '#fff6d0' : 'rgba(200,190,255,.7)';
-      g.fillRect(X + h2(x, y, 40 + i) * 30, Y + h2(x, y, 50 + i) * 30, 1.5, 1.5);
+    for (let i = 0; i < 2; i++) if (h2(x, y, 20 + i) > 0.6) {
+      const sx = X + h2(x, y, 40 + i) * 30, sy = Y + h2(x, y, 50 + i) * 30;
+      if (h2(x, y, 30 + i) > 0.85) this.sparkle(g, sx, sy, 2.2, '#fff6d0');
+      else { g.fillStyle = 'rgba(210,200,255,.75)'; g.beginPath(); g.arc(sx, sy, 0.8, 0, 7); g.fill(); }
     }
+  }
+
+  /** 浮岛的崖壁：上沿一道受光的唇边，岩面两块平涂明暗，下沿参差地断进虚空 */
+  paintCliff(g, x, y) {
+    const X = x * TS, Y = y * TS, d = 12 + h2(x, y, 61) * 8;
+    const jag = (k) => Y + d - h2(x + k, y, 62) * 5;
+    g.beginPath(); g.moveTo(X, Y);
+    g.lineTo(X + TS, Y);
+    for (let k = 4; k >= 0; k--) g.lineTo(X + (k / 4) * TS, jag(k) + (k % 2 ? 3 : 0));
+    g.closePath();
+    g.fillStyle = '#3a2d6e'; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = '#2a2056'; g.fillRect(X + TS * (0.45 + h2(x, y, 63) * 0.2), Y, TS, d + 4);
+    g.fillStyle = '#5a4b9a'; g.fillRect(X, Y, TS, 3);
+    g.restore();
+    g.strokeStyle = 'rgba(20,12,44,.8)'; g.lineWidth = 0.8; g.stroke();
   }
 
   /** 石板路：错缝的圆角石块，上沿受光、下沿压暗 */
-  paintCobble(g, x, y) {
+  paintCobble(g, x, y, C = COBBLE) {
     const X = x * TS, Y = y * TS;
-    g.fillStyle = '#a89676';
+    g.fillStyle = C.gap;
     g.fillRect(X, Y, TS, TS);
     for (let r = 0; r < 4; r++) {
       const off = (r + y * 4) % 2 ? 4 : 0;
@@ -255,10 +280,10 @@ export class Terrain {
         const n = h2(x * 4 + cI, y * 4 + r);
         const x0 = Math.max(X, sx + 0.8), x1 = Math.min(X + TS, sx + 7.6);
         if (x1 - x0 < 1) continue;
-        g.fillStyle = mix('#c7b48a', '#e2d3ad', n);
+        g.fillStyle = n > 0.5 ? C.a : C.b;
         roundRect(g, x0, sy + 0.8, x1 - x0, 6.6, 2); g.fill();
-        g.fillStyle = 'rgba(255,250,230,.35)'; g.fillRect(x0 + 1, sy + 1.4, x1 - x0 - 2, 1);
-        g.fillStyle = 'rgba(80,60,40,.18)'; g.fillRect(x0 + 1, sy + 6.2, x1 - x0 - 2, 1);
+        g.fillStyle = C.hi; g.fillRect(x0 + 1, sy + 1.4, x1 - x0 - 2, 1);
+        g.fillStyle = C.lo; g.fillRect(x0 + 1, sy + 5.6, x1 - x0 - 2, 1.6);
       }
     }
   }
@@ -275,13 +300,16 @@ export class Terrain {
     if (h2(x, y, 11) > 0.8) { g.fillStyle = 'rgba(150,125,95,.25)'; g.fillRect(X + 8 + h2(x, y) * 12, Y + 10, 6, 1); }
   }
 
-  paintSpeckle(g, x, y, base, dark, light) {
+  /** 土路 / 沙地 / 田土：平涂底色 + 几块带硬边阴影的小石子（不再撒像素点） */
+  paintGround(g, x, y, base) {
     const X = x * TS, Y = y * TS;
-    g.fillStyle = base;
-    g.fillRect(X, Y, TS, TS);
-    for (let i = 0; i < 14; i++) {
-      g.fillStyle = h2(x, y, i) > 0.5 ? dark : light;
-      g.fillRect(X + Math.floor(h2(x, y, i + 30) * 30), Y + Math.floor(h2(x, y, i + 50) * 30), 2, 2);
+    g.fillStyle = base; g.fillRect(X, Y, TS, TS);
+    if (h2(x, y, 3) > 0.5) { g.fillStyle = shadeHex(base, -0.06); g.beginPath(); g.ellipse(X + 8 + h2(x, y, 4) * 16, Y + 8 + h2(x, y, 5) * 16, 7, 4, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 3; i++) {
+      if (h2(x, y, i + 80) < 0.45) continue;
+      const px = X + 3 + h2(x, y, i + 30) * 26, py = Y + 3 + h2(x, y, i + 50) * 26, r = 1 + h2(x, y, i + 90) * 1.2;
+      g.fillStyle = shadeHex(base, -0.22); g.beginPath(); g.ellipse(px + 0.4, py + 0.5, r, r * 0.7, 0, 0, 7); g.fill();
+      g.fillStyle = shadeHex(base, 0.12); g.beginPath(); g.ellipse(px, py, r, r * 0.65, 0, 0, 7); g.fill();
     }
   }
 
@@ -305,31 +333,8 @@ export class Terrain {
     paintBuilding(g, b, this, this.ss || 1);
   }
 
-  /** 废墟：断墙、塌下来的屋顶、瓦砾和杂草（仍然占地、挡路） */
-  drawRuin(g, b) {
-    const X = b.x * TS, Y = b.y * TS, w = b.w * TS, h = b.h * TS;
-    const wallC = shade(b.wall || '#e8dcc4', -0.18);
-    g.fillStyle = 'rgba(20,30,20,.18)'; g.fillRect(X + 4, Y + h - 4, w, 8);
-    g.fillStyle = '#9c8a74'; g.fillRect(X + 2, Y + h * 0.55, w - 4, h * 0.45);
-    // 高低不一的断墙
-    for (let i = 0, xx = X + 2; xx < X + w - 2; i++, xx += 10) {
-      const hh = 10 + Math.floor(h2(b.x + i, b.y, 3) * (h * 0.5));
-      g.fillStyle = shade(wallC, h2(i, b.y) > 0.5 ? 0.05 : -0.06);
-      g.fillRect(xx, Y + h - 6 - hh, Math.min(10, X + w - 2 - xx), hh);
-    }
-    // 塌下的屋顶梁
-    g.fillStyle = shade(b.roof || '#8a6a4a', -0.25);
-    g.save(); g.translate(X + w * 0.45, Y + h * 0.62); g.rotate(-0.35); g.fillRect(-w * 0.3, -3, w * 0.6, 7); g.restore();
-    // 瓦砾与杂草
-    for (let i = 0; i < 18; i++) {
-      const rx = X + 4 + h2(b.x, i, 11) * (w - 10), ry = Y + h * 0.6 + h2(b.y, i, 13) * (h * 0.36);
-      g.fillStyle = i % 3 ? '#8e8272' : '#6f6558'; g.fillRect(rx, ry, 4 + (i % 3), 3);
-    }
-    for (let i = 0; i < 10; i++) {
-      const gx = X + 3 + h2(b.x, i, 17) * (w - 6), gy = Y + h - 8 - h2(b.y, i, 19) * 10;
-      g.fillStyle = i % 2 ? '#5a9640' : '#7fb85c'; g.fillRect(gx, gy, 2, 6); g.fillRect(gx + 2, gy + 2, 2, 4);
-    }
-  }
+  /** 废墟：断墙、塌下来的屋顶、瓦砾和杂草（仍然占地、挡路），见 art/building.js */
+  drawRuin(g, b) { paintRuin(g, b, this.ss || 1); }
 
   buildMinimap() {
     const { W, H, tiles } = this.world;

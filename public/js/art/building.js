@@ -4,7 +4,7 @@
 // 所以同一类建筑一眼认得出，但没有两栋完全一样。先画进独立的画布、整体描一圈墨线，再贴到底图上。
 import { rng, hashStr } from './rng.js';
 import { ramp, tone, rgba, jitter, mixHex } from './color.js';
-import { makeCanvas, shadeFill, glow, outline, ellipsePath } from './paint.js';
+import { makeCanvas, shadeFill, glow, outline, ellipsePath, cel } from './paint.js';
 import { BUILDING_STYLES, WALL_COLORS } from './catalog.js';
 
 const TS = 32;
@@ -74,6 +74,41 @@ export function paintBuilding(g, b, out, ss = 1) {
   // 招牌画在描边之后（emoji 不描边）
   paintSign(g, ctx, doorX, door);
   return { roofH };
+}
+
+/** 废墟：高低不一的断墙（参差的上沿）、斜搭下来的屋梁、一堆瓦砾和几簇杂草；同样整体描线 */
+export function paintRuin(g, b, ss = 1) {
+  const X = b.x * TS, Y = b.y * TS, w = b.w * TS, h = b.h * TS;
+  const pad = 10, c = makeCanvas((w + pad * 2) * ss, (h + pad * 2) * ss), q = c.getContext('2d');
+  q.scale(ss, ss); q.translate(pad - X, pad - Y);
+  q.lineJoin = 'round';
+  const r = rng(hashStr(`ruin|${b.id || `${b.x},${b.y}`}`));
+  const wall = tone(b.wall || '#e8dcc4', -0.12), roof = b.roof || '#8a6a4a';
+  g.save(); g.fillStyle = 'rgba(40,50,90,.2)'; g.beginPath(); g.ellipse(X + w / 2 + 4, Y + h - 2, w / 2, 8, 0, 0, Math.PI * 2); g.fill(); g.restore();
+  // 地基
+  cel(q, (q2) => q2.roundRect(X + 2, Y + h * 0.55, w - 4, h * 0.45 - 2, 3), '#9c8a74', { sh: 2.5, line: 0.6 });
+  // 断墙：每段的上沿是一条锯齿
+  for (let i = 0, xx = X + 3; xx < X + w - 4; i++) {
+    const sw = Math.min(10 + r() * 8, X + w - 3 - xx), hh = 10 + r() * h * 0.45, base = Y + h - 5;
+    cel(q, (q2) => { q2.moveTo(xx, base); q2.lineTo(xx, base - hh); for (let k = 1; k <= 3; k++) q2.lineTo(xx + (sw * k) / 3, base - hh + (k % 2 ? r() * 5 : -r() * 3)); q2.lineTo(xx + sw, base); q2.closePath(); }, tone(wall, (r() - 0.5) * 0.12), { sh: 2.2, line: 0.6 });
+    xx += sw + 1 + r() * 3;
+  }
+  // 塌下的屋顶梁
+  q.save(); q.translate(X + w * 0.45, Y + h * 0.62); q.rotate(-0.35);
+  cel(q, (q2) => q2.rect(-w * 0.3, -3, w * 0.6, 6), tone(roof, -0.2), { sh: 1.6, line: 0.6 });
+  q.restore();
+  // 瓦砾与杂草
+  for (let i = 0; i < 14; i++) {
+    const rx = X + 5 + r() * (w - 12), ry = Y + h * 0.62 + r() * (h * 0.32), s = 2 + r() * 2.5;
+    cel(q, (q2) => q2.ellipse(rx, ry, s, s * 0.7, r(), 0, Math.PI * 2), i % 3 ? '#9a8e7e' : '#7f7466', { sh: s * 0.5, line: 0.5 });
+  }
+  for (let i = 0; i < 7; i++) {
+    const gx = X + 4 + r() * (w - 8), gy = Y + h - 6 - r() * 10;
+    q.fillStyle = i % 2 ? '#5a9640' : '#7fb85c';
+    for (const k of [-1, 0, 1]) { q.beginPath(); q.moveTo(gx + k * 1.6 - 1, gy + 4); q.quadraticCurveTo(gx + k * 2, gy, gx + k * 3, gy - 3 - (k ? 0 : 2)); q.lineTo(gx + k * 1.6 + 1, gy + 4); q.fill(); }
+  }
+  outline(c, 1.1 * ss);
+  g.drawImage(c, X - pad, Y - pad, w + pad * 2, h + pad * 2);
 }
 
 // ---------------------------------------------------------------- 墙面
