@@ -25,7 +25,8 @@ export function resolveLook(look = {}, seed = '') {
   const eyes = pick('eyes', EYE_STYLES);
   const outfit = pick('outfit', OUTFITS);
   const shoes = r.weighted(DEFAULT_WEIGHTS.shoes);
-  const trim = r.pick(DEFAULT_WEIGHTS.trim);
+  const seedTrim = r.pick(DEFAULT_WEIGHTS.trim); // 先照常抽一次，后面的部件不受染色影响
+  const trim = /^#[0-9a-f]{6}$/i.test(look.trim || '') ? look.trim : seedTrim; // 染坊染过的镶边色
   const eyeColor = r.pick(EYE_COLORS);
   const hairStyle = Object.hasOwn(HAIR_STYLES, look.hairStyle) ? look.hairStyle : 'short';
   const boots = r() < 0.6;

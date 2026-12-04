@@ -120,6 +120,10 @@ export class LifeSystem {
     let p = ps[uid];
     if (!p) { p = ps[uid] = R.freshProfile(spec, uid, name || '渡客', this.now()); this.town.log?.('life', `🛶 渡客「${p.name}」从镜湖码头上了岸`, {}); }
     for (const id of Object.keys(spec.skills)) p.skills[id] ||= { rank: 0, exp: 0 };
+    // 旧档案补字段：已经采过 / 做过 / 卖过东西的老渡客不再弹引导
+    p.tools ||= {};
+    if (p.dye === undefined) p.dye = null;
+    p.guide ||= { at: p.totals.gathered || p.totals.crafted || p.totals.sold ? spec.guide.length : 0, n: 0, off: false };
     if (name && p.name !== name) p.name = name;
     const s = R.staminaNow(spec, p, this.now());
     p.stamina = s.stamina; p.staminaAt = s.at;
@@ -135,6 +139,7 @@ export class LifeSystem {
       regenMs: Math.max(0, Math.min(R.STAMINA_MS, R.STAMINA_MS - (this.now() - p.staminaAt))), // 离下一点体力还有多久：前端照这个对齐回体力的节拍
       stats: { craft: spec.stats.craft.base + p.bonus.craft, eye: spec.stats.eye.base + p.bonus.eye },
       skills: p.skills, bag: p.bag, favor: p.favor, job, jobsDone: p.jobsDone, totals: p.totals, day,
+      tools: p.tools || {}, dye: p.dye || null, guide: p.guide || null,
     };
   }
 
@@ -208,16 +213,18 @@ export class LifeSystem {
     this.pace(uid);
     this.spend(p, def.stamina);
     const sk = p.skills[def.skill]!;
-    const res = R.gatherRoll(def, sk.rank, spec.stats.eye.base + p.bonus.eye, isNight(this.town.minute, this.town.dayEnd), this.rng);
+    const res = R.gatherRoll(def, sk.rank + R.toolBoost(spec, p, def.skill), spec.stats.eye.base + p.bonus.eye, isNight(this.town.minute, this.town.dayEnd), this.rng);
     this.saveRng();
-    const train = this.train(p, def.skill, res.exp, v.id);
+    // 熟练度按自己的段位算（工具只让手更稳、品相更好）
+    const train = this.train(p, def.skill, R.gainFor(res.ok ? 10 : 3, sk.rank), v.id);
     if (!res.ok) return { ok: true, got: null, msg: `${spec.skills[def.skill]!.emoji} 手一滑，什么也没拿到`, train, me: this.view(p) };
     if (!R.addItem(p.bag, res.item!, res.tier!, res.n!)) fail('行囊满了');
     const st = this.state.nodes[spot.id] ||= { stock: def.stock, at: this.now() };
     st.stock--; this.rev++;
     p.totals.gathered += res.n!;
+    const guided = R.guideAdvance(spec, p, 'gather', res.item!, res.n!);
     if (res.item && spec.items[res.item]!.tags.includes('rare')) this.feat(p, v.id, `${spec.skills[def.skill]!.emoji} 得到了稀有的${this.itemName(res.item, res.tier)}！`);
-    return { ok: true, got: { item: res.item, tier: res.tier, n: res.n }, msg: `${spec.skills[def.skill]!.emoji} 得到 ${this.itemName(res.item!, res.tier)} ×${res.n}`, train, me: this.view(p) };
+    return { ok: true, got: { item: res.item, tier: res.tier, n: res.n }, msg: `${spec.skills[def.skill]!.emoji} 得到 ${this.itemName(res.item!, res.tier)} ×${res.n}`, train, guided, me: this.view(p) };
   }
 
   craft(uid: string, recipeId: string) {
@@ -236,15 +243,16 @@ export class LifeSystem {
     const tiers: number[] = [];
     for (const [id, n] of Object.entries(rec.in)) tiers.push(...R.takeItem(p.bag, id, n)!);
     const mat = tiers.reduce((a, b) => a + b, 0) / Math.max(1, tiers.length);
-    const res = R.craftRoll(rec, sk.rank, spec.stats.craft.base + p.bonus.craft, mat, this.rng);
+    const res = R.craftRoll(rec, sk.rank + R.toolBoost(spec, p, st.skill), spec.stats.craft.base + p.bonus.craft, mat, this.rng);
     this.saveRng();
-    const train = this.train(p, st.skill, res.exp, v.id);
+    const train = this.train(p, st.skill, res.ok ? R.gainFor(12 + rec.rank * 2, sk.rank) : R.gainFor(5, sk.rank), v.id);
     if (!res.ok) return { ok: true, got: null, msg: `${spec.skills[st.skill]!.emoji} 失手了……材料没了，但手感涨了一点`, train, me: this.view(p) };
     const n = rec.n || 1;
     if (!R.addItem(p.bag, rec.out, res.tier!, n)) fail('行囊满了');
     p.totals.crafted += n;
+    const guided = R.guideAdvance(spec, p, 'craft', rec.out, n);
     if (res.tier === 3) this.feat(p, v.id, `${spec.skills[st.skill]!.emoji} 做出了${this.itemName(rec.out, 3)}`);
-    return { ok: true, got: { item: rec.out, tier: res.tier, n }, msg: `${spec.skills[st.skill]!.emoji} 做好了 ${this.itemName(rec.out, res.tier)}`, train, me: this.view(p) };
+    return { ok: true, got: { item: rec.out, tier: res.tier, n }, msg: `${spec.skills[st.skill]!.emoji} 做好了 ${this.itemName(rec.out, res.tier)}`, train, guided, me: this.view(p) };
   }
 
   eat(uid: string, item: string, tier: number) {
@@ -283,7 +291,8 @@ export class LifeSystem {
     if (!R.takeItem(p.bag, item, n, { tier })) fail('行囊里没有那么多');
     const got = R.sellPrice(spec, item, tier, p.favor[npc] || 0) * n;
     p.coin += got; p.totals.sold += n; p.totals.earned += got;
-    return { ok: true, msg: `🪙 +${got}，卖掉 ${this.itemName(item, tier)} ×${n}`, me: this.view(p) };
+    const guided = R.guideAdvance(spec, p, 'sell', item, n);
+    return { ok: true, msg: `🪙 +${got}，卖掉 ${this.itemName(item, tier)} ×${n}`, guided, me: this.view(p) };
   }
 
   gift(uid: string, npc: string, item: string, tier: number) {
@@ -313,7 +322,10 @@ export class LifeSystem {
     const hist = (this.stress.get(key) || []).filter((x) => t - x < STRESS_WIN);
     hist.push(t); this.stress.set(key, hist);
     const fav = p.favor[npc] || 0, ft = R.favorTier(spec, fav);
-    const shop = { sells: def.sells.map((id) => ({ item: id, price: R.buyPrice(spec, id) })), buys: def.buys.map((id) => ({ item: id, prices: spec.tiers.map((_, k) => R.sellPrice(spec, id, k, fav)) })) };
+    const shop = {
+      sells: def.sells.map((id) => ({ item: id, price: R.buyPrice(spec, id) })), buys: def.buys.map((id) => ({ item: id, prices: spec.tiers.map((_, k) => R.sellPrice(spec, id, k, fav)) })),
+      tools: this.toolOffers(p, npc), dyes: spec.dyes?.npc === npc ? spec.dyes.list : [],
+    };
     const base = { ok: true, npc, favor: fav, favorName: spec.favor[ft]!.name, me: this.view(p) };
     if (hist.length > STRESS_MAX && kw !== 'shop') return { ...base, line: `${a.name}看起来有点忙不过来，好像不太想多说了。`, stressed: true };
     if (kw === 'chat') {
@@ -326,7 +338,7 @@ export class LifeSystem {
       const list = def.rumors.length ? def.rumors : ['最近没听说什么新鲜事。'];
       return { ...base, line: list[(day + hist.length + R.hashStr(uid)) % list.length]! };
     }
-    if (kw === 'shop') return { ...base, line: def.sells.length || def.buys.length ? '看看吧，价钱公道。' : '我这儿不做买卖。', shop };
+    if (kw === 'shop') return { ...base, line: def.sells.length || def.buys.length || shop.tools.length || shop.dyes.length ? '看看吧，价钱公道。' : '我这儿不做买卖。', shop };
     if (kw === 'job') return { ...base, ...this.jobInfo(p, npc) };
     fail('TA 听不懂');
     return base;
@@ -370,6 +382,65 @@ export class LifeSystem {
     p.jobsDone[npc] = day; p.job = null;
     const train = job!.reward.skill ? this.train(p, job!.reward.skill, job!.reward.exp || 20, v.id) : null;
     return { ok: true, msg: `💼 ${a.name}：「辛苦啦！」铜钱 +${coin}，好感 +3`, coin, train, ...this.jobInfo(p, npc), me: this.view(p) };
+  }
+
+  /** 这位居民能给你升级的工具（每个技能只列下一级） */
+  private toolOffers(p: Profile, npc: string) {
+    const spec = this.spec!;
+    return Object.entries(spec.tools).filter(([, t]) => t.npc === npc).flatMap(([skill]) => {
+      const nx = R.nextTool(spec, p, skill);
+      const cur = p.tools?.[skill] ? spec.tools[skill]!.levels[p.tools[skill]! - 1]!.name : null;
+      return nx ? [{ skill, level: nx.level, name: nx.name, emoji: nx.emoji, cost: nx.cost, rank: nx.rank, boost: nx.boost, current: cur }] : [];
+    });
+  }
+
+  /** 换一把更好的工具（铜钱去处）：段位够了才卖，一级一级换 */
+  tool(uid: string, npc: string, skill: string) {
+    const spec = this.spec || fail('这个世界还没有生活系统', 404);
+    const v = this.avatarOf(uid), p = this.profile(uid, v.name);
+    const { a } = this.npcNear(v, npc);
+    const line = spec.tools[skill];
+    if (!line || line.npc !== npc) fail(`${a.name}不打这种工具`);
+    const nx = R.nextTool(spec, p, skill) || fail('已经是最好的工具了');
+    const sk = spec.skills[skill]!;
+    if ((p.skills[skill]?.rank || 0) < nx!.rank) fail(`${sk.name}要到「${spec.ranks[nx!.rank]}」才用得顺手`);
+    if (p.coin < nx!.cost) fail(`铜钱不够（要 ${nx!.cost}）`);
+    p.coin -= nx!.cost;
+    p.tools![skill] = nx!.level;
+    return { ok: true, msg: `${nx!.emoji} −${nx!.cost} 铜钱，换上了${nx!.name}（${sk.name}判定 +${nx!.boost} 段）`, me: this.view(p) };
+  }
+
+  /** 染坊（铜钱去处）：给衣服镶边换色，马上写进化身外观；id 为空表示洗回原色（免费） */
+  dye(uid: string, npc: string, id: string) {
+    const spec = this.spec || fail('这个世界还没有生活系统', 404);
+    const v = this.avatarOf(uid), p = this.profile(uid, v.name);
+    const { a } = this.npcNear(v, npc);
+    if (!spec.dyes || spec.dyes.npc !== npc) fail(`${a.name}不做染色`);
+    if (!id) { p.dye = null; delete (v.look as { trim?: string }).trim; this.town.emit('avatars'); return { ok: true, msg: '🧺 洗回了原来的颜色', me: this.view(p) }; }
+    const d = spec.dyes!.list.find((x) => x.id === id) || fail('没有这种颜色');
+    if (p.dye === d!.id) fail('已经是这个颜色了');
+    if (p.coin < d!.cost) fail(`铜钱不够（要 ${d!.cost}）`);
+    p.coin -= d!.cost;
+    p.dye = d!.id;
+    (v.look as { trim?: string }).trim = d!.color;
+    this.town.emit('avatars');
+    return { ok: true, msg: `🎨 −${d!.cost} 铜钱，衣服的镶边染成了${d!.name}`, me: this.view(p) };
+  }
+  /** 化身外观里的镶边色（现身时套上） */
+  dyeColor(uid: string): string | null {
+    const p = this.spec && this.state.players[uid];
+    if (!p || !p.dye) return null;
+    return this.spec!.dyes?.list.find((x) => x.id === p.dye)?.color || null;
+  }
+
+  /** 引导：skip 跳过，restart 从头再来 */
+  guide(uid: string, op: string) {
+    const spec = this.spec || fail('这个世界还没有生活系统', 404);
+    const p = this.profile(uid);
+    if (op === 'skip') p.guide = { ...p.guide!, off: true };
+    else if (op === 'restart') p.guide = { at: 0, n: 0, off: false };
+    else fail('不认识的操作');
+    return { ok: true, me: this.view(p), steps: spec.guide.length };
   }
 
   /** 全镇喊话（关键词过滤，不调用 LLM） */

@@ -81,7 +81,7 @@ export const OUTFITS = ['tunic', 'robe', 'dress', 'vest', 'jacket'];
 export const AV_BUILDS = ['normal', 'tall', 'short', 'stout'];
 export const HAIR_COLORS = ['#2b1d14', '#5a3a22', '#8a5a2b', '#d9b26a', '#c8c8c8', '#7a2e2e'];
 export const SKINS = ['#f7d5bd', '#eec39a', '#d9a88a', '#b98c66', '#8d5f43'];
-export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[]; eyes?: string; outfit?: string; build?: string }
+export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[]; eyes?: string; outfit?: string; build?: string; trim?: string }
 const PANTS: Record<string, string> = { '#e57373': '#5a4a6a', '#64b5f6': '#3e4a5e', '#81c784': '#4a5a3a', '#ffb74d': '#5a4632', '#ba68c8': '#4a3a5a', '#4db6ac': '#3a4f4c', '#f06292': '#5a3a4a', '#a1887f': '#4a3e38' };
 /** 角色卡给的形象：不在白名单里的值用默认值（旧客户端只传颜色时也一样） */
 export function avatarLook(color: string, raw: Partial<AvatarLook> | null | undefined): AvatarLook {
@@ -107,6 +107,12 @@ export class AvatarSystem {
     this.seq = 0;
   }
 
+  /** 生活世界里在染坊买的镶边色（客户端不能自己指定 trim） */
+  private dressed(uid: string, look: AvatarLook): AvatarLook {
+    const trim = (this.town as { life?: { dyeColor?: (u: string) => string | null } }).life?.dyeColor?.(uid);
+    return trim ? { ...look, trim } : look;
+  }
+
   mine(uid: string): Avatar | null { return this.list.find((v) => v.uid === uid) || null; }
 
   /** uid：账号 id；name：账号昵称（由服务端给出）。已经现身的账号再次现身时沿用同一个化身 */
@@ -118,7 +124,7 @@ export class AvatarSystem {
     const old = this.mine(uid);
     if (old) {
       Object.assign(old, { name, ip, seen: this.now(), ...(COLORS.includes(color!) ? { color } : {}) });
-      old.look = avatarLook(old.color, look || old.look);
+      old.look = this.dressed(uid, avatarLook(old.color, look || old.look));
       town.emit('avatars');
       return old;
     }
@@ -126,7 +132,7 @@ export class AvatarSystem {
     const { spawn, s } = this.spawnPoint();
     const c = COLORS.includes(color!) ? color! : COLORS[(this.seq + 1) % COLORS.length]!;
     const v: Avatar = {
-      id: `v${++this.seq}`, uid, ip, name, color: c, look: avatarLook(c, look),
+      id: `v${++this.seq}`, uid, ip, name, color: c, look: this.dressed(uid, avatarLook(c, look)),
       x: s.x, y: s.y, dir: 'down', moving: false, region: 'town', locId: spawn, path: [], hop: null,
       seen: this.now(), movedAt: 0,
     };

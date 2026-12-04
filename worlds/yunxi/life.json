@@ -39,7 +39,13 @@
     "scarf": { "name": "麻布围巾", "emoji": "🧣", "price": 40, "tags": ["cloth", "gift"] },
     "bowl": { "name": "木碗", "emoji": "🥥", "price": 14, "tags": ["wood", "tool"] },
     "stool": { "name": "小板凳", "emoji": "🪑", "price": 30, "tags": ["wood", "furniture"] },
-    "lantern": { "name": "竹骨灯笼", "emoji": "🏮", "price": 48, "tags": ["wood", "gift", "festival"] }
+    "lantern": { "name": "竹骨灯笼", "emoji": "🏮", "price": 48, "tags": ["wood", "gift", "festival"] },
+    "herb_fish_stew": { "name": "百草鲫鱼煲", "emoji": "🥘", "price": 62, "tags": ["food", "fish", "herb"], "eat": 45 },
+    "jingchuan_feast": { "name": "镜川宴", "emoji": "🍱", "price": 320, "tags": ["food", "rare", "gift"], "eat": 120 },
+    "dyed_linen": { "name": "花染麻布", "emoji": "🎀", "price": 52, "tags": ["cloth", "flower"] },
+    "ferry_cloak": { "name": "渡客斗篷", "emoji": "🧥", "price": 240, "tags": ["cloth", "gift"] },
+    "food_box": { "name": "漆木食盒", "emoji": "🍯", "price": 96, "tags": ["wood", "gift"] },
+    "river_lamp": { "name": "莲瓣河灯", "emoji": "🪷", "price": 300, "tags": ["wood", "gift", "festival"] }
   },
   "nodes": {
     "herb_patch": { "name": "草药丛", "skill": "forage", "at": "park", "count": 4, "stock": 3, "regen": 45, "stamina": 3, "drops": [["herb", 85], ["wildflower", 15]] },
@@ -64,11 +70,17 @@
     { "id": "scarf", "station": "loom", "rank": 3, "in": { "linen": 2, "thread": 1 }, "out": "scarf" },
     { "id": "bowl", "station": "bench", "rank": 0, "in": { "wood": 2 }, "out": "bowl" },
     { "id": "stool", "station": "bench", "rank": 2, "in": { "wood": 3, "tung_oil": 1 }, "out": "stool" },
-    { "id": "lantern", "station": "bench", "rank": 3, "in": { "wood": 1, "linen": 1, "tung_oil": 1 }, "out": "lantern" }
+    { "id": "lantern", "station": "bench", "rank": 3, "in": { "wood": 1, "linen": 1, "tung_oil": 1 }, "out": "lantern" },
+    { "id": "herb_fish_stew", "station": "stove", "rank": 5, "in": { "crucian": 2, "herb": 2, "salt": 1 }, "out": "herb_fish_stew" },
+    { "id": "jingchuan_feast", "station": "stove", "rank": 7, "in": { "carp_soup": 1, "flower_cake": 2, "grilled_fish": 2 }, "out": "jingchuan_feast" },
+    { "id": "dyed_linen", "station": "loom", "rank": 5, "in": { "linen": 2, "wildflower": 3 }, "out": "dyed_linen" },
+    { "id": "ferry_cloak", "station": "loom", "rank": 7, "in": { "dyed_linen": 2, "scarf": 1, "thread": 2 }, "out": "ferry_cloak" },
+    { "id": "food_box", "station": "bench", "rank": 5, "in": { "wood": 3, "tung_oil": 2, "bowl": 1 }, "out": "food_box" },
+    { "id": "river_lamp", "station": "bench", "rank": 8, "in": { "lantern": 1, "dyed_linen": 1, "tung_oil": 2 }, "out": "river_lamp" }
   ],
   "npcs": {
     "lin": {
-      "sells": ["salt", "flour", "herb_tea"], "buys": ["grilled_fish", "flower_cake", "fish_soup", "carp_soup", "herb_tea", "wildflower"],
+      "sells": ["salt", "flour", "herb_tea"], "buys": ["grilled_fish", "flower_cake", "fish_soup", "carp_soup", "herb_tea", "wildflower", "herb_fish_stew", "jingchuan_feast"],
       "likes": ["sweet", "flower"], "dislikes": ["wood"],
       "greet": ["欢迎光临——要喝点什么吗？", "又来啦？今天的豆子烘得刚好。", "你来得正好，我刚想找人尝尝新点心。", "老朋友！坐，这杯算我的。"],
       "rumors": ["码头那边早上鲫鱼多，晚上……听说有人见过镜子一样的鲤鱼。", "灶台就在店门口，想做饭自己来，盐和面粉我这儿有卖。", "孙婆婆的织机好久没人陪她用了。"],
@@ -88,7 +100,7 @@
       ]
     },
     "zhao": {
-      "sells": ["tung_oil"], "buys": ["wood", "bowl", "stool", "lantern"],
+      "sells": ["tung_oil"], "buys": ["wood", "bowl", "stool", "lantern", "food_box", "river_lamp"],
       "likes": ["wood", "food"], "dislikes": ["flower"],
       "greet": ["……要啥？", "木工台你随便用，别把凿子弄丢就行。", "上回那个板凳做得不赖。", "来了啊，徒弟。今天教你一手。"],
       "rumors": ["木材要干透再上桐油，不然会裂。", "萤火节快到了，灯笼越多越好。", "公园里的倒木是老樱树掉下来的枝，劈了正好用。"],
@@ -108,7 +120,7 @@
       ]
     },
     "he": {
-      "sells": ["salt"], "buys": ["crucian", "whitebait", "mirror_carp", "grilled_fish", "fish_soup", "carp_soup"],
+      "sells": ["salt"], "buys": ["crucian", "whitebait", "mirror_carp", "grilled_fish", "fish_soup", "carp_soup", "herb_fish_stew"],
       "likes": ["fish", "rare"], "dislikes": ["herb"],
       "greet": ["坐吧，喝一杯？", "今天码头收获怎么样？", "老位置给你留着。", "你呀，是这酒馆最好的客人。"],
       "rumors": ["夜里十点以后码头最安静，镜鲤就爱那个时候出来。", "酒馆收鱼，越新鲜价钱越好。", "听说镜湖底下有门……喝多了的人都这么说。"],
@@ -118,7 +130,7 @@
       ]
     },
     "sun": {
-      "sells": ["thread"], "buys": ["linen", "sachet", "scarf", "wildflower"],
+      "sells": ["thread"], "buys": ["linen", "sachet", "scarf", "wildflower", "dyed_linen", "ferry_cloak"],
       "likes": ["cloth", "flower", "sweet"], "dislikes": ["fish"],
       "greet": ["哎呀，孩子，过来坐。", "织机就在我家门口，想学就来。", "你织的布越来越匀了。", "我的好孩子，婆婆最喜欢你了。"],
       "rumors": ["苎麻要三根并一股才结实。", "香囊里放野花，挂在床头睡得香。", "我年轻时教过的学生，现在都在外头了……"],
@@ -128,22 +140,60 @@
       ]
     },
     "su": {
-      "sells": [], "buys": ["lantern", "sachet"],
+      "sells": [], "buys": ["lantern", "sachet", "river_lamp", "food_box"],
       "likes": ["gift", "festival"], "dislikes": ["fish"],
       "greet": ["嘘——图书馆里小声点。", "你又来借书？", "上次你说的故事，我写进稿子里了。", "你是我小说里的主角原型，知道吗？"],
       "rumors": ["县志里说，镜川的水能照见人梦里的样子。", "渡客——我们管从镜湖上岸的人叫渡客。", "萤火节那晚，镜湖上会浮起一圈灯。"],
       "jobs": [
-        { "id": "lantern_fest", "title": "萤火节要一盏灯笼", "need": { "lantern": 1 }, "hours": [9, 21], "reward": { "coin": 80, "skill": "carpentry", "exp": 40 } }
+        { "id": "lantern_fest", "title": "萤火节要一盏灯笼", "need": { "lantern": 1 }, "hours": [9, 21], "reward": { "coin": 80, "skill": "carpentry", "exp": 40 } },
+        { "id": "sachet_cover", "title": "新书要两只香囊作样", "need": { "sachet": 2 }, "hours": [9, 21], "reward": { "coin": 72, "skill": "weaving", "exp": 35 } },
+        { "id": "food_box_gift", "title": "给县志编委送食盒", "need": { "food_box": 1 }, "hours": [9, 21], "reward": { "coin": 140, "skill": "carpentry", "exp": 45 } },
+        { "id": "river_lamp_draft", "title": "河灯夜要一盏样灯", "need": { "river_lamp": 1 }, "hours": [9, 21], "reward": { "coin": 400, "skill": "carpentry", "exp": 60 } }
       ]
     },
     "wang": {
-      "sells": [], "buys": ["carp_soup", "mirror_carp"],
+      "sells": [], "buys": ["carp_soup", "mirror_carp", "jingchuan_feast", "ferry_cloak"],
       "likes": ["rare", "sweet"], "dislikes": ["wood"],
       "greet": ["家人们！这有个渡客！", "要不要上我的视频？", "你钓到镜鲤一定要叫我拍！", "我的头号粉丝来啦！"],
-      "rumors": ["镜鲤要是拍到了，我能涨十万粉。", "广场上每天都有人在摆摊——以后你也能。", "听说外地的渡客越来越多了。"],
-      "jobs": []
+      "rumors": ["镜鲤要是拍到了，我能涨十万粉。", "广场上每天都有人在摆摊——以后你也能。", "听说外地的渡客越来越多了。", "下游有个夜里放河灯的镇子，我一直想去拍。"],
+      "jobs": [
+        { "id": "vlog_cake", "title": "直播间试吃野花糕", "need": { "flower_cake": 3 }, "hours": [10, 22], "reward": { "coin": 75, "skill": "cooking", "exp": 30 } },
+        { "id": "vlog_stew", "title": "探店要一锅鲫鱼煲", "need": { "herb_fish_stew": 2 }, "hours": [10, 22], "reward": { "coin": 170, "skill": "cooking", "exp": 45 } },
+        { "id": "vlog_cloak", "title": "出镜要一件好斗篷", "need": { "ferry_cloak": 1 }, "hours": [10, 22], "reward": { "coin": 330, "skill": "weaving", "exp": 55 } },
+        { "id": "vlog_feast", "title": "拍一期镜川宴", "need": { "jingchuan_feast": 1 }, "hours": [16, 23], "reward": { "coin": 440, "skill": "cooking", "exp": 60 } }
+      ]
     }
   },
+  "tools": {
+    "forage": { "npc": "zhao", "levels": [
+      { "name": "铜镰", "emoji": "🔪", "cost": 90, "rank": 1, "boost": 1 },
+      { "name": "精钢镰", "emoji": "🔪", "cost": 260, "rank": 4, "boost": 2 },
+      { "name": "镜纹镰", "emoji": "🔪", "cost": 700, "rank": 7, "boost": 3 }
+    ] },
+    "lumber": { "npc": "zhao", "levels": [
+      { "name": "铁斧", "emoji": "🪓", "cost": 100, "rank": 1, "boost": 1 },
+      { "name": "精钢斧", "emoji": "🪓", "cost": 280, "rank": 4, "boost": 2 },
+      { "name": "镜纹斧", "emoji": "🪓", "cost": 720, "rank": 7, "boost": 3 }
+    ] },
+    "fishing": { "npc": "he", "levels": [
+      { "name": "竹竿", "emoji": "🎣", "cost": 110, "rank": 1, "boost": 1 },
+      { "name": "藤柄竿", "emoji": "🎣", "cost": 300, "rank": 4, "boost": 2 },
+      { "name": "镜湖长竿", "emoji": "🎣", "cost": 760, "rank": 7, "boost": 3 }
+    ] }
+  },
+  "dyes": { "npc": "sun", "list": [
+    { "id": "madder", "name": "茜草红", "color": "#c94f3d", "cost": 60 },
+    { "id": "indigo", "name": "蓝靛", "color": "#3f6f8f", "cost": 60 },
+    { "id": "gardenia", "name": "栀子黄", "color": "#d9a441", "cost": 60 },
+    { "id": "willow", "name": "柳青", "color": "#6a8f5a", "cost": 80 },
+    { "id": "violet", "name": "紫草", "color": "#7a4a6a", "cost": 120 },
+    { "id": "moon", "name": "月白", "color": "#eef1f6", "cost": 200 }
+  ] },
+  "guide": [
+    { "id": "pick_herb", "text": "去樱花公园找草药丛，采两株草药", "hint": "靠近草药丛按 E 或点它", "on": "gather", "item": "herb", "n": 2 },
+    { "id": "brew_tea", "text": "到咖啡馆门口的灶台，用草药煮一壶草药茶", "hint": "站到灶台旁，选「草药茶」", "on": "craft", "item": "herb_tea", "n": 1 },
+    { "id": "sell_tea", "text": "把草药茶卖给咖啡馆的林晓雨或诊所的周慧", "hint": "走到店主面前，选「买卖」", "on": "sell", "item": "herb_tea", "n": 1 }
+  ],
   "favor": [
     { "min": -999, "name": "冷淡" }, { "min": 0, "name": "初识" }, { "min": 10, "name": "熟人" }, { "min": 30, "name": "朋友" }, { "min": 60, "name": "知己" }
   ]
