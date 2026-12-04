@@ -1650,7 +1650,8 @@
   "walkSpeed": 3.2,
   "maxConvos": 3,
   "convoBaseProb": 0.22,
-  "reflectThreshold": 40,
+  "reflectThreshold": 70,
+  "reflectGap": 240,
   "dayEnd": 1350
  },
  "voice": {
@@ -1682,6 +1683,8 @@
  "rhythm": {
   "plan": "05:30",
   "diary": "22:15",
+  "diaryEvery": 2,
+  "diaryCast": ["lin", "su", "wang", "he"],
   "chronicle": "22:45"
  },
  "era": {

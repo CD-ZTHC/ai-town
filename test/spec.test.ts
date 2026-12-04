@@ -32,7 +32,7 @@ test('官方世界包：结构合法，哈希稳定，带叙述口吻、作息�
   assert.deepEqual(packErrors(p), []);
   assert.equal(hashPack(loadPack(p.dir!)), p.hash);
   assert.equal(p.world.voice.chronicle.name, '云溪日报');
-  assert.deepEqual(p.world.rhythm, { plan: '05:30', diary: '22:15', chronicle: '22:45' });
+  assert.deepEqual(p.world.rhythm, { plan: '05:30', diary: '22:15', chronicle: '22:45', diaryEvery: 2, diaryCast: ['lin', 'su', 'wang', 'he'] });
   assert.ok(p.world.lore.pillars.length >= 2);
   assert.equal(p.arcs[0].id, 'rift');
   assert.equal(p.map.regions[0].id, 'town', '第一个区域是主地图');

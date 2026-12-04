@@ -96,7 +96,7 @@ data/worlds/<worldId>/pack/       用户创世生成的世界
 | 字段 | 替代的硬编码 |
 | --- | --- |
 | `voice`：叙述者身份、编年体裁（日报 / 公告 / 歌谣 / 起居注）、UI 文案 | `cognition.js:176`《云溪日报》、`index.html` 标题、`modals.js` 示例事件 |
-| `rhythm`：`{ plan: "05:30", diary: "22:15", chronicle: "22:45" }` | 规划、日记、日报的固定时刻 |
+| `rhythm`：`{ plan: "05:30", diary: "22:15", chronicle: "22:45", diaryEvery?: 2, diaryCast?: ["lin"] }` | 规划、日记、日报的固定时刻；可选：每几天写一次日记、只让哪些核心居民写（不填 = 所有非配角居民） |
 | `era`：`{ tech: "medieval", forbidden: ["手机"] }` | 无（新增，考据官用它检查时代错误） |
 | `lore.pillars`、`lore.breakers` | `canon.js:8` 写死的 `PILLAR_BREAKERS` |
 | `regions[].generator` + `map.json` | `buildWorld()` 里写死坐标的 `yunxi-v1` 和 `moonrealm-v1` |

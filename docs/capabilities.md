@@ -136,7 +136,7 @@
 
 - 特效预设：glow_ring、sparkle、heal、notes、burst、ripple、split、quake
 - 生物体型：wisp、hound、warden、blob、beast、bird、insect、humanoid、treant、golem、skeleton、serpent、eye
-- 可调参数：`walkSpeed`（2~5）、`maxConvos`（1~6）、`convoBaseProb`（0.05~0.6）、`reflectThreshold`（20~80）、`dayEnd`（1260~1500）、`deathNamed`（0~20）、`deathDays`（1~14）
+- 可调参数：`walkSpeed`（2~5）、`maxConvos`（1~6）、`convoBaseProb`（0.05~0.6）、`reflectThreshold`（20~80）、`reflectGap`（30~480）、`dayEnd`（1260~1500）、`deathNamed`（0~20）、`deathDays`（1~14）
 - 地点：`cafe` 星光咖啡馆、`library` 云溪图书馆、`tavern` 月光酒馆、`clinic` 云溪诊所、`workshop` 铁柱工坊、`square` 中央广场、`market` 广场集市、`park` 樱花公园、`farm` 陈家农场、`pier` 镜湖码头
 - 异界地点（不能建房）：`moon_gate` 月之渡口·彼岸（moonrealm）、`moon_plaza` 暗月广场（moonrealm）、`moon_garden` 月光花园（moonrealm）、`moon_lookout` 星坠崖（moonrealm）
 - 物品：`lantern` 萤火灯、`wood` 木材、`herb` 草药、`melon` 西瓜、`county_record` 县志残页、`moonstone` 月石、`moon_dew` 月露、`moon_lantern` 双月灯

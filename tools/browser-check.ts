@@ -127,7 +127,8 @@ ws.onmessage = (ev) => {
     const e = msg.params.entry;
     // favicon 之类的 404 与本次检查无关
     // 游客调用互动接口的 401 是设计好的流程（弹出登录框），不算错误
-    if (!/favicon/.test(e.url || '') && !/status of 401/.test(e.text)) problems.push(`日志：${e.text}${e.url ? `（${e.url}）` : ''}`);
+    // 生活循环采集偶发「走近一点」（点在 3 格外）会再走过去重试，这次 400 不算失败
+    if (!/favicon/.test(e.url || '') && !/status of 401/.test(e.text) && !(/life\/gather/.test(e.url || e.text || '') && /status of 400/.test(e.text))) problems.push(`日志：${e.text}${e.url ? `（${e.url}）` : ''}`);
   }
 };
 const send = (method: string, params: object = {}) => new Promise<Cdp>((resolve, reject) => {
@@ -251,9 +252,10 @@ await step('13b-life-loop', async () => { try {
   await evaluate(`(() => { window.__lifeErr = []; const o = app.api; app.api = (u, b) => o(u, b).catch((e) => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); const n = (b && b.node) ? (app.life?.world?.nodes || []).find((x) => x.id === b.node) : null; window.__lifeErr.push(u + ' ' + e.message + ' ' + JSON.stringify({ b, v: v && { x: v.x, y: v.y, r: v.region } })); throw e; }); return true; })()`);
   const W = await L('L.world()');
   const walk = async (x0: number, y0: number) => {
-    const [x, y] = await evaluate(`(() => { const w = app.regionWorlds.town; const ok = (x, y) => !!w.walk?.[y * w.W + x]; for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]]) if (ok(${x0} + dx, ${y0} + dy)) return [${x0} + dx, ${y0} + dy]; return [${x0}, ${y0}]; })()`);
+    // 站到采集点 2 格内（前端 REACH），优先最近的可行走格；等服务器快照也到了再动手，免得还在上一处就发出采集
+    const [x, y] = await evaluate(`(() => { const w = app.regionWorlds.town; const ok = (x, y) => !!w.walk?.[y * w.W + x]; let best = [${x0}, ${y0}], bd = 99; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = ${x0} + dx, y = ${y0} + dy; if (!ok(x, y)) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x, y]; } } return best; })()`);
     await evaluate(`import('./js/localmove.js').then((M) => (M.active() ? M.goTo(${x}, ${y}) : app.api('/api/avatar/goto', { x: ${x}, y: ${y} })), true)`);
-    await waitFor(async () => { const p = await pos(); return p && Math.hypot(p.x - x, p.y - y) <= 0.6; }, 25000, `走到 ${x},${y}`);
+    await waitFor(async () => { const p = await pos(); return p && Math.hypot(p.x - x0, p.y - y0) <= 2; }, 25000, `走到 ${x0},${y0} 附近`);
   };
   const count = (bag: Array<{ item: string; n: number }>, id: string) => bag.filter((s) => s.item === id).reduce((a, s) => a + s.n, 0);
   // 采集：草药丛轮着采，直到「采集」升到九品

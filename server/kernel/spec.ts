@@ -33,6 +33,7 @@ export const PARAM_BOUNDS: Record<keyof Params, [number, number]> = {
   maxConvos: [1, 6],
   convoBaseProb: [0.05, 0.6],
   reflectThreshold: [20, 80],
+  reflectGap: [30, 480], // 游戏分钟
   dayEnd: [21 * 60, 25 * 60], // 分钟，可以晚到次日 01:00
   // 死亡预算（黑暗叙事设计 §4.10）：每 deathDays 天最多 deathNamed 名具名角色死亡；世界设置可以覆盖 deathNamed
   deathNamed: [0, 20],
@@ -189,6 +190,13 @@ export function validateSpec(spec: unknown): string[] {
   for (const [path, msg] of specStoryErrors(s)) err(path, msg);
   for (const [path, msg] of validateAdventure(s)) err(path, msg);
   for (const [path, msg] of validatePopulace(s)) err(path, msg);
+
+  const rh = s.rhythm || {};
+  if (rh.diaryEvery != null && !(isInt(rh.diaryEvery) && rh.diaryEvery >= 1 && rh.diaryEvery <= 7)) err('rhythm.diaryEvery', '应为 1~7 的整数');
+  if (rh.diaryCast != null) {
+    if (!Array.isArray(rh.diaryCast)) err('rhythm.diaryCast', '应为居民 id 列表');
+    else for (const id of rh.diaryCast) if (!(s.personas || []).some((p: Raw) => p.id === id)) err('rhythm.diaryCast', `未知居民：${id}`);
+  }
 
   for (const [k, v] of Object.entries<Raw>(s.params || {})) {
     const b = Object.hasOwn(PARAM_BOUNDS, k) && PARAM_BOUNDS[k as keyof Params];

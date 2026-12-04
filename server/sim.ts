@@ -515,10 +515,17 @@ export class Town extends EventEmitter {
   }
 
   /** 世界作息（world.json 的 rhythm）：规划、日记、编年的时刻，单位为分钟 */
-  get rhythm(): { plan: number; diary: number; chronicle: number } {
+  get rhythm(): { plan: number; diary: number; chronicle: number; diaryEvery: number } {
     const r = this.spec.rhythm || {};
     // 写错的时刻解析为 null，比较时按 0 处理（与迁移前一致）
-    return { plan: parseHM(r.plan ?? '05:30') as number, diary: parseHM(r.diary ?? '22:15') as number, chronicle: parseHM(r.chronicle ?? '22:45') as number };
+    return { plan: parseHM(r.plan ?? '05:30') as number, diary: parseHM(r.diary ?? '22:15') as number, chronicle: parseHM(r.chronicle ?? '22:45') as number, diaryEvery: Math.max(1, Math.round(r.diaryEvery ?? 1)) };
+  }
+
+  /** 这一晚写日记吗：每 diaryEvery 天写一次；rhythm.diaryCast 列出的核心居民才写，没列就是所有非配角居民 */
+  writesDiary(a: LiveAgent): boolean {
+    if (a.kind === 'creature' || a.tier === 'support') return false;
+    const cast = this.spec.rhythm?.diaryCast;
+    return !cast || cast.includes(a.id);
   }
 
   dailyHooks() {
@@ -528,8 +535,12 @@ export class Town extends EventEmitter {
     if (m >= 6 * 60 && this.flags.pressureDay !== d) { this.flags.pressureDay = d; this.mapPressure.daily(); }
     if (m >= rh.diary && this.flags.diaryDay !== d) {
       this.flags.diaryDay = d;
-      // 写完日记顺便整理记忆：太多时把较早一天的琐事浓缩成一条
-      for (const a of this.agents) if (a.kind !== 'creature') this.writeDiary(a).then(() => this.condenseMemories(a)).catch(() => {});
+      // 写完日记顺便整理记忆：太多时把较早一天的琐事浓缩成一条（不写日记的人也照常整理）
+      const every = rh.diaryEvery, diaryNight = d % every === 0;
+      for (const a of this.agents) {
+        if (a.kind === 'creature') continue;
+        (diaryNight && this.writesDiary(a) ? this.writeDiary(a, every) : Promise.resolve()).then(() => this.condenseMemories(a)).catch(() => {});
+      }
     }
     if (m >= rh.chronicle && this.flags.newsDay !== d) {
       this.flags.newsDay = d;
