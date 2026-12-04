@@ -205,7 +205,6 @@ function openPanel(k) {
   $$('#life-dock [data-life]').forEach((b) => b.classList.toggle('on', b.dataset.life === k));
   renderPanel();
 }
-export const panelOpen = () => Boolean(st.panel);
 export function closePanel() { if (!st.panel) return false; openPanel(null); return true; }
 function renderPanel() {
   const el = $('#life-panel');
