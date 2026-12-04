@@ -167,14 +167,14 @@ function drawPreview(cv, look, label) {
     g.clearRect(0, 0, cv.width, cv.height);
     g.imageSmoothingEnabled = true;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(60, 132, 22, 7, 0, 0, 7); g.fill();
-    const img = spr.down[[0, 1, 0, 2][f++ % 4]], [lw, lh] = sprSize(img);
+    const img = spr.frame('walk', 'down', f++), [lw, lh] = sprSize(img);
     const s = 118 / lh; // 预览框高 ~140：整个人放得下
     g.drawImage(img, 60 - (lw * s) / 2, 134 - lh * s, lw * s, lh * s);
     g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffe08a';
     g.fillText(`👣${label}`, 60, 16);
   };
   paint();
-  cv._timer = setInterval(() => (cv.isConnected ? paint() : clearInterval(cv._timer)), 260);
+  cv._timer = setInterval(() => (cv.isConnected ? paint() : clearInterval(cv._timer)), 130);
 }
 
 export function enter() {

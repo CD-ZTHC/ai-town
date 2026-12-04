@@ -2,11 +2,11 @@
 //   后发 → 腿与靴 → 衣服 → 手臂 → 脖子与脸 → 五官 → 前发（刘海、鬓发、呆毛）→ 配饰
 // 画风是日式动画的「美少女 / 美少年」：约 6.2 头身、四肢修长、大而精致的眼睛（虹膜渐变 + 两点高光）、
 // 一缕一缕带「天使环」高光的头发；上色用赛璐璐（平涂 + 硬边阴影 + 亮边），线条是同色系的深色（彩色线稿）。
-// 每个部件都是矢量路径，按 RES 倍栅格化进缓存（4 方向 × 3 帧）。
+// 每个部件都是矢量路径，按 RES 倍栅格化进缓存：4 方向 × 姿势（站、走 6 帧、跑 6 帧、坐、采集、制作），用到才画。
 // 没指定的部件（眼型、衣服、靴子、呆毛……）由种子决定：同一个人永远是同一张脸。
 import { rng, hashStr } from './rng.js';
 import { tone, rgba, mixHex } from './color.js';
-import { makeCanvas, cel, celRamp, clipped, glow, outline } from './paint.js';
+import { makeCanvas, cel, celRamp, clipped, glow, outline, limbPath } from './paint.js';
 import { HAIR_STYLES, EYE_STYLES, OUTFITS, BUILDS, EYE_COLORS, DEFAULT_WEIGHTS, OUTFIT_SHAPES } from './catalog.js';
 
 /** 人物精灵的逻辑尺寸：比旧的 20×27 高一截，好放下 6 头身的修长身材（脚底在 y≈32.4） */
@@ -71,29 +71,6 @@ const skinRamp = (S) => ({ base: S.skin, shadow: mixHex(tone(S.skin, -0.12), '#d
 const skinCel = (g, S, path, o = {}) => { const k = skinRamp(S); return cel(g, path, S.skin, { shadow: k.shadow, lineColor: k.line, sh: 0.4, line: 0.1, ...o }); };
 const hairR = (S) => ({ ...celRamp(S.hair), band: tone(S.hair, 0.55) });
 
-/** 一条有粗细的肢体：沿关节点两侧偏移出轮廓（P 关节点，W 每个关节的半宽） */
-function limbPath(P, W) {
-  return (g) => {
-    const n = P.length, Lp = [], Rp = [];
-    for (let i = 0; i < n; i++) {
-      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
-      let dx = b[0] - a[0], dy = b[1] - a[1];
-      const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-      Lp.push([P[i][0] - dy * W[i], P[i][1] + dx * W[i]]);
-      Rp.push([P[i][0] + dy * W[i], P[i][1] - dx * W[i]]);
-    }
-    g.moveTo(Lp[0][0], Lp[0][1]);
-    for (let i = 1; i < n; i++) { const m = [(Lp[i - 1][0] + Lp[i][0]) / 2, (Lp[i - 1][1] + Lp[i][1]) / 2]; g.quadraticCurveTo(Lp[i - 1][0], Lp[i - 1][1], m[0], m[1]); }
-    g.lineTo(Lp[n - 1][0], Lp[n - 1][1]);
-    // 末端圆头
-    const e = P[n - 1], w = W[n - 1];
-    g.quadraticCurveTo(e[0] + (e[0] - P[n - 2][0]) * 0.25, e[1] + (e[1] - P[n - 2][1]) * 0.25 + w * 0.3, Rp[n - 1][0], Rp[n - 1][1]);
-    for (let i = n - 2; i >= 0; i--) { const m = [(Rp[i + 1][0] + Rp[i][0]) / 2, (Rp[i + 1][1] + Rp[i][1]) / 2]; g.quadraticCurveTo(Rp[i + 1][0], Rp[i + 1][1], m[0], m[1]); }
-    g.lineTo(Rp[0][0], Rp[0][1]);
-    g.closePath();
-  };
-}
-
 /** 一缕头发：从发根到发梢的尖叶形（bend 是中段往旁边弯多少） */
 function lockPath(x0, y0, x1, y1, w, bend = 0) {
   return (g) => {
@@ -109,9 +86,72 @@ function lockPath(x0, y0, x1, y1, w, bend = 0) {
 const ell = (x, y, rx, ry, rot = 0) => (g) => { g.moveTo(x + rx * Math.cos(rot), y + rx * Math.sin(rot)); g.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot, 0, Math.PI * 2); };
 const many = (...ps) => (g) => { for (const p of ps) p(g); };
 
+// ---------------------------------------------------------------- 动作（姿势 × 帧）
+/** 每种姿势的帧数：站立、走路 6 帧、跑步 6 帧、坐、采集（蹲下伸手）2 帧、制作（抡锤）2 帧 */
+export const POSES = { stand: 1, walk: 6, run: 6, sit: 1, gather: 2, craft: 2 };
+
+/** 姿势 → 动作参数：步伐的相位、上身下沉 bob、前倾 lean */
+export function motion(pose, i = 0, dir = 'down') {
+  const n = POSES[pose] || 1, p = ((i % n) / n) * Math.PI * 2, side = dir === 'right' || dir === 'left';
+  const s = Math.abs(Math.sin(p));
+  if (pose === 'walk') return { kind: 'step', p, amp: 1.9, lift: 0.85, bob: 0.12 - 0.32 * (1 - s), lean: side ? 0.03 : 0, arm: 0.5, bend: 0.25 };
+  if (pose === 'run') return { kind: 'step', p, amp: 2.7, lift: 1.7, bob: 0.3 - 0.75 * s, lean: side ? 0.16 : 0, arm: 0.85, bend: 1.45, run: true };
+  if (pose === 'sit') return { kind: 'sit', bob: 5.6, lean: 0 };
+  if (pose === 'gather') return { kind: 'squat', i: i % 2, bob: 5.4, lean: side ? 0.3 : 0 };
+  if (pose === 'craft') return { kind: 'craft', i: i % 2, bob: i % 2 ? 0.15 : 0, lean: side ? (i % 2 ? 0.12 : 0.02) : 0 };
+  return { kind: 'stand', bob: 0, lean: 0 };
+}
+
+/** 上半身按动作下沉：胯以上的关键点整体下移 bob（脚踝、脚底不动） */
+function poseLayout(L, M) {
+  const d = M.bob, P = { ...L, M };
+  for (const k of ['crotch', 'hip', 'waist', 'chest', 'sh', 'neck', 'chin', 'hy', 'top', 'ey']) P[k] = L[k] + d;
+  P.knee = M.kind === 'sit' ? P.crotch + 1.5 : M.kind === 'squat' ? P.crotch + 0.4 : (P.crotch + L.ankle) / 2 - 0.3;
+  // 前倾绕腰转：给手臂换算肩膀位置用
+  P.pivot = [L.cx, P.waist];
+  return P;
+}
+const rot = (L, [x, y]) => { const a = L.M.lean; if (!a) return [x, y]; const [px, py] = L.pivot, c = Math.cos(a), s = Math.sin(a); return [px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c]; };
+const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** 两节肢体的简易 IK：肩 s、手 h、上臂 a、前臂 b，肘往 side（±1）那边弯 */
+function ik(s, h, a, b, side) {
+  let dx = h[0] - s[0], dy = h[1] - s[1];
+  const d = Math.min(a + b - 0.05, Math.hypot(dx, dy) || 0.01);
+  const u = Math.atan2(dy, dx), al = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))));
+  const e = [s[0] + Math.cos(u + side * al) * a, s[1] + Math.sin(u + side * al) * a];
+  const hh = [s[0] + Math.cos(u) * d, s[1] + Math.sin(u) * d];
+  return [s, e, hh];
+}
+
 // ---------------------------------------------------------------- 腿与靴
-function drawLegs(g, S, L, dir, f) {
-  const { cx, crotch, knee, ankle } = L;
+/** 一条腿的髋、膝、踝（逻辑坐标） */
+function legPoints(L, k, dir) {
+  const M = L.M, { cx, crotch, knee, ankle } = L;
+  if (dir === 'right') {
+    const hx = cx - 0.1, top = [hx, crotch - 1.4];
+    if (M.kind === 'sit') { const kn = [hx + 4.6, crotch + 0.3 - (k < 0 ? 0.15 : 0)], an = [hx + 4.7 - (k < 0 ? 0.7 : 0), ankle]; return [top, [hx + 1.5, crotch + 0.55], kn, lerp2(kn, an, 0.5), an]; }
+    if (M.kind === 'squat') { const kn = [hx + 3.1 + k * 0.3, crotch - 0.5], an = [hx + 1.0 + k * 0.6, ankle]; return [top, [hx + 1.2, crotch + 0.4], kn, lerp2(kn, an, 0.5), an]; }
+    let sw = 0, lift = 0;
+    if (M.kind === 'step') { const ph = M.p + (k > 0 ? 0 : Math.PI); sw = Math.sin(ph) * M.amp; lift = Math.max(0, Math.cos(ph)) * M.lift; }
+    const kn = [hx + sw * 0.5 + 0.3 + lift * 0.55, knee - lift * 0.4];
+    return [top, [hx + sw * 0.2, crotch + 0.8], kn, lerp2(kn, [hx + sw, ankle - lift], 0.5), [hx + sw, ankle - lift - (sw > 0 ? 0.15 : 0)]];
+  }
+  const x = cx + k * (L.lw - 0.08), top = [x, crotch - 1.4];
+  if (M.kind === 'sit') { const kn = [cx + k * 1.35, crotch + 1.5], an = [cx + k * 1.2, ankle]; return [top, [x, crotch + 0.4], kn, lerp2(kn, an, 0.45), an]; }
+  if (M.kind === 'squat') { const kn = [cx + k * 2.3, crotch + 0.4], an = [cx + k * 1.35, ankle]; return [top, [x + k * 0.4, crotch + 0.3], kn, lerp2(kn, an, 0.45), an]; }
+  let lift = 0;
+  if (M.kind === 'step') lift = Math.max(0, Math.sin(M.p + (k > 0 ? Math.PI : 0))) * M.lift * 0.75;
+  return [top, [x, crotch + 0.6], [cx + k * 0.95, knee - lift * 0.4], [cx + k * 0.95, knee + 2.2 - lift * 0.6], [cx + k * 0.9, ankle - lift]];
+}
+
+/** 正面坐 / 蹲：朝镜头的膝盖（盖在下摆上面，一看就是坐着） */
+function drawKnees(g, S, L, dir) {
+  if (['robe', 'dress'].includes(S.outfit) || S.acc.has('qipao')) return;
+  for (const k of [-1, 1]) { const kn = legPoints(L, k, dir)[2]; cel(g, ell(kn[0], kn[1] - 0.2, L.lw + 0.1, L.lw * 0.85), S.pants, { sh: 0.3, hi: 0.12 }); }
+}
+
+function drawLegs(g, S, L, dir) {
+  const { cx, crotch } = L;
   const longSkirt = ['robe'].includes(S.outfit);
   const legColor = S.fem && !['vest', 'tunic', 'jacket'].includes(S.outfit) ? mixHex(S.pants, S.skin, 0.25) : S.pants;
   const one = (P, near) => {
@@ -121,7 +161,7 @@ function drawLegs(g, S, L, dir, f) {
     const a = P[4];
     if (S.boots) {
       const k0 = P[2], k1 = P[3];
-      const top = [k0[0] + (k1[0] - k0[0]) * 0.7, k0[1] + (k1[1] - k0[1]) * 0.7];
+      const top = lerp2(k0, k1, 0.7);
       cel(g, limbPath([top, k1, a], [0.92, 0.9, 0.62]), S.shoes, { sh: 0.4, hi: 0.15 });
       cel(g, ell(top[0], top[1] + 0.15, 0.98, 0.35), tone(S.shoes, 0.18), { sh: 0.12, line: 0.1 });
     }
@@ -130,22 +170,7 @@ function drawLegs(g, S, L, dir, f) {
     else if (dir === 'down') cel(g, ell(a[0], a[1] + 0.65, 0.68, 0.58), S.shoes, { sh: 0.25, hi: 0.12 });
     else cel(g, ell(a[0], a[1] + 0.5, 0.65, 0.5), S.shoes, { sh: 0.2 });
   };
-  if (dir === 'right') {
-    const s = f === 0 ? 0 : f === 1 ? 1 : -1;
-    for (const k of [-1, 1]) {
-      const sw = s * k * 1.7;
-      const hx = cx - 0.1;
-      const P = [[hx, crotch - 1.4], [hx + sw * 0.2, crotch + 0.8], [hx + sw * 0.55 + (sw < 0 ? -0.3 : 0.35), knee], [hx + sw * 0.75, knee + 2.2], [hx + sw, ankle - (sw > 0 ? 0.15 : 0)]];
-      one(P, k === 1);
-    }
-  } else {
-    for (const k of [-1, 1]) {
-      const lift = (f === 1 && k === -1) || (f === 2 && k === 1) ? 0.6 : 0;
-      const x = cx + k * (L.lw - 0.08);
-      const P = [[x, crotch - 1.4], [x, crotch + 0.6], [cx + k * 0.95, knee - lift * 0.4], [cx + k * 0.95, knee + 2.2 - lift * 0.6], [cx + k * 0.9, ankle - lift]];
-      one(P, dir === 'up' ? k === -1 : k === 1);
-    }
-  }
+  for (const k of [-1, 1]) one(legPoints(L, k, dir), dir === 'right' ? k === 1 : dir === 'up' ? k === -1 : k === 1);
   if (longSkirt) return;
   // 胯部（裤子或衬裙），把两条腿接起来
   const hp = (g2) => { g2.moveTo(cx - L.hw, L.hip - 0.8); g2.lineTo(cx + L.hw, L.hip - 0.8); g2.quadraticCurveTo(cx + L.hw + 0.25, crotch + 0.15, cx + 0.35, crotch + 0.9); g2.lineTo(cx - 0.35, crotch + 0.9); g2.quadraticCurveTo(cx - L.hw - 0.25, crotch + 0.15, cx - L.hw, L.hip - 0.8); g2.closePath(); };
@@ -154,6 +179,8 @@ function drawLegs(g, S, L, dir, f) {
 
 // ---------------------------------------------------------------- 衣服
 function hemY(L, hem) {
+  // 正面坐着：短下摆搭在大腿上，膝盖露出来
+  if ((L.M?.kind === 'sit' || L.M?.kind === 'squat') && !L.side && (hem === 'hip' || hem === 'thigh')) return L.crotch + 0.9;
   return hem === 'hip' ? L.hip + 1.0 : hem === 'thigh' ? L.crotch + 2.6 : hem === 'knee' ? L.knee : hem === 'calf' ? L.knee + 3.4 : L.ankle - 0.5;
 }
 function shapeOf(S) {
@@ -305,24 +332,50 @@ function drawTorso(g, S, L, dir) {
 }
 
 // ---------------------------------------------------------------- 手臂
-function drawArm(g, S, L, k, swing, dir) {
-  const shape = shapeOf(S);
-  const { cx, sh, waist, crotch } = L;
-  let P;
+const UPPER = 3.7, FORE = 3.55;
+/** 一条手臂的肩、肘、手（按动作；侧面时肩膀跟着上身前倾） */
+function armPoints(L, k, dir) {
+  const M = L.M, { cx, sh, waist, crotch, ankle } = L;
   if (L.side) {
-    const sx = cx + 0.1 * k;
-    P = [[sx, sh + 0.7], [sx - swing * 0.6, waist - 0.3], [sx - swing * 1.6, crotch - 0.6]];
-  } else {
-    const ox = L.shw - 0.55, sw = swing * 0.25;
-    P = [[cx + k * ox, sh + 0.7], [cx + k * (ox + 0.3), waist - 0.2 - Math.abs(sw)], [cx + k * (ox + 0.35) + sw * k * 0.3, crotch - 0.5 - Math.abs(sw) * 1.2]];
+    const s0 = rot(L, [cx + 0.1 * k, sh + 0.7]);
+    const near = k > 0;
+    if (M.kind === 'squat') return ik(s0, near ? [cx + 3.9, ankle - 0.7 - M.i * 1.7] : [cx + 3.3, crotch - 0.9], UPPER, FORE, 1);
+    if (M.kind === 'sit') return ik(s0, [cx + 3.0 + (near ? 0.3 : -0.2), crotch - 0.4], UPPER, FORE, 1);
+    if (M.kind === 'craft') return ik(s0, near ? (M.i ? [cx + 4.3, waist + 0.4] : [cx + 2.7, sh - 2.3]) : [cx + 3.9, waist + 0.1], UPPER, FORE, 1);
+    let th = 0.05, bend = 0.1;
+    if (M.kind === 'step') { th = -Math.sin(M.p + (k > 0 ? 0 : Math.PI)) * M.arm; bend = M.bend + Math.max(0, th) * 0.5; }
+    const e = [s0[0] + Math.sin(th) * UPPER, s0[1] + Math.cos(th) * UPPER];
+    return [s0, e, [e[0] + Math.sin(th + bend) * FORE, e[1] + Math.cos(th + bend) * FORE]];
   }
+  const ox = L.shw - 0.55, s0 = [cx + k * ox, sh + 0.7], out = -k; // 正面：肘往外弯
+  const cr = dir === 'up' ? -k : k; // 背面时「右手」在画面左边
+  if (M.kind === 'squat') return ik(s0, [cx + k * 1.0, ankle - 0.8 - ((M.i ? cr > 0 : cr < 0) ? 1.7 : 0)], UPPER, FORE, out);
+  if (M.kind === 'sit') return ik(s0, [cx + k * 1.55, crotch + 0.1], UPPER, FORE, out);
+  if (M.kind === 'craft') return ik(s0, cr > 0 ? (M.i ? [cx + k * 1.7, waist + 0.4] : [cx + k * 2.5, sh - 2.1]) : [cx + k * 1.3, waist + 0.2], UPPER, FORE, out);
+  if (M.run) { const sw = Math.sin(M.p + (k > 0 ? 0 : Math.PI)); return ik(s0, [cx + k * (ox - 0.2 - Math.max(0, sw) * 0.9), waist + 0.9 - sw * 1.1], UPPER, FORE, out); }
+  const sw = M.kind === 'step' ? Math.sin(M.p + (k > 0 ? 0 : Math.PI)) * 0.25 : 0;
+  return [s0, [cx + k * (ox + 0.3), waist - 0.2 - Math.abs(sw)], [cx + k * (ox + 0.35) + sw * k * 0.3, crotch - 0.5 - Math.abs(sw) * 1.2]];
+}
+
+/** 制作时手里的锤子：柄垂直于前臂，锤头顺着前臂 */
+function drawHammer(g, e, h) {
+  const dx = h[0] - e[0], dy = h[1] - e[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  const nx = uy, ny = -ux; // 前臂转 90°（朝上 / 朝前）
+  const end = [h[0] + nx * 2.4, h[1] + ny * 2.4];
+  cel(g, limbPath([[h[0] - nx * 0.5, h[1] - ny * 0.5], end], [0.22, 0.22]), '#8a5a34', { sh: 0.1, line: 0.08 });
+  cel(g, (g2) => { const a = [end[0] - ux * 0.9, end[1] - uy * 0.9], b = [end[0] + ux * 0.9, end[1] + uy * 0.9]; g2.moveTo(a[0] - nx * 0.5, a[1] - ny * 0.5); g2.lineTo(b[0] - nx * 0.5, b[1] - ny * 0.5); g2.lineTo(b[0] + nx * 0.5, b[1] + ny * 0.5); g2.lineTo(a[0] + nx * 0.5, a[1] + ny * 0.5); g2.closePath(); }, '#8f96a3', { sh: 0.25, hi: 0.12, line: 0.1 });
+}
+
+function drawArm(g, S, L, k, dir) {
+  const shape = shapeOf(S);
+  const P = armPoints(L, k, dir);
   const W = [0.86, 0.66, 0.5].map((w) => w * Math.sqrt(L.wide));
   const far = L.side && k < 0;
   const skin = far ? tone(S.skin, -0.08) : S.skin;
   skinCel(g, S, limbPath(P, W), { sh: 0.3 });
   // 手
   const h = P[2], h0 = P[1];
-  const hx = h[0] + (h[0] - h0[0]) * 0.12, hy = h[1] + 0.5;
+  const hx = h[0] + (h[0] - h0[0]) * 0.12, hy = h[1] + (h[1] - h0[1]) * 0.12;
   cel(g, ell(hx, hy, 0.48, 0.58), skin, { sh: 0.18, shadow: skinRamp(S).shadow, lineColor: skinRamp(S).line, line: 0.12 });
   const shirt = shape.vest ? mixHex(S.trim, '#fbf3e4', 0.65) : S.shirt;
   const col = far ? tone(shirt, -0.1) : shirt;
@@ -330,16 +383,19 @@ function drawArm(g, S, L, k, swing, dir) {
   const sl = shape.sleeve;
   if (sl === 'long' || sl === 'wide') {
     const wW = sl === 'wide' ? [0.98, 0.92, 1.12] : [0.95, 0.76, 0.64];
-    const end = sl === 'wide' ? [h[0] + (h[0] - h0[0]) * 0.02, h[1] - 0.2] : [h[0], h[1] - 0.25];
+    const end = lerp2(h0, h, sl === 'wide' ? 0.97 : 0.92);
     cel(g, limbPath([P[0], P[1], end], wW), col, { sh: 0.35, hi: 0.12 });
-    g.strokeStyle = T.base; g.lineWidth = 0.32; g.beginPath(); g.moveTo(end[0] - wW[2], end[1] - 0.2); g.lineTo(end[0] + wW[2], end[1] - 0.2); g.stroke();
+    const fx = h[0] - h0[0], fy = h[1] - h0[1], fd = Math.hypot(fx, fy) || 1, nx = -fy / fd, ny = fx / fd;
+    g.strokeStyle = T.base; g.lineWidth = 0.32; g.beginPath(); g.moveTo(end[0] - nx * wW[2] - fx / fd * 0.2, end[1] - ny * wW[2] - fy / fd * 0.2); g.lineTo(end[0] + nx * wW[2] - fx / fd * 0.2, end[1] + ny * wW[2] - fy / fd * 0.2); g.stroke();
   } else if (sl === 'puff') {
     cel(g, ell(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18), col, { sh: 0.35, hi: 0.15 });
     g.strokeStyle = T.base; g.lineWidth = 0.28; g.beginPath(); g.ellipse(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18, 0, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
   } else {
-    const mid = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2 + 0.6];
+    const mid = lerp2(P[0], P[1], 0.62);
     cel(g, limbPath([P[0], mid], [0.98, 0.8]), col, { sh: 0.3, hi: 0.12 });
   }
+  const cr = dir === 'up' ? -k : k;
+  if (L.M.kind === 'craft' && (L.side ? k > 0 : cr > 0)) drawHammer(g, P[1], h);
 }
 
 // ---------------------------------------------------------------- 头与脸
@@ -635,76 +691,96 @@ function drawAccessories(g, S, L, dir) {
 }
 
 // ---------------------------------------------------------------- 组装
-/** 在逻辑坐标里画一个人（g 已经缩放好） */
-export function drawCharacter(g, S, dir, f) {
-  const L = layout(S, dir);
-  const swing = f === 1 ? 1 : f === 2 ? -1 : 0;
+/** 在逻辑坐标里画一个人（g 已经缩放好）：pose ∈ POSES，i 是这个姿势的第几帧 */
+export function drawCharacter(g, S, dir, pose = 'stand', i = 0) {
+  if (typeof pose === 'number') { i = pose ? (pose === 1 ? 1 : 4) : 0; pose = pose ? 'walk' : 'stand'; } // 旧的 0/1/2 帧号
+  const L = poseLayout(layout(S, dir), motion(pose, i, dir));
   g.save();
   if (S.build === 'short') { g.translate(L.cx, L.foot); g.scale(0.92, 0.92); g.translate(-L.cx, -L.foot); }
   g.lineJoin = 'round'; g.lineCap = 'round';
   const shape = shapeOf(S);
+  // 上半身（躯干、头、头发、斗篷）绕腰前倾；手臂自己按前倾后的肩膀算
+  const up = (fn) => { if (!L.M.lean) return fn(); g.save(); g.translate(...L.pivot); g.rotate(L.M.lean); g.translate(-L.pivot[0], -L.pivot[1]); fn(); g.restore(); };
+  const arm = (k) => drawArm(g, S, L, k, dir);
   if (dir === 'up') {
-    drawLegs(g, S, L, dir, f);
-    drawArm(g, S, L, -1, -swing, dir);
-    drawArm(g, S, L, 1, swing, dir);
-    drawTorso(g, S, L, dir);
-    drawHead(g, S, L);
-    drawHairBack(g, S, L, dir);
-    drawHairFront(g, S, L, dir);
-    if (shape.cape) drawCape(g, S, L, dir);
-    drawAccessories(g, S, L, dir);
+    drawLegs(g, S, L, dir);
+    arm(-1); arm(1);
+    up(() => { drawTorso(g, S, L, dir); drawHead(g, S, L); drawHairBack(g, S, L, dir); drawHairFront(g, S, L, dir); if (shape.cape) drawCape(g, S, L, dir); drawAccessories(g, S, L, dir); });
   } else if (dir === 'right') {
-    drawHairBack(g, S, L, dir);
-    if (shape.cape) drawCape(g, S, L, dir);
-    drawArm(g, S, L, -1, -swing, dir);
-    drawLegs(g, S, L, dir, f);
-    drawTorso(g, S, L, dir);
-    drawHead(g, S, L);
-    hairShadowOnFace(g, S, L);
-    drawFace(g, S, L);
-    drawHairFront(g, S, L, dir);
-    drawArm(g, S, L, 1, swing, dir);
-    drawAccessories(g, S, L, dir);
+    up(() => { drawHairBack(g, S, L, dir); if (shape.cape) drawCape(g, S, L, dir); });
+    arm(-1);
+    drawLegs(g, S, L, dir);
+    up(() => { drawTorso(g, S, L, dir); drawHead(g, S, L); hairShadowOnFace(g, S, L); drawFace(g, S, L); drawHairFront(g, S, L, dir); });
+    arm(1);
+    up(() => drawAccessories(g, S, L, dir));
   } else {
-    drawHairBack(g, S, L, dir);
-    if (shape.cape) drawCape(g, S, L, dir);
-    drawLegs(g, S, L, dir, f);
-    drawTorso(g, S, L, dir);
-    drawArm(g, S, L, -1, swing, dir);
-    drawArm(g, S, L, 1, -swing, dir);
-    drawHead(g, S, L);
-    hairShadowOnFace(g, S, L);
-    drawFace(g, S, L);
-    drawHairFront(g, S, L, dir);
-    drawAccessories(g, S, L, dir);
+    up(() => { drawHairBack(g, S, L, dir); if (shape.cape) drawCape(g, S, L, dir); });
+    drawLegs(g, S, L, dir);
+    up(() => drawTorso(g, S, L, dir));
+    if (L.M.kind === 'sit' || L.M.kind === 'squat') drawKnees(g, S, L, dir);
+    arm(-1); arm(1);
+    up(() => { drawHead(g, S, L); hairShadowOnFace(g, S, L); drawFace(g, S, L); drawHairFront(g, S, L, dir); drawAccessories(g, S, L, dir); });
   }
   g.restore();
 }
 
-function frameCanvas(S, dir, f, res = RES) {
+function frameCanvas(S, dir, pose, i, res = RES) {
   const c = makeCanvas(SPR_W * res, SPR_H * res);
   const g = c.getContext('2d');
   g.scale(res, res);
-  drawCharacter(g, S, dir, f);
+  drawCharacter(g, S, dir, pose, i);
   outline(c, res * 0.22);
   c.lw = SPR_W; c.lh = SPR_H;
   return c;
 }
+function mirror(src) {
+  const c = makeCanvas(src.width, src.height);
+  const g = c.getContext('2d');
+  g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+  c.lw = src.lw; c.lh = src.lh;
+  return c;
+}
 
-/** 返回 { down:[c0,c1,c2], up, right, left }（canvas 是 SPR_W×SPR_H 的 RES 倍，带 lw/lh 逻辑尺寸） */
+// 每帧的生成预算：一帧画面里最多花这么多毫秒去生成新的动作帧，超了就先用站姿顶上，下一帧再补（避免一群人同时起步时卡顿）
+let deadline = Infinity;
+const nowMs = () => (globalThis.performance ? performance.now() : Date.now());
+/** 渲染循环每帧开头调用：给这一帧 ms 毫秒的生成预算（不调用就不限，测试 / 预览页一次画完） */
+export function artBudget(ms) { deadline = nowMs() + ms; }
+
+/**
+ * 返回一个人的精灵：frame(pose, dir, i) 按需生成并缓存每个姿势的每一帧（向左由向右镜像）。
+ * 一开始只画 3 张站姿；走路、跑步、坐、采集、制作的帧第一次用到时才画。
+ * 兼容旧接口：down / up / right / left 是 [站, 迈左脚, 迈右脚]。
+ */
 export function buildCharacter(look, seed = '') {
   const S = resolveLook(look, seed);
-  const res = {};
-  for (const dir of ['down', 'up', 'right']) res[dir] = [0, 1, 2].map((f) => frameCanvas(S, dir, f));
-  res.left = res.right.map((src) => {
-    const c = makeCanvas(src.width, src.height);
-    const g = c.getContext('2d');
-    g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
-    c.lw = SPR_W; c.lh = SPR_H;
+  const cache = new Map();
+  const get = (pose, dir, i, force) => {
+    const key = `${pose}:${dir}:${i}`;
+    let c = cache.get(key);
+    if (c) return c;
+    if (!force && nowMs() > deadline) return null;
+    if (dir === 'left') { const r = get(pose, 'right', i, force); if (!r) return null; c = mirror(r); }
+    else c = frameCanvas(S, dir, pose, i);
+    cache.set(key, c);
     return c;
-  });
-  res.spec = S;
-  return res;
+  };
+  const spr = {
+    spec: S,
+    frame(pose = 'stand', dir = 'down', i = 0) {
+      if (!POSES[pose]) pose = 'stand';
+      if (!['down', 'up', 'right', 'left'].includes(dir)) dir = 'down';
+      const n = POSES[pose];
+      i = ((Math.floor(i) % n) + n) % n;
+      return get(pose, dir, i, false) || get('stand', dir, 0, true);
+    },
+    get built() { return cache.size; },
+  };
+  for (const dir of ['down', 'up', 'right', 'left']) {
+    get('stand', dir, 0, true);
+    Object.defineProperty(spr, dir, { get: () => [get('stand', dir, 0, true), get('walk', dir, 1, true), get('walk', dir, 4, true)], enumerable: false });
+  }
+  return spr;
 }
 
 /** 头像（圆形）与半身像（方框）：直接用矢量画法放大重画，而不是把小精灵放大 */
@@ -730,7 +806,7 @@ function framedHead(look, seed, bg, size, { round, crop }) {
   const hy = L.foot - (L.foot - L.hy) * sk;
   fg.translate(size / 2 - L.cx * k, round ? size * 0.5 - (hy + 0.6 * sk) * k : size * 0.4 - hy * k);
   fg.scale(k, k);
-  drawCharacter(fg, S, 'down', 0);
+  drawCharacter(fg, S, 'down', 'stand', 0);
   outline(fig, Math.max(1, k * 0.12));
   g.drawImage(fig, 0, 0);
   g.restore();

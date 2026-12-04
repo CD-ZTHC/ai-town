@@ -485,13 +485,15 @@ function step(now) {
       else {
         const k = 1 - Math.exp(-dt * 12);
         const nx = d.dx + (a.x - d.dx) * k, ny = d.dy + (a.y - d.dy) * k;
-        d.walkPhase += Math.hypot(nx - d.dx, ny - d.dy) * 2.2;
+        const stepLen = Math.hypot(nx - d.dx, ny - d.dy);
+        d.walkPhase += stepLen * 2.2;
+        if (dt > 0) d.spd = (d.spd || 0) * 0.85 + (stepLen / dt) * 0.15; // 格/秒（平滑），快了就画跑步
         d.dx = nx; d.dy = ny;
       }
       const moving = a.moving || dist > 0.05;
       if (!moving) d.walkPhase = 0;
       const o = renderer.offsetOf(`agent:${a.id}`); // 受击后退 / 出手前冲
-      return { ...a, dx: d.dx + o.x, dy: d.dy + o.y, walkPhase: d.walkPhase, moving, speaking: !!(a.convo && a.bubble && a.bubble.kind === 'say') };
+      return { ...a, dx: d.dx + o.x, dy: d.dy + o.y, walkPhase: d.walkPhase, spd: d.spd || 0, moving, speaking: !!(a.convo && a.bubble && a.bubble.kind === 'say') };
     });
     // 异界生物也做平滑插值
     const creatures = (s.creatures || []).filter(here).map((c0) => {

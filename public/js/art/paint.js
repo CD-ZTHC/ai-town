@@ -126,3 +126,27 @@ export function smoothPath(g, pts, closed = true) {
 }
 
 export function ellipsePath(g, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot, 0, Math.PI * 2); }
+
+/** 一条有粗细的肢体：沿关节点两侧偏移出轮廓（P 关节点，W 每个关节的半宽） */
+export function limbPath(P, W) {
+  return (g) => {
+    const n = P.length, Lp = [], Rp = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1];
+      const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      Lp.push([P[i][0] - dy * W[i], P[i][1] + dx * W[i]]);
+      Rp.push([P[i][0] + dy * W[i], P[i][1] - dx * W[i]]);
+    }
+    g.moveTo(Lp[0][0], Lp[0][1]);
+    for (let i = 1; i < n; i++) { const m = [(Lp[i - 1][0] + Lp[i][0]) / 2, (Lp[i - 1][1] + Lp[i][1]) / 2]; g.quadraticCurveTo(Lp[i - 1][0], Lp[i - 1][1], m[0], m[1]); }
+    g.lineTo(Lp[n - 1][0], Lp[n - 1][1]);
+    // 末端圆头
+    const e = P[n - 1], w = W[n - 1];
+    g.quadraticCurveTo(e[0] + (e[0] - P[n - 2][0]) * 0.25, e[1] + (e[1] - P[n - 2][1]) * 0.25 + w * 0.3, Rp[n - 1][0], Rp[n - 1][1]);
+    for (let i = n - 2; i >= 0; i--) { const m = [(Rp[i + 1][0] + Rp[i][0]) / 2, (Rp[i + 1][1] + Rp[i][1]) / 2]; g.quadraticCurveTo(Rp[i + 1][0], Rp[i + 1][1], m[0], m[1]); }
+    g.lineTo(Rp[0][0], Rp[0][1]);
+    g.closePath();
+  };
+}
+
