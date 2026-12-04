@@ -17,7 +17,7 @@ const M = await import('../public/js/art/monster.js');
 const Pr = await import('../public/js/art/props.js');
 const { MONSTER_PLANS: SERVER_PLANS } = await import('../server/kernel/adventure-spec.ts');
 const { ACTION_POSES, actionPose }: any = await import('../public/js/art/catalog.js');
-const { ACTS, TOOL_KINDS }: any = await import('../public/js/art/acts.js');
+const { ACTS, TOOL_KINDS, STRIKER_KINDS, strikerGeo }: any = await import('../public/js/art/acts.js');
 const fs = await import('node:fs');
 
 test('动作：走路 / 跑步 6 帧，坐、采集、制作各有帧；走路两条腿交替，坐和采集把上身放低，跑步前倾、起伏更大', () => {
@@ -131,4 +131,25 @@ test('每个动作每个方向每一帧都画得出来（两只手都有位置�
   let n = 0;
   for (const [p, f] of Object.entries<number>(A.POSES)) for (const d of ['down', 'up', 'right', 'left']) for (let i = 0; i < f; i++) { spr.frame(p, d, i); n++; }
   assert.equal(spr.built - before, n - 4, '每一帧都单独生成（站姿已经有了）');
+});
+
+// 工具朝向：斧、锄、镰刀的刃朝挥动的前方（挥动 = 角度随帧增大），头在柄的远端；镜像的手整体翻过来画，所以只要检查不翻的这一边
+test('敲砍类工具：刃口在柄端、朝挥动的前方（向右的侧面帧里，高举时刃口在头柄的前方而不是身后）', () => {
+  const h: [number, number] = [10, 10];
+  for (const kind of STRIKER_KINDS) for (const a of [-2.3, -1.6, -0.6, 0.4, 1.2, 2.6]) {
+    const G = strikerGeo(kind, h, a), ux = Math.cos(a), uy = Math.sin(a);
+    const m = [(G.edge[0][0] + G.edge[1][0]) / 2, (G.edge[0][1] + G.edge[1][1]) / 2];
+    const rel = [m[0] - G.end[0], m[1] - G.end[1]];
+    assert.ok(rel[0] * Math.cos(a + Math.PI / 2) + rel[1] * Math.sin(a + Math.PI / 2) > 1, `${kind} 刃口在挥动前方`);
+    assert.ok(Math.abs(rel[0] * ux + rel[1] * uy) < 0.5, `${kind} 刃口与柄垂直`);
+    assert.ok((G.end[0] - h[0]) * ux + (G.end[1] - h[1]) * uy > 1, `${kind} 头在柄的远端`);
+  }
+  // 具体到「伐木」：每个侧面帧里，刃口都在转向挥动方向的一侧；高举帧（柄朝后上）刃口朝前上
+  const chop = ACTS.chop, up = chop.ang.findIndex((a: number) => Math.sin(a) < -0.5);
+  assert.ok(up >= 0 && Math.cos(chop.ang[up]) < 0, '高举帧柄朝后上');
+  const G = strikerGeo('axe', h, chop.ang[up]);
+  assert.ok(G.edge[0][0] > G.end[0] && G.edge[1][0] > G.end[0], '高举时刃口在柄端的前方（右）');
+  assert.equal(ACTS.chop.tool, 'axe'); assert.equal(ACTS.sickle.tool, 'sickle'); assert.equal(ACTS.hoe.tool, 'hoe');
+  // 每个带工具的动作：工具朝向表和帧数一致
+  for (const [k, a] of Object.entries<any>(ACTS)) if (a.tool) { assert.equal(a.ang.length, a.n, `${k} ang`); assert.equal(a.fang.length, a.n, `${k} fang`); }
 });

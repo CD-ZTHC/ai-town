@@ -37,7 +37,7 @@ export const ACTS = {
   throw: { n: 2, lean: [-0.1, 0.18], tool: 'orb', ang: [0, 0], fang: [0, 0],
     S: [[['sh', -1.6, -2.4], ['chest', 2.6, 0]], [['sh', 4.4, -0.6], ['waist', 1.0, 0.8]]], F: [[['sh', 2.4, -2.8], ['chest', 1.2, 0.4]], [['chest', 1.0, -1.6], null]] },
   ring: { n: 2, tool: 'bell', ang: [0, 0.35], fang: [0, 0.35],
-    S: [[['sh', 1.6, -4.6], null], [['sh', 2.6, -4.2], null]], F: [[['sh', 2.8, -4.4], null], [['sh', 3.0, -3.8], null]] },
+    S: [[['sh', 3.4, -4.8], null], [['sh', 4.0, -4.2], null]], F: [[['sh', 2.8, -4.4], null], [['sh', 3.0, -3.8], null]] },
   drink: { n: 2, tool: 'cup', ang: [-0.5, 0], fang: [0, 0],
     S: [[['hy', 1.9, 1.9], null], [['chest', 2.4, 0.6], ['waist', 2.2, 0.2]]], F: [[['hy', 0.9, 2.3], ['waist', 0.8, 0.2]], [['chest', 1.2, 0.8], ['waist', 0.8, 0.2]]] },
   offer: { n: 1, lean: [0.06], tool: 'cup', ang: [0], fang: [0], S: [[['chest', 4.6, 0.4], null]], F: [[['chest', 1.4, 1.6], null]] },
@@ -45,7 +45,7 @@ export const ACTS = {
   pray: { n: 1, lean: [0.04], S: [[['chest', 2.1, 0.2], ['chest', 2.0, 0.3]]], F: [[['chest', 0.25, 0.4], ['chest', 0.25, 0.4]]] },
   raise: { n: 2, lean: [-0.06], bob: [0, -0.15], tool: 'lantern', ang: [0, 0], fang: [0, 0],
     S: [[['sh', 1.6, -5.0], ['sh', 1.2, -4.8]], [['sh', 2.2, -5.5], ['sh', 1.8, -5.3]]], F: [[['sh', 1.1, -6.2], ['sh', 1.1, -6.2]], [['sh', 0.9, -6.4], ['sh', 0.9, -6.4]]] },
-  slash: { n: 2, lean: [-0.08, 0.22], bob: [0, 0.2],
+  slash: { n: 2, lean: [-0.08, 0.22], bob: [0, 0.2], tool: 'sword', ang: [-2.2, 0.35], fang: [-1.7, 1.2],
     S: [[['sh', -0.4, -4.4], ['chest', 2.0, 0.4]], [['waist', 4.6, 0], ['waist', 1.2, 0.6]]], F: [[['sh', 2.2, -4.0], ['chest', 1.0, 0.4]], [['waist', -0.8, 0.8], null]] },
   cast: { n: 2, lean: [0.06, 0.12], tool: 'orb', ang: [0, 0], fang: [0, 0],
     S: [[['chest', 3.6, -0.4], ['chest', 3.3, 0.3]], [['chest', 4.6, -0.6], ['chest', 4.2, 0.1]]], F: [[['chest', 0.9, -0.2], ['chest', 0.9, 0.2]], [['chest', 0.6, -0.6], ['chest', 0.6, -0.2]]] },
@@ -61,16 +61,43 @@ const stick = (g, a, b, w, hex = WOOD) => cel(g, limbPath([a, b], [w, w]), hex, 
 const poly = (pts) => (g) => { g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); };
 const oval = (x, y, rx, ry, r = 0) => (g) => g.ellipse(x, y, rx, ry, r, 0, Math.PI * 2);
 const line = (g, pts, w, hex) => { g.strokeStyle = hex; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); };
-/** 垂直于 a 的刃 / 头：在 p 处沿 a 方向厚 t、往 n 方向伸 len */
-const head = (p, a, n, len, t, t2 = t) => poly([at(p, a, t / 2), at(at(p, a, t2 / 2), n, len), at(at(p, a, -t2 / 2), n, len), at(p, a, -t / 2)]);
 
-/** 工具画法：h 主手、o 副手、a 朝向、f 帧、L 身体布局 */
+/**
+ * 敲砍类工具的几何（纯函数，测试用它检查朝向）：h 握手处、a 柄的朝向。动作里 a 随帧增大 = 顺时针挥下去，
+ * 所以刃朝挥动的前方 fwd = a + 90°，头在柄的远端；返回 { end 柄端, tail 柄尾, head 头的多边形, edge 刃口两个端点, fwd }。
+ * 手在身体另一侧（镜像）的画法见 drawTool：整个工具水平翻过来画，这里永远是不翻的
+ */
+const STRIKERS = {
+  axe: { len: 4.8, back: 1.0, size: 2.0, t: 1.1, t2: 2.4 },
+  hoe: { len: 5.2, back: 1.6, size: 1.8, t: 0.8, t2: 1.2 },
+  sickle: { len: 1.3, back: 0.4, size: 1.9, t: 0.9, t2: 0.4 },
+};
+export function strikerGeo(kind, h, a) {
+  const K = STRIKERS[kind], fwd = a + DN, end = at(h, a, K.len);
+  const far = (d) => at(at(end, a, d), fwd, K.size);
+  const head = [at(end, a, K.t / 2), far(K.t2 / 2), far(-K.t2 / 2), at(end, a, -K.t / 2)];
+  return { end, tail: at(h, a, -K.back), head, edge: [head[1], head[2]], fwd };
+}
+export const STRIKER_KINDS = Object.keys(STRIKERS);
+
+/** 工具画法：h 主手、o 副手、a 朝向、f 帧、L 身体布局（都是不翻转的朝向，翻转由 drawTool 处理） */
 const TOOLS = {
-  axe(g, { h, a }) { const e = at(h, a, 4.0); stick(g, at(h, a, -1.0), e, 0.24); cel(g, head(e, a, a - DN, 1.7, 1.0, 1.9), STEEL, { sh: 0.25, hi: 0.15, line: 0.1 }); },
-  hammer(g, { h, a }) { const e = at(h, a, 2.4); stick(g, at(h, a, -0.5), e, 0.22); cel(g, head(at(e, a + DN, -0.9), a + DN, a + DN, 1.8, 1.0), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); },
+  axe(g, { h, a }) {
+    const G = strikerGeo('axe', h, a);
+    stick(g, G.tail, G.end, 0.24);
+    cel(g, poly(G.head), STEEL, { sh: 0.25, hi: 0.15, line: 0.1 });
+    line(g, G.edge, 0.2, '#e8edf3'); // 刃口一道亮边
+  },
+  hammer(g, { h, a }) { const e = at(h, a, 2.6), n = a + DN; stick(g, at(h, a, -0.5), e, 0.22); cel(g, poly([at(at(e, n, 1.0), a, 0.6), at(at(e, n, 1.0), a, -0.6), at(at(e, n, -1.0), a, -0.6), at(at(e, n, -1.0), a, 0.6)]), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); },
   sickle(g, { h, a }) {
-    const e = at(h, a, 1.3), n = a - DN; stick(g, at(h, a, -0.4), e, 0.22);
+    const G = strikerGeo('sickle', h, a), e = G.end, n = G.fwd; stick(g, G.tail, e, 0.22);
     cel(g, (p) => { const t = at(at(e, a, 0.9), n, 1.9); const c1 = at(at(e, a, 2.2), n, 0.5), c2 = at(at(e, a, 1.4), n, 0.6); p.moveTo(e[0], e[1]); p.quadraticCurveTo(c1[0], c1[1], t[0], t[1]); p.quadraticCurveTo(c2[0], c2[1], at(e, n, 0.3)[0], at(e, n, 0.3)[1]); p.closePath(); }, STEEL, { sh: 0.2, hi: 0.2, line: 0.08 });
+  },
+  sword(g, { h, a }) {
+    const n = a + DN, base = at(h, a, 0.5), tip = at(h, a, 6.2);
+    stick(g, at(h, a, -0.9), base, 0.2, '#5a3a22');
+    cel(g, poly([at(base, n, 0.9), at(base, n, -0.9), at(at(base, n, -0.9), a, 0.35), at(at(base, n, 0.9), a, 0.35)]), '#d9a441', { sh: 0.2, line: 0.08 }); // 护手
+    cel(g, poly([at(at(base, a, 0.35), n, 0.38), tip, at(at(base, a, 0.35), n, -0.38)]), '#dfe5ee', { sh: 0.25, hi: 0.15, line: 0.08 });
   },
   rod(g, { h, a, f, L }) {
     const tip = at(h, a, 7.4); line(g, [at(h, a, -1.2), tip], 0.26, '#6b4a2e');
@@ -83,10 +110,10 @@ const TOOLS = {
   ladle(g, { h, a }) { const e = at(h, a, 3.0); stick(g, at(h, a, -0.6), e, 0.17, '#a07040'); cel(g, oval(...at(e, a, 0.4), 0.65, 0.42), STEEL, { sh: 0.3, hi: 0.15, line: 0.08 }); },
   shuttle(g, { h, o }) { line(g, [h, o], 0.1, '#e8d7b0'); cel(g, oval(h[0], h[1], 1.15, 0.38), '#c9a46a', { sh: 0.3, hi: 0.15, line: 0.08 }); },
   saw(g, { h, a }) {
-    const n = a + DN; cel(g, oval(h[0], h[1], 0.5, 0.6, a), WOOD, { sh: 0.2, line: 0.08 });
+    const n = a + DN; // 齿朝下 cel(g, oval(h[0], h[1], 0.5, 0.6, a), WOOD, { sh: 0.2, line: 0.08 });
     cel(g, poly([at(h, n, -0.25), at(at(h, a, 5.0), n, -0.25), at(at(h, a, 5.0), n, 0.35), at(at(h, a, 0.4), n, 0.75)]), STEEL, { sh: 0.2, hi: 0.15, line: 0.08 });
   },
-  hoe(g, { h, a }) { const e = at(h, a, 5.2); stick(g, at(h, a, -1.6), e, 0.22); cel(g, head(e, a, a + DN, 1.6, 0.8, 1.1), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); },
+  hoe(g, { h, a }) { const G = strikerGeo('hoe', h, a); stick(g, G.tail, G.end, 0.22); cel(g, poly(G.head), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); line(g, G.edge, 0.18, '#e8edf3'); },
   pestle(g, { h, a, o }) {
     cel(g, (p) => { p.moveTo(o[0] - 1.4, o[1] - 0.3); p.lineTo(o[0] + 1.4, o[1] - 0.3); p.quadraticCurveTo(o[0] + 1.3, o[1] + 1.4, o[0], o[1] + 1.4); p.quadraticCurveTo(o[0] - 1.3, o[1] + 1.4, o[0] - 1.4, o[1] - 0.3); p.closePath(); }, '#b8b0a4', { sh: 0.35, hi: 0.12, line: 0.1 });
     stick(g, at(h, a, -0.3), at(h, a, 2.0), 0.3, '#ddd5c6');
@@ -115,9 +142,11 @@ const TOOLS = {
     cel(g, oval(h[0], h[1] - 0.3, r, r), '#fff3a0', { sh: 0.1, hi: 0.3, line: 0.06, lineColor: '#d9b84a' });
   },
   bell(g, { h, a }) {
-    const top = [h[0], h[1] - 0.3], b = at(top, DN - a, 1.6);
-    stick(g, at(top, DN - a, -0.9), top, 0.2);
-    const n = -a; cel(g, poly([at(b, n, -0.5), at(at(b, DN - a, 1.4), n, -1.15), at(at(b, DN - a, 1.4), n, 1.15), at(b, n, 0.5)]), '#d9a441', { sh: 0.3, hi: 0.2, line: 0.1 });
+    // 手提着铃，铃口朝下，随挥动左右晃（a 是晃的角度）
+    const d = DN + (a ? 0.45 : -0.45), top = at(h, d, 0.9), mid = at(h, d, 1.9), lip = at(h, d, 2.8), n = d + DN;
+    stick(g, h, top, 0.14, '#5a3a22');
+    cel(g, poly([at(top, n, 0.5), at(mid, n, 0.85), at(lip, n, 1.35), at(lip, n, -1.35), at(mid, n, -0.85), at(top, n, -0.5)]), '#d9a441', { sh: 0.3, hi: 0.2, line: 0.1 });
+    cel(g, oval(...at(lip, d, 0.35), 0.35, 0.35), '#8a5a1a', { sh: 0, line: 0 });
   },
   cup(g, { h }) { cel(g, poly([[h[0] - 0.6, h[1] - 1.1], [h[0] + 0.6, h[1] - 1.1], [h[0] + 0.45, h[1] + 0.1], [h[0] - 0.45, h[1] + 0.1]]), '#f4efe4', { sh: 0.3, hi: 0.1, line: 0.08 }); },
   lantern(g, { h, o }) {
@@ -133,6 +162,12 @@ const TOOLS = {
   },
 };
 
-/** 画主手里的工具（ang 已按朝向镜像好） */
-export function drawTool(g, kind, opts) { TOOLS[kind]?.(g, opts); }
+/** 画主手里的工具：mirror = 主手在画面左边（正面的左手 / 背面的右手），整个工具以握手处为轴水平翻过来画 */
+export function drawTool(g, kind, { h, o, a, f, L, mirror = false }) {
+  if (!TOOLS[kind]) return;
+  if (!mirror) return TOOLS[kind](g, { h, o, a, f, L });
+  g.save(); g.translate(h[0], 0); g.scale(-1, 1); g.translate(-h[0], 0);
+  TOOLS[kind](g, { h, o: [2 * h[0] - o[0], o[1]], a: Math.PI - a, f, L });
+  g.restore();
+}
 export const TOOL_KINDS = Object.keys(TOOLS);
