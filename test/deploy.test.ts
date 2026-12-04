@@ -30,3 +30,8 @@ test('deploy.sh：同步 unit 前备份、回滚时恢复', () => {
   assert.match(s, /restore_units\n/);
   assert.ok(s.indexOf('sync_units\necho "▶ 启动新版本"') > 0, '要在启动新版本之前同步 unit');
 });
+
+test('deploy.sh：verify 只看本 unit 的报错，别的 unit 的警告不拦部署', () => {
+  const s = read('tools/deploy.sh');
+  assert.match(s, /systemd-analyze verify "\$DIR\/deploy\/\$f" 2>&1 \| grep -F "\$f" \|/);
+});

@@ -84,8 +84,9 @@ sync_units() {
   for f in $UNIT_FILES; do [ -f "$DIR/deploy/$f" ] || return 0; done
   if command -v systemd-analyze >/dev/null; then
     for f in $UNIT_FILES; do
-      # 只看语法类错误（verify 也会抱怨本机缺的可执行文件、依赖的 unit，这些忽略）
-      if systemd-analyze verify "$DIR/deploy/$f" 2>&1 | grep -vE 'is not executable|No such file|Failed to (load|prepare)|Command .* is not' | grep -qiE 'error|invalid|unknown'; then
+      # 只看本文件的语法类错误：verify 会顺带加载系统里的其他 unit（如 snapd.service 的 Unknown key），
+      # 那些行不带本文件名，先滤掉；本机缺的可执行文件、依赖的 unit 也忽略
+      if systemd-analyze verify "$DIR/deploy/$f" 2>&1 | grep -F "$f" | grep -vE 'is not executable|No such file|Failed to (load|prepare)|Command .* is not' | grep -qiE 'error|invalid|unknown'; then
         echo "⚠ deploy/$f 没通过 systemd-analyze verify，保留线上的 unit"; ok=0
       fi
     done
