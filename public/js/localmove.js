@@ -10,7 +10,7 @@ let app;
 let send = null; // 上报通道：实时通道连上时由它提供，否则用 HTTP
 // seq：上报的序号；snapSeq：最近一次以服务器为准时的序号（比它早的回执都过期了）；
 // landing：换图后的落点；crossing：预判过了路口、等服务器确认的截止时间
-const st = { on: false, x: 0, y: 0, dir: 'down', moving: false, region: 'town', pv: 0, path: [], input: null, lastSent: null, sentAt: 0, inflight: false, follow: false, id: null, seq: 0, snapSeq: 0, landing: null, crossing: 0 };
+const st = { on: false, x: 0, y: 0, dir: 'down', moving: false, region: 'town', pv: 0, path: [], input: null, lastSent: null, sentAt: 0, inflight: false, follow: false, id: null, seq: 0, snapSeq: 0, landing: null, crossing: 0, act: null };
 
 export function init(a) { app = a; }
 /** 实时通道（R3）连上后改用它上报；断开时传 null 退回 HTTP */
@@ -132,6 +132,20 @@ export function flush() {
   const last = st.lastSent;
   if (last && Math.hypot(st.x - last.x, st.y - last.y) < 0.02) return;
   post({ x: +st.x.toFixed(3), y: +st.y.toFixed(3), dir: st.dir, pv: st.pv });
+}
+
+/** 告诉别人我在做什么（生活动作的姿势名，null = 做完了）：本地移动时随一次位置上报发出去（顺便转身面对 face），否则单独发 */
+export function setAct(act, face = null) {
+  act ||= null;
+  if (st.act === act) return;
+  st.act = act;
+  const local = st.on && !st.follow;
+  const me = local ? st : app.snap?.avatars?.find((v) => v.id === app.perms?.avatar);
+  const dx = face && me ? face.x - me.x : 0, dy = face && me ? face.y - me.y : 0;
+  const dir = Math.abs(dx) + Math.abs(dy) > 0.1 ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up') : null;
+  if (!local) { app.api('/api/avatar/doing', { act: act || '', dir }).catch(() => {}); return; }
+  if (dir) st.dir = dir;
+  post({ x: +st.x.toFixed(3), y: +st.y.toFixed(3), dir: st.dir, pv: st.pv, act: act || '' });
 }
 
 /** 服务器对上报的回应：不认可时对齐它给的位置（回弹） */

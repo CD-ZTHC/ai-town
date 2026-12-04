@@ -51,6 +51,25 @@ test('位置上报：合理的移动被采用；太快、穿墙、越界被拒�
   assert.equal(town.avatars.report('u1', { x: v.x, y: v.y, pv: 1 }).ok, true);
 });
 
+test('正在做的生活动作（随上报或单独发）：快照转发给别人，做完（空串）或几秒后消失，乱写的不认', (t) => {
+  const town = make();
+  t.after(() => town.stop());
+  const v = town.avatars.join('u3', '127.0.0.1', { name: '阿采' });
+  const view = () => town.avatars.view().find((x) => x.id === v.id) as any;
+  town.avatars.report('u3', { x: v.x, y: v.y, pv: 0, act: 'fish' });
+  assert.equal(view().act, 'fish');
+  town.avatars.report('u3', { x: v.x, y: v.y, pv: 0, act: '' });
+  assert.equal(view().act, undefined, '做完了');
+  town.avatars.report('u3', { x: v.x, y: v.y, pv: 0, act: '<script>' });
+  assert.equal(view().act, undefined, '不是姿势名');
+  town.avatars.report('u3', { x: v.x, y: v.y, pv: 0, act: 'chop' });
+  clock += 5000;
+  assert.equal(view().act, undefined, '过期');
+  town.avatars.setAct('u3', 'saw', 'left');
+  assert.equal(view().act, 'saw', '没开低延迟移动时单独发');
+  assert.equal(view().dir, 'left', '转身面对工作台');
+});
+
 test('异常太多（一分钟内被拒绝超过 10 次）：退回由服务器决定位置；上报停了就算停下', (t) => {
   const town = make();
   t.after(() => town.stop());

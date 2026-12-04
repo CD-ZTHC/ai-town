@@ -34,6 +34,8 @@ export interface Avatar {
   /** 即时战斗（sim/combat）：血量（满血 100）；被打倒后到这个时刻（真实毫秒）之前不能行动 */
   hp?: number;
   downUntil?: number;
+  /** 正在做的生活动作（客户端上报，几秒后过期） */
+  act?: { id: string; until: number };
   /**
    * 低延迟移动（docs/design/realtime.md §4）：位置由客户端上报、服务器校验。
    * pv：服务器强制改过位置的次数（被打倒、击退、闪避、换地图）——客户端看到它变了就对齐，旧版本的上报会被忽略；
@@ -50,7 +52,10 @@ export interface Avatar {
 }
 
 /** 一次位置上报；seq：客户端的序号（回执带回去，客户端据此丢掉过期的回执）；via：客户端预判自己走过了路口，去哪张地图 */
-export interface PosReport { x: unknown; y: unknown; dir?: unknown; pv?: unknown; seq?: unknown; via?: unknown }
+/** act：正在做的生活动作（前端的姿势名，'' = 做完了），给别的玩家看 */
+export interface PosReport { x: unknown; y: unknown; dir?: unknown; pv?: unknown; seq?: unknown; via?: unknown; act?: unknown }
+const ACT_MS = 3000;
+const ACT_RE = /^[a-z]{2,12}$/;
 /**
  * 上报的结果：被接受（过路口时带上新的版本号与地图），或者给出服务器认可的位置让客户端回弹。
  * stale：这次上报带的版本号已经过期（服务器在它之后改过位置）——客户端已经知道新版本时可以直接忽略
@@ -147,12 +152,21 @@ export class AvatarSystem {
    * 低延迟移动：客户端上报自己的位置，服务器校验——不能比走路快（留余量）、不能穿过走不通的格子、不能跨地图（只能经路口）。
    * 通过就采用；不通过就停在上一个合法的位置，让客户端回弹；一分钟内被拒绝太多次，退回由服务器决定位置
    */
+  /** 正在做的生活动作（前端的姿势名；空串 = 做完了）：随位置上报或单独发来（可以带上朝向），快照里转发几秒给别的玩家 */
+  setAct(uid: string, act: unknown, dir?: unknown) {
+    const v = this.mine(uid);
+    if (!v) return;
+    v.act = typeof act === 'string' && ACT_RE.test(act) ? { id: act, until: this.now() + ACT_MS } : undefined;
+    if (v.act && !v.moving && (dir === 'up' || dir === 'down' || dir === 'left' || dir === 'right')) v.dir = dir; // 转身面对采集点 / 工作台
+  }
+
   report(uid: string, r: PosReport): PosResult {
     const town = this.town;
     const v = this.mine(uid);
     if (!v) throw err(404, '你还没有在小镇里现身');
     const now = this.now();
     v.seen = now;
+    if (r.act !== undefined) this.setAct(uid, r.act);
     const seq = Number.isInteger(Number(r.seq)) ? Number(r.seq) : undefined;
     const back = (reason: string, strike = false, stale = false): PosResult => {
       if (strike) {
@@ -363,7 +377,7 @@ export class AvatarSystem {
       ...((v.hp ?? this.maxHp(v)) < this.maxHp(v) ? { hp: Math.round(v.hp!) } : {}), ...((v.downUntil || 0) > now ? { down: true } : {}),
       // 成长（冒险 §3.9）：等级、经验、生命上限、技能栏
       ...(g ? (() => { const xp = this.town.avatarXp(v)!; return { level: xp.level, exp: xp.exp, next: expToNext(this.town.spec.growth, xp.level), maxHp: this.maxHp(v), kit: this.town.avatarKitOf(v) }; })() : {}),
-      ...(v.pv ? { pv: v.pv } : {}), ...(v.serverMove ? { serverMove: true } : {}),
+      ...(v.pv ? { pv: v.pv } : {}), ...(v.serverMove ? { serverMove: true } : {}), ...(v.act && v.act.until > now ? { act: v.act.id } : {}),
       // 接下来要走的几格与终点：前端据此预览路线、平滑插值
       ...(v.path.length ? { next: v.path.slice(0, 3), to: v.path[v.path.length - 1] } : {}) }));
   }

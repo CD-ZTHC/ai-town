@@ -213,6 +213,8 @@ export interface AgentRuntime {
   curKey: string | null;
   curEntry?: CurEntry | null;
   bubble: { id: number; text: string; kind: 'say' | 'think' | (string & {}); until: number } | null;
+  /** 刚用过的能力（真实毫秒 until 之前下发给前端摆动作） */
+  used?: { id: string; until: number } | null;
   /** 正在进行的模型调用数 */
   thinking: number;
   thinkingLabel: string;

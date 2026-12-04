@@ -1,6 +1,8 @@
 // 🛶 生活系统的前端（docs/design/mmo-life.md）：采集、制作、行囊、技能、喊话，以及对话里的关键词、交易、打工、送礼。
 // 规则都在服务器（server/life）；这里只画、只发请求。
 import * as UI from './ui.js';
+import { setAct } from './localmove.js';
+import { actionPose } from './art/catalog.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,7 +14,7 @@ const GATHER_MS = 900;
 
 const st = {
   world: null, me: null, board: [], loading: null,
-  target: null, busy: null, // busy：{ until, label } 正在采集 / 制作
+  target: null, busy: null, // busy：{ id, until, ms, pose } 正在采集 / 制作（pose 是读条时的动作）
   panel: null, // 'bag' | 'skills' | 'craft'
   station: null,
   talk: null, kwlog: {}, pane: null, // 对话里的关键词回答（按居民）、交易 / 打工 / 送礼面板
@@ -83,7 +85,7 @@ export function renderState(region) {
     nodes: st.world.nodes.filter((n) => n.region === region).map((n) => ({ ...n, stock: stockOf(n), max: spec().nodes[n.def].stock })),
     stations: st.world.stations.filter((s) => s.region === region).map((s) => ({ ...s, emoji: spec().stations[s.def].emoji, name: spec().stations[s.def].name })),
     target: st.target ? st.target.id : null,
-    busy: st.busy && st.busy.until > t ? { id: st.busy.id, k: 1 - (st.busy.until - t) / st.busy.ms } : null,
+    busy: st.busy && st.busy.until > t ? { id: st.busy.id, pose: st.busy.pose, k: 1 - (st.busy.until - t) / st.busy.ms } : null,
     says: app.snap?.life?.says || [],
     floats: st.floats.map((f) => ({ ...f, k: (t - f.t0) / 1600 })),
   };
@@ -145,16 +147,20 @@ export function act() {
   if (stockOf(st.world.nodes.find((x) => x.id === t.id)) <= 0) { UI.toast('这里采空了，等一会儿再来', 1600); return true; }
   if (st.me && st.me.stamina < d.stamina) { UI.toast('体力不够了，吃点东西或歇一会儿', 1800); return true; }
   const ms = GATHER_MS;
-  st.busy = { id: t.id, until: now() + ms, ms };
+  begin(t.id, ms, actionPose('life', t.def) || actionPose('life', d.skill, 'gather'), t);
   setTimeout(async () => {
     try {
       const r = await app.api('/api/life/gather', { node: t.id });
       result(r);
     } catch (e) { UI.toast(`⚠️ ${esc(e.message)}`, 1800); }
-    finally { st.busy = null; }
+    finally { end(); }
   }, ms);
   return true;
 }
+
+/** 读条开始 / 结束：自己画这个动作，也告诉别人（随位置上报） */
+function begin(id, ms, pose, at = null) { st.busy = { id, until: now() + ms, ms, pose }; setAct(pose, at); }
+function end() { st.busy = null; setAct(null); }
 
 /** 一次动作的结果：更新档案、飘字、升段提示 */
 function result(r) {
@@ -244,16 +250,17 @@ function renderPanel() {
 async function panelClick(e) {
   if (e.target.closest('[data-close]')) return openPanel(null);
   const eat = e.target.closest('[data-eat]');
-  if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); setMe(r.me); UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
+  if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); setMe(r.me); UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); if (!st.busy) { begin(null, 1200, actionPose('life', 'eat', 'drink')); setTimeout(end, 1200); } } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const c = e.target.closest('[data-craft]');
   if (c && !(st.busy && st.busy.until > now())) {
     const ms = 1100;
-    st.busy = { id: st.target?.id, until: now() + ms, ms };
+    const sd = st.station && spec().stations[st.station];
+    begin(st.target?.id, ms, actionPose('life', st.station) || actionPose('life', sd?.skill, 'craft'), st.target);
     c.disabled = true;
     setTimeout(async () => {
       try { const r = await app.api('/api/life/craft', { recipe: c.dataset.craft }); result(r); if (r.got) UI.toast(esc(r.msg), 1800); }
       catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); }
-      finally { st.busy = null; renderPanel(); }
+      finally { end(); renderPanel(); }
     }, ms);
   }
 }

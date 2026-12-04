@@ -113,6 +113,7 @@ export function useAbility(town: TownLike, a: AgentLike, abilityId: string, targ
   if (c.burden) town.addBurden?.(a, c.burden.id, c.burden.amount, 'ability_used');
   runEffects(town, { self: a, target, at: posOf(town, a), source: `ability:${ab.id}` }, ab.effects);
   addMemory(a, { t: town.t, type: 'obs', text: `我${target ? `对${target.name}` : ''}使用了「${ab.name}」${why}`, importance: 3 });
+  a.used = { id: ab.id, until: town.now() + 4000 }; // 前端几秒内摆出这个能力的动作
   if (!a.convoId) town.say(a, `${ab.emoji || '✨'} ${ab.name}！`, 3500);
   town.log('ability', `${a.name}${target ? `对${target.name}` : ''}使用了${ab.emoji || ''}「${ab.name}」`, { agents: [a.id, target?.id].filter(Boolean), ability: ab.id });
   town.emit('agent', a.id);

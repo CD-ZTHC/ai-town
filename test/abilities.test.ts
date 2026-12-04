@@ -61,6 +61,7 @@ test('萤火结界：消耗体力和灯、生成构筑物、周围的人更有�
   assert.equal(vfx[0].preset, 'glow_ring');
   assert.ok(wang.memories.some((m) => m.text.includes('孙秀兰点起了一圈萤火灯')));
   assert.equal(town.logs.at(-1)!.type, 'ability');
+  assert.equal((town.snapshot().agents.find((a) => a.id === 'sun') as { use?: string }).use, 'firefly_ward', '快照里带上刚用过的能力（前端摆动作）');
   assert.match(useAbility(town, sun, 'firefly_ward').reason!, /冷却/);
   town.stop();
 });

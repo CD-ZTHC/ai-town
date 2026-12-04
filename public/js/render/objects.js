@@ -4,6 +4,7 @@ import { buildSprites, sprSize } from '../sprites.js';
 import { TREE_W, TREE_H, BASE_X as TREE_BASE_X, BASE_Y as TREE_BASE_Y } from '../art/plant.js';
 import { TS, T, SCALE, h2, hexToRgb, roundRect } from './util.js';
 import * as P from '../art/props.js';
+import { actionPose } from '../art/catalog.js';
 
 export class Objects {
   drawWater(ctx, vx0, vy0, vx1, vy1) {
@@ -320,15 +321,20 @@ export class Objects {
     const w = lw * SCALE * k;
     let h = lh * SCALE * k;
     if (pose === 'stand' || pose === 'sit') h *= 1 + Math.sin(this.time * 2.4 + (seed.length || 0) * 1.7) * 0.01;
-    const y0 = fy - h + 4 * k;
-    return { y0, draw: () => ctx.drawImage(img, Math.round(cx - w / 2), Math.round(y0), Math.round(w), Math.round(h)) };
+    const top = fy - h + 4 * k; // 动作帧上方有留白（py）：名牌照旧贴着头顶
+    return { y0: top + (img.py || 0) * SCALE * k, draw: () => ctx.drawImage(img, Math.round(cx - w / 2), Math.round(top), Math.round(w), Math.round(h)) };
   }
 
-  /** 居民这一帧的姿势：走 / 跑（战斗中或赶路）、在长椅上坐、在田里采、在工作点干活、站 */
+  /**
+   * 居民这一帧的姿势：走 / 跑（战斗中或赶路）、刚用过能力就摆那个能力的动作、在田里采、在地点干活（按地点，见 catalog 的 ACTION_POSES）、
+   * 在长椅上坐、站
+   */
   agentPose(a, S) {
     if (a.moving) return [a.spd > 3.2 || S.fightKeys?.has(`agent:${a.id}`) ? 'run' : 'walk', a.walkPhase * 3];
+    const t = this.time * 2.5 + a.dx;
+    if (a.use) return [actionPose('ability', a.use, 'talk'), t];
     const at = this.objectAt(Math.round(a.dx), Math.round(a.dy));
-    if (a.status === 'working' || a.status === 'acting') return [at === 'crop' ? 'gather' : 'craft', this.time * 2.5 + a.dx];
+    if (a.status === 'working' || a.status === 'acting') return [at === 'crop' ? 'gather' : actionPose('place', a.loc, 'craft'), t];
     if (at === 'bench' && a.status !== 'sleeping') return ['sit', 0];
     return ['stand', 0];
   }
@@ -353,9 +359,8 @@ export class Objects {
     const cache = (this.avatarSprites ||= {});
     if (cache[v.id]?.k !== k) cache[v.id] = { k, spr: buildSprites(look, v.name) };
     const spr = cache[v.id].spr;
-    // 动作：走路 6 帧；自己正在采集 / 制作时蹲下采、抡锤（生活系统的读条）
-    const busy = v.mine && S.life?.busy;
-    const work = busy ? (S.life.nodes?.some((n) => n.id === busy.id) ? 'gather' : 'craft') : null;
+    // 动作：走路 6 帧；生活动作（自己看读条，别人看服务器转发的 act）
+    const work = v.mine ? S.life?.busy?.pose : v.act;
     const [pose, i] = v.moving ? ['walk', this.time * 12] : work ? [work, this.time * 3] : ['stand', 0];
     const { y0, draw } = this.figure(ctx, spr, cx, fy, v.dir, pose, i, { seed: v.id });
     ctx.save();
