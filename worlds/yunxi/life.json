@@ -15,7 +15,17 @@
     "fishing": { "name": "钓鱼", "emoji": "🎣", "kind": "gather", "desc": "在码头下竿，夜里更容易遇到镜鲤", "rankUp": { "eye": 1 } },
     "cooking": { "name": "烹饪", "emoji": "🍳", "kind": "craft", "desc": "在咖啡馆门口的灶台上做吃的", "rankUp": { "craft": 1 } },
     "weaving": { "name": "编织", "emoji": "🧶", "kind": "craft", "desc": "在孙婆婆的织机上纺麻、缝香囊", "rankUp": { "craft": 1 } },
-    "carpentry": { "name": "木工", "emoji": "🪚", "kind": "craft", "desc": "在铁柱工坊的木工台上做碗、凳子和灯笼", "rankUp": { "craft": 1, "stamina": 2 } }
+    "carpentry": { "name": "木工", "emoji": "🪚", "kind": "craft", "desc": "在铁柱工坊的木工台上做碗、凳子和灯笼", "rankUp": { "craft": 1, "stamina": 2 } },
+    "brawl": { "name": "战斗基础", "emoji": "🥋", "kind": "combat", "desc": "挨过打、出过手才懂的门道：每升一段多一点生命和力气", "rankUp": { "hp": 4 }, "cap": 5,
+      "combat": { "mode": "passive", "train": { "hit": { "exp": 7, "n": 30 }, "drive": { "exp": 15, "n": 10 } } } },
+    "guard": { "name": "防御", "emoji": "🛡️", "kind": "combat", "desc": "举起手里的家伙护住身子：扑咬和暗光都挡得住，近身的还会被震开", "rankUp": { "hp": 2 }, "cap": 5,
+      "combat": { "mode": "stance", "stance": "brace", "windup": 1, "recover": 1, "hold": 16, "stamina": 2, "train": { "use": { "exp": 2, "n": 20 }, "block": { "exp": 9, "n": 20 } } } },
+    "smash": { "name": "重击", "emoji": "💥", "kind": "combat", "desc": "蓄满力狠狠砸下去：砸得开对方的防御，把它打得站不稳", "rankUp": { "stamina": 2 }, "cap": 5,
+      "combat": { "mode": "attack", "kind": "smash", "windup": 3, "recover": 4, "range": 1.7, "power": 2.2, "stamina": 4, "train": { "use": { "exp": 2, "n": 20 }, "hit": { "exp": 7, "n": 20 }, "break": { "exp": 10, "n": 10 } } } },
+    "counter": { "name": "反击", "emoji": "⚡", "kind": "combat", "desc": "站定等它扑过来再回刺：近身的都弹回去；举着走不动、耗体力，接不住远程", "rankUp": { "hp": 2 }, "cap": 5,
+      "combat": { "mode": "stance", "stance": "counter", "windup": 1, "recover": 2, "hold": 16, "stamina": 3, "train": { "use": { "exp": 2, "n": 20 }, "counter": { "exp": 12, "n": 15 } } } },
+    "firefly": { "name": "萤火弹", "emoji": "✨", "kind": "combat", "desc": "把一团萤火弹出去：远远地打中影子，影子最怕光", "rankUp": { "stamina": 1 }, "cap": 5,
+      "combat": { "mode": "ability", "ability": "firefly_shot", "stamina": 3, "train": { "use": { "exp": 2, "n": 20 }, "hit": { "exp": 6, "n": 20 } } } }
   },
   "items": {
     "herb": { "name": "草药", "emoji": "🌿", "price": 4, "tags": ["herb", "plant"] },
@@ -45,7 +55,9 @@
     "dyed_linen": { "name": "花染麻布", "emoji": "🎀", "price": 52, "tags": ["cloth", "flower"] },
     "ferry_cloak": { "name": "渡客斗篷", "emoji": "🧥", "price": 240, "tags": ["cloth", "gift"] },
     "food_box": { "name": "漆木食盒", "emoji": "🍯", "price": 96, "tags": ["wood", "gift"] },
-    "river_lamp": { "name": "莲瓣河灯", "emoji": "🪷", "price": 300, "tags": ["wood", "gift", "festival"] }
+    "river_lamp": { "name": "莲瓣河灯", "emoji": "🪷", "price": 300, "tags": ["wood", "gift", "festival"] },
+    "shade_crystal": { "name": "影晶", "emoji": "💠", "price": 12, "tags": ["shadow"] },
+    "shade_charm": { "name": "影晶灯坠", "emoji": "🔮", "price": 64, "tags": ["gift", "festival"] }
   },
   "nodes": {
     "herb_patch": { "name": "草药丛", "skill": "forage", "at": "park", "count": 4, "stock": 3, "regen": 45, "stamina": 3, "drops": [["herb", 85], ["wildflower", 15]] },
@@ -76,7 +88,8 @@
     { "id": "dyed_linen", "station": "loom", "rank": 5, "in": { "linen": 2, "wildflower": 3 }, "out": "dyed_linen" },
     { "id": "ferry_cloak", "station": "loom", "rank": 7, "in": { "dyed_linen": 2, "scarf": 1, "thread": 2 }, "out": "ferry_cloak" },
     { "id": "food_box", "station": "bench", "rank": 5, "in": { "wood": 3, "tung_oil": 2, "bowl": 1 }, "out": "food_box" },
-    { "id": "river_lamp", "station": "bench", "rank": 8, "in": { "lantern": 1, "dyed_linen": 1, "tung_oil": 2 }, "out": "river_lamp" }
+    { "id": "river_lamp", "station": "bench", "rank": 8, "in": { "lantern": 1, "dyed_linen": 1, "tung_oil": 2 }, "out": "river_lamp" },
+    { "id": "shade_charm", "station": "bench", "rank": 1, "in": { "shade_crystal": 2, "wood": 1 }, "out": "shade_charm" }
   ],
   "npcs": {
     "lin": {
@@ -100,7 +113,7 @@
       ]
     },
     "zhao": {
-      "sells": ["tung_oil"], "buys": ["wood", "bowl", "stool", "lantern", "food_box", "river_lamp"],
+      "sells": ["tung_oil"], "buys": ["wood", "bowl", "stool", "lantern", "food_box", "river_lamp", "shade_charm"],
       "likes": ["wood", "food"], "dislikes": ["flower"],
       "greet": ["……要啥？", "木工台你随便用，别把凿子弄丢就行。", "上回那个板凳做得不赖。", "来了啊，徒弟。今天教你一手。"],
       "rumors": ["木材要干透再上桐油，不然会裂。", "萤火节快到了，灯笼越多越好。", "公园里的倒木是老樱树掉下来的枝，劈了正好用。"],
@@ -113,17 +126,18 @@
       "sells": ["herb_tea"], "buys": ["herb", "herb_tea", "fish_soup"],
       "likes": ["herb", "drink"], "dislikes": ["rare"],
       "greet": ["哪里不舒服吗？", "采草药要认准叶子背面的白毛。", "你采来的草药品相很好。", "你来了我就安心——帮我看会儿诊所吧。"],
-      "rumors": ["累了就喝点草药茶，体力恢复得快。", "公园东边那片草药丛长得最好。", "镜鲤羹对身体最补，可惜难得。"],
+      "rumors": ["天黑以后公园和码头会冒出影灵，举起手里的家伙挡一下，它就被震开了。", "累了就喝点草药茶，体力恢复得快。", "公园东边那片草药丛长得最好。", "镜鲤羹对身体最补，可惜难得。"],
       "jobs": [
         { "id": "herb_restock", "title": "补诊所的草药", "need": { "herb": 5 }, "hours": [8, 18], "reward": { "coin": 32, "skill": "forage", "exp": 30 } },
-        { "id": "soup_patient", "title": "给病人送碗银鱼汤", "need": { "fish_soup": 1 }, "hours": [8, 18], "reward": { "coin": 46, "skill": "cooking", "exp": 35 } }
+        { "id": "soup_patient", "title": "给病人送碗银鱼汤", "need": { "fish_soup": 1 }, "hours": [8, 18], "reward": { "coin": 46, "skill": "cooking", "exp": 35 } },
+        { "id": "shade_drive", "title": "夜里帮诊所驱影", "need": { "shade_crystal": 3 }, "hours": [19, 24], "night": true, "reward": { "coin": 60, "skill": "brawl", "exp": 30 } }
       ]
     },
     "he": {
-      "sells": ["salt"], "buys": ["crucian", "whitebait", "mirror_carp", "grilled_fish", "fish_soup", "carp_soup", "herb_fish_stew"],
+      "sells": ["salt"], "buys": ["shade_crystal", "crucian", "whitebait", "mirror_carp", "grilled_fish", "fish_soup", "carp_soup", "herb_fish_stew"],
       "likes": ["fish", "rare"], "dislikes": ["herb"],
       "greet": ["坐吧，喝一杯？", "今天码头收获怎么样？", "老位置给你留着。", "你呀，是这酒馆最好的客人。"],
-      "rumors": ["夜里十点以后码头最安静，镜鲤就爱那个时候出来。", "酒馆收鱼，越新鲜价钱越好。", "听说镜湖底下有门……喝多了的人都这么说。"],
+      "rumors": ["影犬扑过来之前会压低身子——那一下别硬挡，回刺或者往旁边一滚。", "夜里十点以后码头最安静，镜鲤就爱那个时候出来。", "酒馆收鱼，越新鲜价钱越好。", "听说镜湖底下有门……喝多了的人都这么说。"],
       "jobs": [
         { "id": "night_fish", "title": "晚市要新鲜鲫鱼", "need": { "crucian": 4 }, "hours": [14, 23], "reward": { "coin": 40, "skill": "fishing", "exp": 30 } },
         { "id": "soup_night", "title": "熬一锅银鱼汤", "need": { "fish_soup": 1 }, "hours": [14, 23], "reward": { "coin": 50, "skill": "cooking", "exp": 35 } }
@@ -140,7 +154,7 @@
       ]
     },
     "su": {
-      "sells": [], "buys": ["lantern", "sachet", "river_lamp", "food_box"],
+      "sells": [], "buys": ["lantern", "sachet", "river_lamp", "food_box", "shade_charm"],
       "likes": ["gift", "festival"], "dislikes": ["fish"],
       "greet": ["嘘——图书馆里小声点。", "你又来借书？", "上次你说的故事，我写进稿子里了。", "你是我小说里的主角原型，知道吗？"],
       "rumors": ["县志里说，镜川的水能照见人梦里的样子。", "渡客——我们管从镜湖上岸的人叫渡客。", "萤火节那晚，镜湖上会浮起一圈灯。"],
@@ -189,6 +203,22 @@
     { "id": "violet", "name": "紫草", "color": "#7a4a6a", "cost": 120 },
     { "id": "moon", "name": "月白", "color": "#eef1f6", "cost": 200 }
   ] },
+  "monsters": {
+    "shade_wisp": { "max": 4, "haunts": ["park", "pier", "square"], "aggro": 4, "respawn": 20, "hp": 30, "atk": 5, "def": 0,
+      "attacks": [
+        { "id": "nip", "name": "扑咬", "kind": "strike", "windup": 3, "recover": 3, "range": 1.5, "power": 1, "weight": 3 },
+        { "id": "dart", "name": "暗光弹", "kind": "bolt", "windup": 5, "recover": 4, "range": 5, "power": 0.9, "cd": 12, "weight": 1 }
+      ],
+      "loot": [["shade_crystal", 1]] },
+    "shade_hound": { "max": 2, "haunts": ["park", "square"], "aggro": 6, "respawn": 40, "hp": 50, "atk": 7, "def": 1,
+      "attacks": [
+        { "id": "bite", "name": "撕咬", "kind": "strike", "windup": 3, "recover": 3, "range": 1.6, "power": 1, "weight": 3 },
+        { "id": "lunge", "name": "猛扑", "kind": "smash", "windup": 5, "recover": 5, "range": 2.2, "power": 1.8, "cd": 10, "weight": 1.4 }
+      ],
+      "loot": [["shade_crystal", 1], ["shade_crystal", 0.5]] }
+  },
+  "combat": { "clinic": "clinic", "nurse": "zhou", "wakeMs": 20000, "fee": 4, "hpBase": 60, "hpPerRank": 6,
+    "weapons": { "sickle": { "tool": "forage", "name": "镰", "atk": 1, "recover": -1 }, "axe": { "tool": "lumber", "name": "斧", "atk": 2, "smash": 1.25 }, "rod": { "tool": "fishing", "name": "竿", "atk": 1, "range": 0.9 } } },
   "guide": [
     { "id": "pick_herb", "text": "去樱花公园找草药丛，采两株草药", "hint": "靠近草药丛按 E 或点它", "on": "gather", "item": "herb", "n": 2 },
     { "id": "brew_tea", "text": "到咖啡馆门口的灶台，用草药煮一壶草药茶", "hint": "站到灶台旁，选「草药茶」", "on": "craft", "item": "herb_tea", "n": 1 },

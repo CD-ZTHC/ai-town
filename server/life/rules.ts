@@ -13,7 +13,7 @@ export interface Stack { item: string; tier: number; n: number }
 export interface Profile {
   uid: string; name: string; coin: number;
   stamina: number; staminaAt: number;
-  bonus: { stamina: number; craft: number; eye: number };
+  bonus: { stamina: number; craft: number; eye: number; hp?: number };
   skills: Record<string, SkillState>;
   bag: Stack[];
   favor: Record<string, number>;
@@ -31,6 +31,8 @@ export interface Profile {
   dye?: string | null;
   /** 新渡客引导：做到第几步、这一步已经做了几次、是否跳过 */
   guide?: { at: number; n: number; off: boolean };
+  /** 驱影（life/fight.ts）：武器、各战斗技能这一段的修炼次数、驱散 / 昏倒次数 */
+  fight?: { weapon: 'sickle' | 'axe' | 'rod'; train: Record<string, { r: number; c: Record<string, number> }>; drives: number; faints: number };
 }
 
 export type Rand = () => number;
@@ -102,8 +104,12 @@ export function hashStr(s: string): number {
   return h >>> 0;
 }
 /** 今天这位居民招的差事（按游戏日轮换，所有人看到的一样） */
-export function jobOfDay(jobs: JobDef[], npc: string, day: number): JobDef | null {
-  return jobs.length ? jobs[hashStr(`${npc}:${day}`) % jobs.length]! : null;
+export function jobOfDay(jobs: JobDef[], npc: string, day: number, minute?: number): JobDef | null {
+  // 夜里的差事（驱影）：到了钟点就是它；白天的差事照旧按天轮换
+  const night = minute != null ? jobs.find((j) => j.night && minute / 60 >= j.hours[0] && minute / 60 < j.hours[1]) : undefined;
+  if (night) return night;
+  const day_ = jobs.filter((j) => !j.night);
+  return day_.length ? day_[hashStr(`${npc}:${day}`) % day_.length]! : null;
 }
 export const jobOpen = (job: JobDef, minute: number): boolean => { const h = minute / 60; return h >= job.hours[0] && h < job.hours[1]; };
 /** 打工报酬：好感从「熟人」起每档多 10% */

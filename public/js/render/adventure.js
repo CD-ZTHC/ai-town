@@ -45,16 +45,18 @@ export class AdventureLayer {
   }
 
   /** 按外观画一个怪物：脚下阴影、Boss 的威压光环、光环粒子、呼吸起伏、走路 / 出手的帧、受击闪白、血条 */
-  drawMonster(ctx, th, look, S) {
+  drawMonster(ctx, th, look, S, key = `threat:${th.id}`) {
     const spr = this.monsterSprites(`t:${th.type}`, look);
-    const key = `threat:${th.id}`;
     const dir = this.facing(key, th.dx, th.dy, S);
     const sc = SCALE * (look.scale || 1);
     const W = MON_W * sc, H = MON_H * sc;
     const X = th.dx * TS + TS / 2, fy = th.dy * TS + TS - 2, t = this.time;
     const boss = Boolean(th.boss) || (look.scale || 1) >= 2;
     const pose = this.poses?.[key];
-    const attacking = pose && t - pose.born < 0.35;
+    const attacking = pose && pose.kind !== 'charge' && t - pose.born < 0.35;
+    // 蓄力（驱影的预警）：压低身子、微微发抖、身上泛出预警色（重击深红、远程紫）
+    const fi0 = S.fighters?.get(key)?.act;
+    const charging = fi0?.phase === 'windup' && (fi0.big || pose?.kind === 'charge');
     const fi = attacking ? 3 : this.isMoving(key, th) ? [1, 0, 2, 0][Math.floor(t * 6) % 4] : 0;
     const breathe = 1 + Math.sin(t * 2.2 + th.dx) * (boss ? 0.035 : 0.02);
     ctx.save();
@@ -66,9 +68,15 @@ export class AdventureLayer {
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath(); ctx.ellipse(X, fy, W * 0.34, Math.max(4, W * 0.1), 0, 0, 7); ctx.fill();
     this.drawAura(ctx, look.aura, X, fy - H * 0.45, W, H, 'back');
-    const img = spr[dir]?.[fi] || spr.down[0];
-    const h = H * breathe;
-    const draw = () => ctx.drawImage(img, Math.round(X - W / 2), Math.round(fy - h + 2 * sc), Math.round(W), Math.round(h));
+    const img = spr[dir]?.[charging ? 3 : fi] || spr.down[0];
+    const h = H * breathe * (charging ? 0.86 : 1), w = W * (charging ? 1.08 : 1), jx = charging ? Math.sin(t * 60) * 1.2 : 0;
+    const draw = () => ctx.drawImage(img, Math.round(X - w / 2 + jx), Math.round(fy - h + 2 * sc), Math.round(w), Math.round(h));
+    if (charging) {
+      const ck = this.chargeKind?.[key], col = ck === 'smash' ? '255,40,60' : ck === 'bolt' ? '175,120,255' : '255,150,70';
+      const g = ctx.createRadialGradient(X, fy - h * 0.45, 2, X, fy - h * 0.45, W * 0.75);
+      g.addColorStop(0, `rgba(${col},${0.35 + 0.25 * Math.sin(t * 18)})`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, fy - h * 0.45, W * 0.75, 0, 7); ctx.fill();
+    }
     draw();
     if (this.flashing(key)) this.flashOver(ctx, draw);
     this.drawAura(ctx, look.aura, X, fy - H * 0.45, W, H, 'front');

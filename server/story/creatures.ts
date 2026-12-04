@@ -35,6 +35,10 @@ export interface Creature {
   nextSeek: number;
   /** 正要去捣乱的地点 */
   target?: string;
+  /** 生活世界里夜里刷出来的影子怪（life/fight.ts）：不偷东西、不吓居民、不进群体心智，只和渡客交手 */
+  wild?: boolean;
+  /** 看见渡客后「！」到这个时刻（真实毫秒）再扑上去 */
+  alert?: number;
 }
 
 /** 镜湖裂隙（存档 portalState） */
@@ -141,7 +145,7 @@ export class CreatureSystem {
   tick(dt: number): void {
     if (!this.list.length) return;
     // 休眠的区域（冒险 §3.5）里的生物不动
-    for (const c of this.list) if (this.town.regionActive?.(c.region || 'town') !== false) this.update(c, dt);
+    for (const c of this.list) if (this.town.regionActive?.(c.region || 'town') !== false) { if (c.wild) this.town.life?.fight.update(c, dt); else this.update(c, dt); }
     this.encounters();
     if (this.list.some((c) => c.hp <= 0)) this.town.creatureList = this.list.filter((c) => c.hp > 0);
     this.swarmMind();
@@ -250,7 +254,7 @@ export class CreatureSystem {
   encounters(): void {
     const town = this.town;
     for (const c of this.list) {
-      if (c.friendly || c.hidden || c.hp <= 0) continue;
+      if (c.friendly || c.hidden || c.hp <= 0 || c.wild) continue;
       for (const a of town.agents) {
         if (a.kind === 'creature' || a.inside || a.status === 'sleeping' || a.convoId || (a.region || 'town') !== (c.region || 'town')) continue;
         if (Math.hypot(a.x - c.x, a.y - c.y) > 1.3) continue;
@@ -330,7 +334,7 @@ export class CreatureSystem {
   // ---------- 群体心智：每两小时由 LLM 决定影灵群今晚的去向 ----------
   swarmMind(): void {
     const town = this.town;
-    const hostile = this.list.filter((c) => !c.friendly && !c.hidden);
+    const hostile = this.list.filter((c) => !c.friendly && !c.hidden && !c.wild);
     if (!hostile.length || town.t - (town.swarmAt ?? -999) < 120 || this.thinking) return;
     if (!llm.enabled() || llm.budgetLeft() <= 0 || llm.isBusy()) return;
     town.swarmAt = town.t;
@@ -353,6 +357,6 @@ export class CreatureSystem {
   }
 
   view() {
-    return this.list.filter((c) => !c.hidden).map((c) => ({ id: c.id, type: c.type, name: c.name, x: +c.x.toFixed(2), y: +c.y.toFixed(2), dir: c.dir, moving: c.moving, friendly: c.friendly, region: c.region || 'town' }));
+    return this.list.filter((c) => !c.hidden).map((c) => ({ id: c.id, type: c.type, name: c.name, x: +c.x.toFixed(2), y: +c.y.toFixed(2), dir: c.dir, moving: c.moving, friendly: c.friendly, region: c.region || 'town', ...(c.wild ? { wild: true } : {}), ...(c.alert && c.alert > this.town.now() ? { alert: true } : {}) }));
   }
 }

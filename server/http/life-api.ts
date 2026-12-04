@@ -32,6 +32,7 @@ export function lifeRoutes(api: Hono<AppEnv>, { requireUser }: { requireUser: (c
   api.post('/life/job', wrap((t, uid, b) => t.life.job(uid, String(b.npc || ''), String(b.op || ''))));
   api.post('/life/tool', wrap((t, uid, b) => t.life.tool(uid, String(b.npc || ''), String(b.skill || ''))));
   api.post('/life/dye', wrap((t, uid, b) => t.life.dye(uid, String(b.npc || ''), String(b.id || ''))));
+  api.post('/life/weapon', wrap((t, uid, b) => t.life.weapon(uid, String(b.id || ''))));
   api.post('/life/guide', wrap((t, uid, b) => t.life.guide(uid, String(b.op || ''))));
   api.post('/life/say', wrap((t, uid, b) => t.life.say(uid, String(b.text || ''))));
 }

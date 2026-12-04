@@ -50,6 +50,31 @@ export const ACTS = {
   cast: { n: 2, lean: [0.06, 0.12], tool: 'orb', ang: [0, 0], fang: [0, 0],
     S: [[['chest', 3.6, -0.4], ['chest', 3.3, 0.3]], [['chest', 4.6, -0.6], ['chest', 4.2, 0.1]]], F: [[['chest', 0.9, -0.2], ['chest', 0.9, 0.2]], [['chest', 0.6, -0.6], ['chest', 0.6, -0.2]]] },
   guard: { n: 1, lean: [-0.04], S: [[['chest', 2.6, -1.6], ['chest', 2.9, -0.5]]], F: [[['chest', 0.3, -1.4], ['chest', 0.3, -0.6]]] },
+  // ---- 驱影（docs/design/combat-life.md）：手里的家伙（look.weapon：斧 / 镰 / 竿）就是武器，tool: 'weapon' 按外观换画法 ----
+  // 战斗待机：微微下蹲、身子前探，双手把家伙斜举在胸前
+  ready: { n: 2, lean: [0.08, 0.1], bob: [0.5, 0.75], tool: 'weapon', ang: [-0.95, -0.85], fang: [-1.25, -1.15],
+    S: [[['chest', 3.0, 0.7], ['chest', 2.0, 1.4]], [['chest', 3.1, 0.95], ['chest', 2.1, 1.6]]], F: [[['chest', 1.6, 1.1], ['chest', -0.4, 1.6]], [['chest', 1.6, 1.3], ['chest', -0.4, 1.8]]] },
+  // 蓄力：身子后仰、重心压低，家伙高举过头往后拉满（微微发抖）
+  charge: { n: 2, lean: [-0.13, -0.16], bob: [0.9, 1.1], tool: 'weapon', ang: [-2.45, -2.55], fang: [-2.0, -2.1],
+    S: [[['sh', -0.9, -4.5], ['sh', 0.1, -4.0]], [['sh', -1.1, -4.7], ['sh', -0.1, -4.2]]], F: [[['sh', 1.3, -5.0], ['sh', -0.5, -4.7]], [['sh', 1.2, -5.2], ['sh', -0.6, -4.9]]] },
+  // 重击落下：整个人扑出去，家伙砸到脚前的地上
+  smash: { n: 2, lean: [0.2, 0.34], bob: [0.6, 1.7], tool: 'weapon', ang: [-0.4, 0.95], fang: [-0.3, 1.45],
+    S: [[['chest', 4.4, -1.2], ['chest', 3.4, -0.4]], [['waist', 4.9, 1.2], ['waist', 3.8, 0.6]]], F: [[['chest', 1.4, -0.6], ['chest', 0.2, -0.2]], [['waist', 1.0, 1.6], ['waist', 0.0, 1.2]]] },
+  // 举起防御：家伙横在脸前当盾；第二帧被震得往后一仰
+  block: { n: 2, lean: [-0.02, -0.14], bob: [0.4, 0.2], tool: 'weapon', ang: [-1.45, -1.7], fang: [-0.1, -0.25],
+    S: [[['chest', 2.9, -2.2], ['chest', 2.6, -0.4]], [['chest', 2.2, -2.5], ['chest', 2.0, -0.7]]], F: [[['chest', 1.8, -2.0], ['chest', 1.6, -2.1]], [['chest', 1.6, -2.4], ['chest', 1.4, -2.5]]] },
+  // 反击预备：沉腰站定，家伙收在身侧、刃口朝前，另一只手护在胸前
+  counter: { n: 2, lean: [0.04, 0.06], bob: [1.3, 1.45], tool: 'weapon', ang: [-0.25, -0.2], fang: [0.35, 0.4],
+    S: [[['waist', 0.6, -0.2], ['chest', 2.6, -0.8]], [['waist', 0.5, -0.1], ['chest', 2.7, -0.7]]], F: [[['waist', 1.9, -0.3], ['chest', 0.6, -0.6]], [['waist', 1.9, -0.2], ['chest', 0.6, -0.5]]] },
+  // 回刺：一步踏出，家伙笔直刺向前方
+  riposte: { n: 2, lean: [0.18, 0.28], bob: [0.8, 0.5], tool: 'weapon', ang: [-0.1, 0.0], fang: [0.1, 0.0],
+    S: [[['chest', 4.2, -0.3], ['chest', 2.8, 0.4]], [['chest', 5.3, -0.1], ['chest', 3.6, 0.3]]], F: [[['chest', 2.2, -0.2], ['chest', 0.4, 0.4]], [['chest', 2.8, 0.0], ['chest', 0.8, 0.5]]] },
+  // 闪避翻滚：抱膝缩成一团往外滚
+  dodge: { n: 2, body: 'squat', lean: [0.4, 0.55], bob: [4.2, 5.0], S: [[['crotch', 3.2, -0.8], ['crotch', 2.8, -0.6]], [['crotch', 2.8, -0.4], ['crotch', 2.4, -0.2]]], F: [[['crotch', 1.4, -0.6], ['crotch', 1.4, -0.6]], [['crotch', 1.1, -0.3], ['crotch', 1.1, -0.3]]] },
+  // 受击后仰：上身被打得往后一折，两手甩开
+  hit: { n: 1, lean: [-0.24], bob: [0.4], S: [[['sh', -1.4, -0.6], ['sh', 1.6, -0.2]]], F: [[['sh', 2.6, -1.4], ['sh', 2.6, -1.4]]] },
+  // 昏倒：手脚松下来（objects.js 把这一帧放倒在地上、头顶转星星）
+  faint: { n: 1, bob: [0.2], S: [[['waist', 0.8, 2.2], ['waist', -0.4, 2.2]]], F: [[['waist', 0.6, 2.4], ['waist', 0.6, 2.4]]] },
   sew: { n: 2, lean: [0.06], tool: 'needle', ang: [UP, UP], fang: [UP, UP],
     S: [[['chest', 3.0, 0.9], ['chest', 3.3, 1.1]], [['chest', 2.6, -1.4], ['chest', 3.3, 1.1]]], F: [[['chest', 0.8, 0.8], ['chest', 0.6, 1.0]], [['chest', 1.7, -0.8], ['chest', 0.6, 1.0]]] },
 };
@@ -163,11 +188,15 @@ const TOOLS = {
 };
 
 /** 画主手里的工具：mirror = 主手在画面左边（正面的左手 / 背面的右手），整个工具以握手处为轴水平翻过来画 */
-export function drawTool(g, kind, { h, o, a, f, L, mirror = false }) {
+export function drawTool(g, kind, { h, o, a, f, L, mirror = false, weapon = null }) {
+  // 驱影的动作：手里拿的是外观里的家伙（斧 / 镰 / 竿），没写就是斧头
+  if (kind === 'weapon') kind = WEAPON_TOOLS.includes(weapon) ? weapon : 'axe';
   if (!TOOLS[kind]) return;
   if (!mirror) return TOOLS[kind](g, { h, o, a, f, L });
   g.save(); g.translate(h[0], 0); g.scale(-1, 1); g.translate(-h[0], 0);
   TOOLS[kind](g, { h, o: [2 * h[0] - o[0], o[1]], a: Math.PI - a, f, L });
   g.restore();
 }
-export const TOOL_KINDS = Object.keys(TOOLS);
+/** 当武器用的工具（look.weapon） */
+export const WEAPON_TOOLS = ['axe', 'sickle', 'rod'];
+export const TOOL_KINDS = [...Object.keys(TOOLS), 'weapon'];

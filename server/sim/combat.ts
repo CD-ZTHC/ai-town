@@ -12,7 +12,9 @@ import { clamp } from './util.ts';
 import {
   BEAT, MAX_BEATS, MAX_FIGHTS, STEP, INTERRUPT, STRIKE, DODGE, DODGE_CELLS, DODGE_BEATS,
   abilitySkill, addStatus, absorb, chooseSkill, damageRoll, dist, effectiveStats, hasStatus, inShape, sameUnit, stepToward, wantsFlee, unitVec, unitKey, PROJECTILE_STEP,
+  blockStun, counterDamage, dropStance, kindOf, matchup, stanceOf,
 } from './fight-rules.ts';
+import { pickAttack } from '../life/fight.ts';
 import type { Fight, Fighter, Skill, Stats as FightStats, StatusId, UnitKind, UnitRef } from './fight-rules.ts';
 import type { Town } from '../sim.ts';
 import type { LiveAgent } from '../types/agent.ts';
@@ -82,17 +84,17 @@ interface Unit {
 }
 
 /** 招式命中的上下文（效果原语 strike / status / knockback 在 ctx.combat 里拿到） */
-interface CombatCtx { fight: Fight; fighter: Fighter; hits: Fighter[]; events: BeatEvents }
+interface CombatCtx { fight: Fight; fighter: Fighter; hits: Fighter[]; events: BeatEvents; skill?: Skill }
 /** 一拍里发生的事（推给前端画飘字与特效） */
 interface BeatEvents {
   id: string;
   region: string;
   /** 出招；from / aim / shape / range / radius / ms 是攻击范围预警（前端在地上画出来，见 realtime.md §5.3） */
-  casts: Array<{ by: UnitRef; skill: string; name: string; emoji: string; windup: number; target: UnitRef | null; from?: { x: number; y: number }; aim?: { x: number; y: number } | null; shape?: string; range?: number; radius?: number; ms?: number }>;
+  casts: Array<{ by: UnitRef; skill: string; name: string; emoji: string; windup: number; target: UnitRef | null; kind?: string; from?: { x: number; y: number }; aim?: { x: number; y: number } | null; shape?: string; range?: number; radius?: number; ms?: number }>;
   /** shape 为 projectile 时是弹道：speed 格/秒，前端据此画飞行 */
   fx: Array<{ by: UnitRef; skill: string; shape: string; range: number; radius: number; from: { x: number; y: number }; to: { x: number; y: number } | null; whiff?: boolean; speed?: number; pid?: string; end?: boolean }>;
   /** by：出手的人（流血等没有出手的人时为空），前端据此画后退方向 */
-  hits: Array<{ to: UnitRef; by?: UnitRef; dmg: number; crit?: boolean; heal?: boolean; absorbed?: number; dodged?: boolean; x: number; y: number }>;
+  hits: Array<{ to: UnitRef; by?: UnitRef; dmg: number; crit?: boolean; heal?: boolean; absorbed?: number; dodged?: boolean; blocked?: boolean; x: number; y: number }>;
   notes: Array<{ to: UnitRef; text: string; x: number; y: number }>;
   /** Boss 进入新阶段 */
   phase?: { name: string; emoji: string; text: string };
@@ -135,7 +137,8 @@ export class Combat {
         // 化身和居民用同一套成长（冒险 §3.9）：等级加成、生命上限
         const max = this.avatarMaxHp(v);
         const g = levelGains(this.spec.growth, this.spec.growth ? this.avatarXp(v) : null);
-        return { ref, name: v.name, x: v.x, y: v.y, region: v.region, hp: Math.min(v.hp ?? max, max), maxHp: max, courage: 100, base: { atk: 7 + g.atk, def: 2 + g.def, spd: 1.2, tags: [] }, avatar: v };
+        const atk = this.life?.fight.on ? this.life.fight.atk(v) : 7 + g.atk;
+        return { ref, name: v.name, x: v.x, y: v.y, region: v.region, hp: Math.min(v.hp ?? max, max), maxHp: max, courage: 100, base: { atk, def: 2 + g.def, spd: 1.2, tags: [] }, avatar: v };
       }
       case 'threat': {
         const inst = this.threats.live().find((x) => x.id === ref.id);
@@ -149,6 +152,9 @@ export class Combat {
         const c = this.creatures.list.find((x) => x.id === ref.id);
         const def = c && this.spec.creatures?.[c.type];
         if (!c || !def || c.hp <= 0 || c.friendly || c.hidden) return null;
+        // 生活世界夜里的影子怪：属性写在 life.json 的 monsters 里
+        const m = c.wild ? this.life?.fight.monster(c) : null;
+        if (m) return { ref, name: c.name, x: c.x, y: c.y, region: c.region || 'town', hp: c.hp, maxHp: m.hp, courage: 100, base: { atk: m.atk, def: m.def, spd: def.stats.speed || 1, tags: [] }, creature: c };
         return { ref, name: c.name, x: c.x, y: c.y, region: c.region || 'town', hp: c.hp, maxHp: def.stats.hp, courage: def.stats.courage, base: { atk: def.temperament === 'hostile' ? 6 : 3, def: 0, spd: def.stats.speed || 1, tags: [] }, creature: c };
       }
     }
@@ -181,6 +187,15 @@ export class Combat {
 
   /** 一个单位能出的招：普攻 + 会的能力里带 combat 块的（化身：闪避 + 世界包的化身技能） */
   skillsOf(this: Town, f: Fighter): Skill[] {
+    // 生活世界（驱影）：渡客用生活技能里的战斗技能；影子怪用 life.json 里写的出招
+    if (this.life?.fight.on) {
+      if (f.kind === 'avatar') { const v = this.avatars.list.find((x) => x.id === f.id); if (v) return this.life.fight.kit(v); }
+      if (f.kind === 'creature') {
+        const c = this.creatures.list.find((x) => x.id === f.id);
+        const m = c && this.life.fight.monster(c);
+        if (m) return m.attacks.map((a) => ({ id: `m_${a.id}`, name: a.name, emoji: a.kind === 'smash' ? '💢' : a.kind === 'bolt' ? '🌑' : '🦷', windup: a.windup, recover: a.recover, range: a.range, shape: a.kind === 'bolt' ? 'line' as const : 'single' as const, radius: a.kind === 'bolt' ? 0.7 : 0, cd: a.cd, role: 'damage' as const, power: a.power, kind: a.kind }));
+      }
+    }
     const kit: Skill[] = [];
     const u = this.unit(f);
     if (!u || u.base.atk > 0) kit.push(STRIKE);
@@ -361,7 +376,7 @@ export class Combat {
     if (!this.avatars.list.length) return;
     const foes: UnitRef[] = [
       ...this.threats.live().filter((t) => this.threats.def(t)?.mortal && (this.threats.def(t)?.atk || 0) > 0 && t.state === 'roam').map((t) => refOf('threat', t.id)),
-      ...this.creatures.list.filter((c) => !c.friendly && !c.hidden && c.hp > 0 && this.spec.creatures?.[c.type]?.temperament === 'hostile').map((c) => refOf('creature', c.id)),
+      ...this.creatures.list.filter((c) => !c.friendly && !c.hidden && c.hp > 0 && (c.wild ? (c.alert || Infinity) <= this.now() : this.spec.creatures?.[c.type]?.temperament === 'hostile')).map((c) => refOf('creature', c.id)),
     ];
     for (const ref of foes) {
       if (this.fightOf(ref)) continue;
@@ -392,7 +407,12 @@ export class Combat {
       const near = enemies.map((x) => this.unit(x)).filter((x): x is Unit => Boolean(x)).sort((p, q) => dist(p, u) - dist(q, u))[0];
       const solo = F.solo && f.kind === 'avatar';
       if (!solo && (!near || dist(near, u) > LEAVE_DIST)) { f.out = 'fled'; ev.notes.push({ to: refOf(f.kind, f.id), text: '脱离了战斗', x: u.x, y: u.y }); continue; }
-      if (hasStatus(f, 'stun', beat)) { f.act = null; continue; }
+      if (hasStatus(f, 'stun', beat)) { f.act = null; dropStance(f); continue; }
+      // 举着反击慢慢耗体力：每秒 1 点，耗光了就放下
+      if (f.kind === 'avatar' && stanceOf(f, beat) === 'counter' && beat % 4 === 0 && u.avatar && !this.life?.fight.spend(u.avatar, 1)) {
+        dropStance(f);
+        ev.notes.push({ to: refOf(f.kind, f.id), text: '体力不够，放下了', x: u.x, y: u.y });
+      }
       if (f.act) {
         if (f.act.phase === 'windup' && beat >= f.act.until) {
           const s = this.skillsOf(f).find((x) => x.id === f.act!.skill);
@@ -413,6 +433,23 @@ export class Combat {
         // 无锁定（带了瞄准方向）：朝方向出招；旧的写法：朝目标 / 最近的敌人
         if (s && q?.aim) this.startSkill(F, f, s, null, ev, q.aim);
         else if (s && near) this.startSkill(F, f, s, q!.target && enemies.some((x) => sameUnit(x, q!.target)) ? q!.target : near.ref, ev);
+        continue;
+      }
+      // 影子怪（生活世界）：按权重挑一种冷却好了的出招，够不着就追上去；不逃跑、不护人
+      const wild = f.kind === 'creature' && u.creature?.wild;
+      if (wild) {
+        const tgt = f.target && enemies.some((x) => sameUnit(x, f.target)) ? this.unit(f.target) : near;
+        if (!tgt) continue;
+        f.target = tgt.ref;
+        const pick = pickAttack(kit.map((s) => ({ s, weight: this.life!.fight.monster(u.creature!)?.attacks.find((a) => `m_${a.id}` === s.id)?.weight ?? 1 })), this.rng);
+        if (!pick) continue;
+        if (dist(u, tgt) > pick.s.range) {
+          const sp = effectiveStats(u.base, f, beat).spd;
+          const p = stepToward(u, tgt, STEP * sp, pick.s.range * 0.8);
+          if (!this.moveUnit(u, p.x, p.y)) this.moveUnit(u, p.x, u.y) || this.moveUnit(u, u.x, p.y);
+          continue;
+        }
+        this.startSkill(F, f, pick.s, tgt.ref, ev);
         continue;
       }
       // 规则 AI：目标 → 逃跑 → 选招 → 走近或出招
@@ -443,7 +480,8 @@ export class Combat {
     if (F.projectiles?.length) this.flyProjectiles(F, ev);
     // 结局：一方没人了，或者打太久；一个人的战斗（对空出招）在招式、弹道都结束后悄悄收掉
     const alive = [0, 1].map((side) => F.fighters.some((x) => !x.out && x.side === side));
-    if (F.solo) { const me = F.fighters.find((x) => !x.out); if (!me || (!me.act && !me.queued && !F.projectiles?.length)) this.endFight(F, '', ev); }
+    // 一个人的战斗：架势（防御 / 反击）还举着时也不收，等影子怪扑过来
+    if (F.solo) { const me = F.fighters.find((x) => !x.out); if (!me || (!me.act && !me.queued && !F.projectiles?.length && !stanceOf(me, beat))) this.endFight(F, '', ev); }
     else if (!alive[0] || !alive[1]) this.endFight(F, '', ev);
     else if (beat >= MAX_BEATS) this.endFight(F, '打得筋疲力尽，各自散了', ev);
     if (ev.casts.length || ev.fx.length || ev.hits.length || ev.notes.length || ev.end || ev.phase) this.emit('combat', ev);
@@ -452,6 +490,12 @@ export class Combat {
   startSkill(this: Town, F: Fight, f: Fighter, s: Skill, target: UnitRef | null, ev: BeatEvents, aim0: { x: number; y: number } | null = null) {
     // 出招方向在开始蓄力时定下（之后不变，所以能被躲开）：给了就用，否则朝目标此刻的位置
     const me = this.unit(f), tu = this.unit(target);
+    // 生活世界的渡客：出招花体力（不够就出不了）、换招放下架势、练「用过一次」
+    if (f.kind === 'avatar' && me?.avatar && this.life?.fight.on) {
+      if (s.stamina && !this.life.fight.spend(me.avatar, s.stamina)) { ev.notes.push({ to: refOf(f.kind, f.id), text: '体力不够', x: me.x, y: me.y }); return; }
+      dropStance(f);
+      if (s.life) this.life.fight.train(me.avatar, s.life, 'use');
+    }
     const aim = aim0 || (me && tu ? unitVec(tu.x - me.x, tu.y - me.y) : null) || (me?.avatar ? unitVec(...(DIRV[me.avatar.dir] || [0, 1])) : null);
     f.act = { skill: s.id, phase: 'windup', from: F.beat, until: F.beat + s.windup, target, aim };
     f.cds[s.id] = F.beat + s.windup + s.cd;
@@ -465,7 +509,7 @@ export class Combat {
       if (!a.convoId && s.windup >= 2) this.say(a, `${s.emoji} ${s.name}！`, 2500);
     }
     const self = s.role === 'heal' || s.role === 'guard' || s.id === 'dodge';
-    ev.casts.push({ by: refOf(f.kind, f.id), skill: s.id, name: s.name, emoji: s.emoji, windup: s.windup, target,
+    ev.casts.push({ by: refOf(f.kind, f.id), skill: s.id, name: s.name, emoji: s.emoji, windup: s.windup, target, ...(s.stance ? { kind: s.stance } : s.role === 'damage' ? { kind: kindOf(s) } : {}),
       ...(me && !self ? { from: { x: me.x, y: me.y }, aim, shape: s.shape, range: s.range, radius: s.radius, ms: s.windup * BEAT * 1000 } : {}) });
     if (s.windup === 0) {
       f.act = { ...f.act, phase: 'recover', until: F.beat + s.recover };
@@ -494,15 +538,21 @@ export class Combat {
 
   /** 结算一招对 hits 的效果：普攻直接扣血，能力执行效果（strike / status / knockback 作用于 hits） */
   applySkill(this: Town, F: Fight, f: Fighter, u: Unit, s: Skill, hits: Fighter[], tu: Unit | null, ev: BeatEvents) {
-    if (s.id === 'strike') {
-      for (const h of hits) this.strikeOne(F, f, u, h, { power: s.power || 1 }, ev);
+    // 架势：举起防御 / 反击，等对方出手（matchup 决定挡住、弹回还是被破）
+    if (s.stance) {
+      addStatus(f, { id: s.stance, until: F.beat + (s.hold || 16) });
+      ev.notes.push({ to: refOf(f.kind, f.id), text: s.stance === 'brace' ? '举起防御' : '准备反击', x: u.x, y: u.y });
+      return;
+    }
+    if (s.id === 'strike' || !s.ability) {
+      for (const h of hits) this.strikeOne(F, f, u, h, { power: s.power || 1, skill: s }, ev);
       return;
     }
     // 治疗招式的「目标」是伤得最重的同伴（冒险 §3.2），只治自己的道具就是自己
     const healTo = s.role === 'heal' ? (s.selfOnly ? null : this.hurtAlly(F, f, u)) : null;
     const ctx: EffectCtx = {
       self: u.agent || null, target: s.role === 'heal' ? (healTo?.agent || u.agent || null) : tu?.agent || this.unit(hits[0])?.agent || null, at: { x: u.x, y: u.y, inside: null, region: u.region }, source: `ability:${s.id}`,
-      combat: { fight: F, fighter: f, hits, events: ev } satisfies CombatCtx,
+      combat: { fight: F, fighter: f, hits, events: ev, skill: s } satisfies CombatCtx,
     };
     runEffects(this, ctx, s.ability!.effects);
   }
@@ -618,7 +668,7 @@ export class Combat {
   }
 
   /** 普攻 / strike 效果对一个敌人：威胁走自己的扣血（弱点、掉落、事件），其余按攻防结算 */
-  strikeOne(this: Town, F: Fight, f: Fighter, u: Unit, h: Fighter, { power = 1, add = 0, tags = [] as string[] }, ev: BeatEvents) {
+  strikeOne(this: Town, F: Fight, f: Fighter, u: Unit, h: Fighter, { power = 1, add = 0, tags = [] as string[], skill = null as Skill | null }, ev: BeatEvents) {
     const tu = this.unit(h);
     if (!tu) return;
     const me = effectiveStats(u.base, f, F.beat);
@@ -642,7 +692,67 @@ export class Combat {
     }
     const them = effectiveStats(tu.base, h, F.beat);
     const { dmg, crit } = damageRoll(me.atk, them.def, this.rng, { power, add });
+    // 猜拳（docs/design/combat-life.md）：这一下撞上对方举着的架势
+    const kind = skill ? kindOf(skill) : 'strike';
+    const stance = stanceOf(h, F.beat);
+    if (stance && this.clash(F, f, u, h, tu, kind, matchup(kind, stance), dmg, crit, ev)) return;
     this.applyHit(F, h, f, dmg, crit, ev);
+    // 重击打中（没被挡）：对方被打得站不稳（打断蓄力、晕几拍）
+    if (kind === 'smash' && dmg > 0 && !h.out) { addStatus(h, { id: 'stun', until: F.beat + 4 }); h.act = null; dropStance(h); ev.notes.push({ to: refOf(h.kind, h.id), text: '被击倒', x: tu.x, y: tu.y }); }
+    this.lifeTrain(f, skill, 'hit');
+  }
+
+  /**
+   * 撞上架势之后怎么办（返回 true 表示这一下已经结算完，不再照常扣血）：
+   * block 挡住（近身的对方被震开）、reflect 反击弹回、break 重击破防（照样挨打还被击倒）、hit 反击接不住远程（照常挨打）
+   */
+  clash(this: Town, F: Fight, f: Fighter, u: Unit, h: Fighter, tu: Unit, kind: string, clash: string, dmg: number, crit: boolean, ev: BeatEvents): boolean {
+    const hv = tu.avatar, rank = (skill: string) => (hv && this.life?.fight.on ? this.life.fight.rank(hv, skill) : 0);
+    const at = (x: Unit, text: string, ref: Fighter) => ev.notes.push({ to: refOf(ref.kind, ref.id), text, x: x.x, y: x.y });
+    dropStance(h);
+    if (clash === 'block') {
+      ev.hits.push({ to: refOf(h.kind, h.id), by: refOf(f.kind, f.id), dmg: 0, blocked: true, x: tu.x, y: tu.y });
+      at(tu, '挡住了', h);
+      if (kind === 'strike' && dist(u, tu) <= 2.5) { addStatus(f, { id: 'stun', until: F.beat + blockStun(rank('guard')) }); f.act = null; at(u, '被震开', f); }
+      if (hv) this.lifeTrain(h, { life: 'guard' } as Skill, 'block');
+      return true;
+    }
+    if (clash === 'reflect') {
+      ev.hits.push({ to: refOf(h.kind, h.id), by: refOf(f.kind, f.id), dmg: 0, blocked: true, x: tu.x, y: tu.y });
+      at(tu, '反击！', h);
+      const back = counterDamage(dmg, effectiveStats(tu.base, h, F.beat).atk, rank('counter'));
+      addStatus(f, { id: 'stun', until: F.beat + 6 }); f.act = null;
+      this.applyHit(F, f, h, back, false, ev);
+      if (hv) { this.lifeTrain(h, { life: 'counter' } as Skill, 'counter'); this.lifeTrain(h, { life: 'brawl' } as Skill, 'hit'); }
+      return true;
+    }
+    if (clash === 'break') {
+      at(tu, '破防！', h);
+      this.applyHit(F, h, f, Math.round(dmg * 1.2), crit, ev);
+      if (!h.out) { addStatus(h, { id: 'stun', until: F.beat + 6 }); h.act = null; }
+      this.lifeTrain(f, { life: 'smash' } as Skill, 'break');
+      this.lifeTrain(f, { life: 'smash' } as Skill, 'hit');
+      return true;
+    }
+    at(tu, '接不住', h);
+    return false;
+  }
+
+  /** 生活世界的渡客练技能（打中 / 挡住 / 反击 / 破防）：普攻练战斗基础，技能练自己，也顺带练一点战斗基础 */
+  lifeTrain(this: Town, f: Fighter, skill: Pick<Skill, 'life'> | null, on: string) {
+    if (f.kind !== 'avatar' || !this.life?.fight.on) return;
+    const v = this.avatars.list.find((x) => x.id === f.id);
+    if (!v) return;
+    const id = skill?.life || 'brawl';
+    this.life.fight.train(v, id, on);
+    if (id !== 'brawl' && on === 'hit') this.life.fight.train(v, 'brawl', 'hit');
+  }
+
+  /** 举着反击（或被定身）的渡客站在原地（avatars 的位置校验用） */
+  avatarRooted(this: Town, v: Avatar): boolean {
+    const F = this.fights?.length ? this.fightOf(refOf('avatar', v.id)) : null;
+    const f = F?.fighters.find((x) => !x.out && x.kind === 'avatar' && x.id === v.id);
+    return Boolean(f && F && (stanceOf(f, F.beat) === 'counter' || hasStatus(f, 'root', F.beat) || hasStatus(f, 'stun', F.beat)));
   }
 
   /** 扣血（护盾先吸收）、打断蓄力、倒下 */
@@ -660,7 +770,9 @@ export class Combat {
   }
 
   afterHit(this: Town, F: Fight, h: Fighter, tu: Unit, dmg: number, ev: BeatEvents) {
-    if (h.act?.phase === 'windup' && h.act.until - h.act.from >= 2 && dmg >= INTERRUPT * tu.maxHp) {
+    // 蓄力的重击挨了一下就散了（借鉴：重击要蓄力，被打中就前功尽弃）；其余大招被打掉一成半血才打断
+    const charging = h.act?.phase === 'windup' && dmg > 0 && this.life?.fight.on && kindOf(this.skillsOf(h).find((x) => x.id === h.act!.skill) || { shape: 'single' }) === 'smash';
+    if (h.act?.phase === 'windup' && h.act.until - h.act.from >= 2 && (dmg >= INTERRUPT * tu.maxHp || charging)) {
       h.act = null;
       ev.notes.push({ to: refOf(h.kind, h.id), text: '被打断', x: tu.x, y: tu.y });
     }
@@ -699,7 +811,7 @@ export class Combat {
     const { fight: F, fighter: f, hits, events: ev } = cc;
     const u = this.unit(f);
     if (!u) return;
-    if (op === 'strike') { for (const h of hits) if (!h.out) this.strikeOne(F, f, u, h, { power: a.power ?? 1, add: a.add ?? 0, tags: a.tags || [] }, ev); return; }
+    if (op === 'strike') { for (const h of hits) if (!h.out) this.strikeOne(F, f, u, h, { power: a.power ?? 1, add: a.add ?? 0, tags: a.tags || [], skill: cc.skill }, ev); return; }
     if (op === 'status') {
       const who = (a.target ?? 'target') === 'self' ? [f] : hits.filter((h) => !h.out);
       for (const h of who) {
@@ -735,6 +847,10 @@ export class Combat {
       this.sendToClinic(x);
       return;
     }
+    if (tu.avatar && this.life?.fight.on) {
+      this.life.fight.faint(tu.avatar, by?.name || '影子');
+      return;
+    }
     if (tu.avatar) {
       this.avatars.knockout(tu.avatar);
       this.log('combat', `💫 旅人「${tu.name}」被${by?.name || '打'}倒了`, {});
@@ -746,6 +862,13 @@ export class Combat {
         this.threats.end(tu.threat, 'slain', `${by?.name || '有人'}消灭了${tu.name}`, by?.agent || null);
         this.awardKill(F, byF ? refOf(byF.kind, byF.id) : null, this.threatWorth(tu.threat.type), tu.region, tu.name);
       }
+      return;
+    }
+    if (tu.creature?.wild) {
+      // 夜里的影子怪：化成光点散了，打散它的渡客捡影晶、练战斗基础
+      tu.creature.hp = 0;
+      this.emit('vfx', { preset: 'sparkle', x: tu.x, y: tu.y, color: '#b9a8ff', radius: 1.5, region: tu.region });
+      if (by?.avatar && this.life?.fight.on) this.life.fight.drove(by.avatar, tu.creature);
       return;
     }
     if (tu.creature) {
@@ -916,7 +1039,12 @@ export class Combat {
     if (!this.skillsOf({ ...me, side: 0, intent: 'subdue', act: null, statuses: [], cds: {}, target: null }).some((s) => s.id === sid)) return { ok: false, reason: '没有这一招' };
     let F = this.fightOf(me);
     // 无锁定（docs/design/realtime.md §5）：带了瞄准方向就随时可以出招——不在战斗里时开一场「一个人的战斗」，打中谁再把谁拉进来
-    const aim = ax != null && ay != null ? unitVec(Number(ax), Number(ay)) : null;
+    const aim0 = ax != null && ay != null ? unitVec(Number(ax), Number(ay)) : null;
+    const kit = this.skillsOf({ ...me, side: 0, intent: 'subdue', act: null, statuses: [], cds: {}, target: null });
+    const sk = kit.find((s) => s.id === sid);
+    // 生活世界：体力不够先告诉玩家；架势随时能举（身边没有敌人也行），朝面朝的方向开一场「一个人的战斗」
+    if (sk?.stamina && this.life?.fight.on && this.life.profile(uid, v.name).stamina < sk.stamina) return { ok: false, reason: '体力不够了，吃点东西或歇一会儿' };
+    const aim = aim0 || (sk?.stance && !F ? unitVec(...(DIRV[v.dir] || [0, 1])) : null);
     if (aim) {
       if (!F) {
         if ((this.fights || []).length >= MAX_FIGHTS * 3) return { ok: false, reason: '到处都在打，乱成一团' };
@@ -998,7 +1126,7 @@ export class Combat {
   }
 }
 
-const STATUS_TEXT: Record<StatusId, string> = { stun: '眩晕', root: '定身', shield: '护盾', haste: '加速', slow: '减速', bleed: '流血', weaken: '虚弱', guard: '架势', dodge: '闪避' };
+const STATUS_TEXT: Record<StatusId, string> = { stun: '眩晕', root: '定身', shield: '护盾', haste: '加速', slow: '减速', bleed: '流血', weaken: '虚弱', guard: '架势', dodge: '闪避', brace: '防御', counter: '反击' };
 const DIRV: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const facing = (u: Unit) => { const d = DIRV[u.avatar?.dir || 'down'] || [0, 1]; return { x: u.x + d[0] * 2, y: u.y + d[1] * 2 }; };
 const KINDS: readonly string[] = ['agent', 'avatar', 'threat', 'creature'];
