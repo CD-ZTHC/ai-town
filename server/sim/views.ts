@@ -25,6 +25,7 @@ export function agentFrame(a: LiveAgent, now: number) {
     ...(a.body.hp < (a.body.maxHp ?? 100) ? { hp: Math.round(a.body.hp) } : {}), ...(a.marks?.length ? { marked: true } : {}), ...(a.hosted?.length ? { hosted: true } : {}),
     // 冒险（docs/design/adventure.md）：生命上限不是 100 时下发、等级、休整中
     ...(a.body.maxHp != null && a.body.maxHp !== 100 ? { maxHp: a.body.maxHp } : {}), ...(a.xp ? { lv: a.xp.level } : {}), ...(a.resting ? { rest: a.resting.why } : {}),
+    ...(a.used && a.used.until > now ? { use: a.used.id } : {}),
     bubble: a.bubble && a.bubble.until > now ? { id: a.bubble.id, text: a.bubble.text, kind: a.bubble.kind } : null,
   };
 }

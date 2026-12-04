@@ -360,12 +360,20 @@ export function worldApi(deps: { accounts?: Accounts | null; openStream: (c: Ctx
     return c.json({ ticket: issueTicket(c.get('vid')!, c.get('host').id, Boolean(reviewer(c))) });
   });
 
+  // 正在做的生活动作（没开低延迟移动时单独发；开了就随位置上报）
+  api.post('/avatar/doing', (c) => {
+    requireUser(c);
+    const b = c.get('body');
+    town(c).avatars.setAct(c.get('vid')!, b.act, b.dir);
+    return c.json({ ok: true });
+  });
+
   // 低延迟移动（docs/design/realtime.md §4）：客户端上报自己的位置，服务器校验；不通过时返回认可的位置让客户端回弹
   api.post('/avatar/pos', (c) => {
     requireUser(c);
     if (setting('REALTIME') === 'off') throw new HttpError(409, '没有开启低延迟移动');
     const b = c.get('body');
-    return c.json(town(c).avatars.report(c.get('vid')!, { x: b.x, y: b.y, dir: b.dir, pv: b.pv, seq: b.seq, via: b.via }));
+    return c.json(town(c).avatars.report(c.get('vid')!, { x: b.x, y: b.y, dir: b.dir, pv: b.pv, seq: b.seq, via: b.via, act: b.act }));
   });
   api.post('/avatar/leave', (c) => c.json({ ok: c.get('vid') ? town(c).avatars.leave(c.get('vid')!) : false }));
 

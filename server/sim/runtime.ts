@@ -7,7 +7,7 @@ import type { AgentRuntime, LiveAgent } from '../types/agent.ts';
 /** 临时字段与它们的初值（读档、新建居民时都从这里开始）；visitorChat 是旧版本的存档字段，读档时删除，不在这里 */
 const RUNTIME_DEFAULTS = (): Required<Omit<AgentRuntime, 'visitorChat'>> => ({
   path: [], dest: null, hop: null, curKey: null, curEntry: null, bubble: null,
-  thinking: 0, thinkingLabel: '', reflecting: false, convoId: null, chatBusy: false, pendingAct: null, actKey: null,
+  thinking: 0, thinkingLabel: '', reflecting: false, convoId: null, chatBusy: false, pendingAct: null, actKey: null, used: null,
 });
 export const RUNTIME_KEYS = Object.keys(RUNTIME_DEFAULTS()) as Array<keyof ReturnType<typeof RUNTIME_DEFAULTS>>;
 

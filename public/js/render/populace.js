@@ -2,9 +2,11 @@
 // 服务器只给人数（快照的 crowd）和人流的路径（populace 推送），每个路人的位置由地点、类别、序号决定（每帧稳定）。
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { TS } from './util.js';
+import { buildSprites } from '../sprites.js';
 
 const SKIN = ['#e8c6a0', '#d9b99b', '#c99a78', '#f0d2b0', '#b98a68'];
 const HAIR = ['#2a2a2a', '#3b2a20', '#5a4030', '#1f1f28', '#7a6a5a', '#c8c0b0'];
+const STYLES = ['short', 'bob', 'messy', 'ponytail', 'buzz', 'bun', 'long'];
 
 /** 一个地点画几个小人：比例尺为 1 时一人一个；大于 1 时按比例；0 时按对数 */
 export function figureCount(n, scale) {
@@ -101,30 +103,31 @@ export class PopulaceLayer {
     return out;
   }
 
-  /** 一个路人：比居民小一号、半透明，衣服是所属类别的颜色 */
+  /** 一个路人：和居民同一套捏人部件，按种子随机配（比居民小一号、略透明），衣服是所属类别的颜色 */
   drawPasserby(ctx, p) {
     const S = this.S;
     const tones = S?.pop?.groups?.[p.g]?.tones || ['#5b6270'];
+    const tone = tones[p.seed % tones.length];
+    const v = p.seed % 16;
+    const key = `${tone}|${v}`;
+    const cache = (this._crowdSpr ||= new Map());
+    if (!cache.has(key)) {
+      if (cache.size > 96) cache.delete(cache.keys().next().value);
+      cache.set(key, buildSprites({ skin: SKIN[v % SKIN.length], hair: HAIR[(v >> 1) % HAIR.length], hairStyle: STYLES[v % STYLES.length], shirt: tone, pants: '#4a4a58', acc: [] }, `crowd${v}`));
+    }
+    const spr = cache.get(key);
     const X = p.x * TS + TS / 2, Y = p.y * TS + TS - 2;
     const sp = p.hurry ? 12 : 6;
-    const k = 1.3; // 比居民小一号，但看得清
-    const bob = p.moving ? Math.abs(Math.sin(this.time * sp + p.seed)) * 1.5 : 0;
-    const step = p.moving ? Math.sin(this.time * sp + p.seed) * 1.5 : 0;
+    const k = 0.8; // 比居民小一号，但看得清
+    const pose = p.moving ? (p.hurry ? 'run' : 'walk') : 'stand', i = ((this.time * sp + p.seed) / 1.6) * 1.5;
+    const dir = p.face ? (Math.abs(p.face.x - p.x) > Math.abs(p.face.y - p.y) ? (p.face.x > p.x ? 'right' : 'left') : p.face.y > p.y ? 'down' : 'up') : 'down';
     const sel = S?.selected === p.id || S?.hover === p.id;
     ctx.save();
-    ctx.translate(X, Y); ctx.scale(k, k); ctx.translate(-X, -Y);
-    ctx.globalAlpha = sel ? 1 : 0.88;
+    ctx.globalAlpha = sel ? 1 : 0.9;
     ctx.fillStyle = 'rgba(0,0,0,.2)';
-    ctx.beginPath(); ctx.ellipse(X, Y, 6, 2.2, 0, 0, 7); ctx.fill();
-    if (sel) { ctx.strokeStyle = '#ffd666'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X, Y, 8, 3, 0, 0, 7); ctx.stroke(); }
-    ctx.fillStyle = '#2a2a2a';
-    ctx.fillRect(X - 3, Y - 4 - bob + step * 0.5, 2, 4); ctx.fillRect(X + 1, Y - 4 - bob - step * 0.5, 2, 4);
-    ctx.fillStyle = tones[p.seed % tones.length];
-    ctx.fillRect(X - 4, Y - 16 - bob, 8, 12);
-    ctx.fillStyle = SKIN[p.seed % SKIN.length];
-    ctx.beginPath(); ctx.arc(X, Y - 20 - bob, 4, 0, 7); ctx.fill();
-    ctx.fillStyle = HAIR[(p.seed >> 2) % HAIR.length];
-    ctx.fillRect(X - 4, Y - 24 - bob, 8, 2.5);
+    ctx.beginPath(); ctx.ellipse(X, Y, 8, 3, 0, 0, 7); ctx.fill();
+    if (sel) { ctx.strokeStyle = '#ffd666'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X, Y, 11, 4, 0, 0, 7); ctx.stroke(); }
+    this.figure(ctx, spr, X, Y - 1, dir, pose, i, { k, seed: String(p.seed) }).draw();
     ctx.restore();
   }
 
@@ -133,7 +136,7 @@ export class PopulaceLayer {
     for (const p of this.pfigs || []) {
       const x = (p.x * TS + TS / 2) * z + ox, fy = (p.y * TS + TS - 2) * z + oy;
       if (x < -20 || x > this.vw + 20 || fy < -40 || fy > this.vh + 40) continue;
-      this.hits.push({ id: p.id, x: x - 9 * z, y: fy - 34 * z, w: 18 * z, h: 35 * z });
+      this.hits.push({ id: p.id, x: x - 11 * z, y: fy - 52 * z, w: 22 * z, h: 53 * z });
     }
   }
 }

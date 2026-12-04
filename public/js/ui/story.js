@@ -174,9 +174,7 @@ function creatureFace(id) {
   const spr = app.renderer.creatureSprites[id];
   if (!spr) return '';
   const c = document.createElement('canvas');
-  c.width = 80; c.height = 108;
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
-  g.drawImage(spr.down[0], 0, 0, 80, 108);
+  c.width = 80; c.height = 80;
+  c.getContext('2d').drawImage(spr.down[0], 0, 0, 80, 80);
   return (creatureFaces[id] = c.toDataURL());
 }

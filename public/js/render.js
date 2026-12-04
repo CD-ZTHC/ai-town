@@ -1,4 +1,4 @@
-// 世界渲染器：程序化像素地形 + 建筑 + y 排序物体/角色 + 昼夜光照 + 天气与粒子
+// 世界渲染器：程序化地形（赛璐璐平涂） + 建筑 + y 排序物体/角色 + 昼夜光照 + 天气与粒子
 // 静态层、物体与角色、氛围、叠加层分别在 render/ 下，以 mixin 的形式挂到 Renderer 上（见文件末尾）。
 import { buildSprites, makePortrait, makeBust } from './sprites.js';
 import { TS, STATIC_OBJECTS, skyAt } from './render/util.js';
@@ -10,9 +10,10 @@ import { DarkLayer } from './render/dark.js';
 import { PopulaceLayer } from './render/populace.js';
 import { CombatLayer } from './render/combat.js';
 import { StageLayer } from './render/stage.js';
-import { AdventureLayer, MONSTER_PLANS } from './render/adventure.js';
+import { AdventureLayer } from './render/adventure.js';
 import { LifeLayer } from './render/life.js';
-import { buildMonster } from './monsters.js';
+import { buildMonster } from './art/monster.js';
+import { artBudget } from './art/character.js';
 
 // 其他模块与测试从这里导入
 export { TS, skyAt, h2, vnoise, hexToRgb, mix, lerp, clamp01 } from './render/util.js';
@@ -27,6 +28,7 @@ export class Renderer {
     this.lctx = this.light.getContext('2d');
     this.sprites = {};
     this.portraits = {};
+    this.busts = {};
     this.particles = { rain: [], snow: [], splash: [], smoke: [], petals: [], spray: [], flies: [], lanterns: [], butterflies: [], birds: [] };
     this.flash = 0;
     this.nextLightning = 5;
@@ -38,10 +40,10 @@ export class Renderer {
     this.creatureSprites = {};
   }
 
-  /** 世界规格里的异界生物图鉴 → 预生成像素精灵 */
+  /** 世界规格里的异界生物图鉴 → 预生成精灵 */
   setCreatureTypes(types = {}) {
-    // 冒险的怪物体型（docs/design/adventure.md §4.1）用怪物生成器，原有的三种沿用角色精灵管线
-    for (const [id, c] of Object.entries(types)) if (!this.creatureSprites[id] && c.look?.bodyPlan) this.creatureSprites[id] = MONSTER_PLANS.includes(c.look.bodyPlan) ? buildMonster(c.look) : buildSprites(c.look);
+    // 所有体型（含幽影 / 影犬 / 守望者）都用怪物生成器（docs/design/adventure.md §4.1）
+    for (const [id, c] of Object.entries(types)) if (!this.creatureSprites[id] && c.look?.bodyPlan) this.creatureSprites[id] = buildMonster(c.look);
   }
 
   /** 能力等产生的一次性特效（世界坐标，单位：格） */
@@ -79,12 +81,17 @@ export class Renderer {
   setAgents(list) {
     this.meta = Object.fromEntries(list.map((a) => [a.id, a]));
     for (const a of list) {
-      this.sprites[a.id] = buildSprites(a.look);
-      this.portraits[a.id] = makePortrait(this.sprites[a.id], a.look.shirt);
+      // 同一个人只捏一次：外观不变就沿用缓存（快照每次都会带来完整的居民列表）
+      const key = JSON.stringify(a.look);
+      if (this.sprites[a.id]?.key !== key) {
+        this.sprites[a.id] = Object.assign(buildSprites(a.look, a.id), { key });
+        this.portraits[a.id] = makePortrait(a.look, a.id, a.look.shirt);
+        this.busts[a.id] = makeBust(a.look, a.id, a.look.shirt);
+      }
       const img = new Image();
       img.src = this.portraits[a.id];
       this.meta[a.id].portraitImg = img;
-      a.bust = makeBust(this.sprites[a.id], a.look.shirt); // 对话框里的半身像（见 ui/core.js bust）
+      a.bust = this.busts[a.id]; // 对话框里的半身像（见 ui/core.js bust）
     }
   }
 
@@ -104,6 +111,7 @@ export class Renderer {
 
   frame(S, dt) {
     this.time += dt;
+    artBudget(4); // 这一帧最多花 4ms 生成新的动作帧，其余的下一帧再补
     const { ctx, dpr } = this;
     const cam = S.cam;
     const minute = S.t % 1440;
@@ -116,7 +124,7 @@ export class Renderer {
     this.S = S;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true; // 手绘风：精灵与底图都是高分辨率缓存，缩放时平滑
     ctx.fillStyle = this.moon ? '#0b0820' : '#1a2a1e';
     ctx.fillRect(0, 0, this.vw, this.vh);
 
@@ -131,8 +139,12 @@ export class Renderer {
 
     // 地面
     const sx = Math.max(0, Math.floor(vx0)), sy = Math.max(0, Math.floor(vy0));
-    const sw = Math.min(this.static.width, Math.ceil(vx1)) - sx, sh = Math.min(this.static.height, Math.ceil(vy1)) - sy;
-    if (sw > 0 && sh > 0) ctx.drawImage(this.static, sx, sy, sw, sh, sx, sy, sw, sh);
+    const ss = this.ss || 1;
+    const sw = Math.min(this.world.W * TS, Math.ceil(vx1)) - sx, sh = Math.min(this.world.H * TS, Math.ceil(vy1)) - sy;
+    // 底图放大时用最近邻（底图本身已抗锯齿，软件渲染下平滑放大整屏很贵）；缩小时才平滑，避免闪烁
+    ctx.imageSmoothingEnabled = dpr * z / ss < 1.25;
+    if (sw > 0 && sh > 0) ctx.drawImage(this.static, sx * ss, sy * ss, sw * ss, sh * ss, sx, sy, sw, sh);
+    ctx.imageSmoothingEnabled = true;
 
     this.drawWater(ctx, vx0, vy0, vx1, vy1);
     this.drawZones(ctx, S);

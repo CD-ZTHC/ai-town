@@ -1,0 +1,138 @@
+// 生活与技能动作（纯数据 + 手里的工具）：每个动作几帧、身体蹲 / 站 / 坐、两只手放哪、拿什么。
+// 手的位置写成 [参照点, dx, dy]：参照点是 layout 里的 sh 肩 / chest 胸 / waist 腰 / crotch 胯 / ankle 踝 / hy 头；
+//   侧面 dx 往前为正；正面 dx 往这只手自己那一侧为正（负数就是伸到身体中线另一边）；null = 自然下垂。
+// S / F 是侧面 / 正面每帧的 [主手, 副手]；ang / fang 是每帧工具朝向（弧度，0 朝前 / 朝主手外侧，-π/2 朝上）。
+// 加一个动作：在 ACTS 里写一行，需要新工具时在 TOOLS 里加一种画法，再到 catalog.js 的 ACTION_POSES 里让技能指向它。
+import { cel, limbPath } from './paint.js';
+
+const UP = -Math.PI / 2, DN = Math.PI / 2;
+
+export const ACTS = {
+  sit: { n: 1, body: 'sit', S: [[['crotch', 3.3, -0.4], ['crotch', 2.8, -0.4]]], F: [[['crotch', 1.55, 0.1], ['crotch', 1.55, 0.1]]] },
+  gather: { n: 2, body: 'squat', lean: [0.3], S: [[['ankle', 3.9, -0.7], ['crotch', 3.3, -0.9]], [['ankle', 3.9, -2.4], ['crotch', 3.3, -0.9]]], F: [[['ankle', 1.0, -0.8], ['ankle', 1.0, -2.5]], [['ankle', 1.0, -2.5], ['ankle', 1.0, -0.8]]] },
+  sickle: { n: 2, body: 'squat', lean: [0.25, 0.32], tool: 'sickle', ang: [UP + 0.3, 0.5], fang: [-1.2, 2.4],
+    S: [[['ankle', 2.6, -3.4], ['ankle', 4.0, -2.0]], [['ankle', 4.4, -1.0], ['ankle', 4.0, -2.2]]], F: [[['ankle', 2.4, -3.4], ['ankle', 0.4, -2.2]], [['ankle', 0.2, -1.2], ['ankle', 0.4, -2.4]]] },
+  chop: { n: 2, lean: [-0.08, 0.22], bob: [0, 0.25], tool: 'axe', ang: [-2.3, 0.7], fang: [-1.9, 1.6],
+    S: [[['sh', 0.8, -5.4], ['sh', 0.4, -4.6]], [['waist', 4.4, 0.4], ['waist', 3.6, 0.1]]], F: [[['sh', 1.0, -6.2], ['sh', 0.2, -6.0]], [['waist', 1.0, 1.4], ['waist', 0.2, 0.9]]] },
+  fish: { n: 4, lean: [-0.06, 0.1, 0.04, 0.04], tool: 'rod', ang: [-2.1, -0.5, -0.6, -0.6], fang: [-1.9, -0.9, -0.75, -0.75],
+    S: [[['sh', -0.6, -3.2], ['chest', 0.6, 0]], [['chest', 2.8, -1.0], ['waist', 2.2, 0.3]], [['waist', 3.0, -0.6], ['waist', 2.2, 0.3]]], F: [[['sh', 1.6, -3.0], ['waist', 0.6, 0.4]], [['chest', 1.6, 0], ['waist', 0.4, 0.4]], [['waist', 1.4, -0.4], ['waist', 0.4, 0.4]]] },
+  stir: { n: 2, lean: [0.08], tool: 'ladle', ang: [1.4, 1.2], fang: [1.75, 1.5],
+    S: [[['waist', 3.8, -0.4], ['waist', 3.6, 0.6]], [['waist', 4.6, 0.3], ['waist', 3.6, 0.6]]], F: [[['waist', 0.9, -0.3], ['waist', 1.4, 0.5]], [['waist', 1.9, 0.1], ['waist', 1.4, 0.5]]] },
+  weave: { n: 2, lean: [0.06], tool: 'shuttle', ang: [0, 0], fang: [0, 0],
+    S: [[['chest', 4.0, 0.8], ['chest', 3.4, 1.8]], [['chest', 3.5, 1.7], ['chest', 4.1, 0.9]]], F: [[['chest', 2.0, 1.0], ['chest', 0.2, 1.3]], [['chest', -0.6, 1.2], ['chest', 1.8, 1.0]]] },
+  saw: { n: 2, lean: [0.15], tool: 'saw', ang: [0.35, 0.35], fang: [1.9, 1.9],
+    S: [[['waist', 2.4, -0.4], ['waist', 4.2, 0.8]], [['waist', 4.8, 0.2], ['waist', 4.2, 0.8]]], F: [[['waist', 1.6, -0.6], ['waist', 1.2, 0.6]], [['waist', 1.6, 0.8], ['waist', 1.2, 0.6]]] },
+  craft: { n: 2, lean: [0.02, 0.12], bob: [0, 0.15], tool: 'hammer', ang: [-1.9, 0.1], fang: [-1.5, 1.0],
+    S: [[['sh', 2.7, -2.3], ['waist', 3.9, 0.1]], [['waist', 4.3, 0.4], ['waist', 3.9, 0.1]]], F: [[['sh', 2.5, -2.1], ['waist', 1.3, 0.2]], [['waist', 1.7, 0.4], ['waist', 1.3, 0.2]]] },
+  hoe: { n: 2, lean: [-0.04, 0.2], bob: [0, 0.2], tool: 'hoe', ang: [-2.2, 1.15], fang: [-1.75, 1.5],
+    S: [[['sh', 1.2, -4.2], ['chest', 1.6, -0.2]], [['waist', 3.6, 1.2], ['waist', 2.4, 0.2]]], F: [[['sh', 1.0, -6.0], ['chest', 0.2, -0.4]], [['waist', 0.8, 1.6], ['waist', 0.2, 0.4]]] },
+  mortar: { n: 2, lean: [0.1], tool: 'pestle', ang: [1.35, 1.6], fang: [1.4, 1.7],
+    S: [[['waist', 3.0, -1.0], ['waist', 3.2, 0.6]], [['waist', 3.5, -0.3], ['waist', 3.2, 0.6]]], F: [[['waist', 0.5, -0.9], ['waist', 0.8, 0.5]], [['waist', 1.0, -0.3], ['waist', 0.8, 0.5]]] },
+  read: { n: 2, lean: [0.05], bob: [0, 0.05], tool: 'book', ang: [0, -0.1], fang: [0, 0],
+    S: [[['chest', 3.2, 0.6], ['chest', 2.7, 0.8]], [['chest', 3.2, 0.4], ['chest', 2.7, 0.8]]], F: [[['chest', 0.9, 0.8], ['chest', 0.9, 0.8]], [['chest', 0.7, 0.7], ['chest', 0.9, 0.8]]] },
+  pour: { n: 2, tool: 'jug', ang: [0, -0.7], fang: [0, -0.6],
+    S: [[['chest', 3.4, 0.2], ['waist', 3.6, 0.2]], [['chest', 3.8, -0.6], ['waist', 3.6, 0.2]]], F: [[['chest', 1.6, 0.4], ['waist', 0.8, 0.4]], [['chest', 1.2, -0.2], ['waist', 0.8, 0.4]]] },
+  play: { n: 2, tool: 'lute', ang: [-0.5, -0.5], fang: [3.5, 3.5],
+    S: [[['waist', 2.4, -0.5], ['chest', 4.2, -1.4]], [['waist', 2.6, 0.2], ['chest', 4.2, -1.4]]], F: [[['waist', 0.8, -0.3], ['chest', 2.4, -1.0]], [['waist', 1.0, 0.3], ['chest', 2.4, -1.0]]] },
+  throw: { n: 2, lean: [-0.1, 0.18], tool: 'orb', ang: [0, 0], fang: [0, 0],
+    S: [[['sh', -1.6, -2.4], ['chest', 2.6, 0]], [['sh', 4.4, -0.6], ['waist', 1.0, 0.8]]], F: [[['sh', 2.4, -2.8], ['chest', 1.2, 0.4]], [['chest', 1.0, -1.6], null]] },
+  ring: { n: 2, tool: 'bell', ang: [0, 0.35], fang: [0, 0.35],
+    S: [[['sh', 1.6, -4.6], null], [['sh', 2.6, -4.2], null]], F: [[['sh', 2.8, -4.4], null], [['sh', 3.0, -3.8], null]] },
+  drink: { n: 2, tool: 'cup', ang: [-0.5, 0], fang: [0, 0],
+    S: [[['hy', 1.9, 1.9], null], [['chest', 2.4, 0.6], ['waist', 2.2, 0.2]]], F: [[['hy', 0.9, 2.3], ['waist', 0.8, 0.2]], [['chest', 1.2, 0.8], ['waist', 0.8, 0.2]]] },
+  offer: { n: 1, lean: [0.06], tool: 'cup', ang: [0], fang: [0], S: [[['chest', 4.6, 0.4], null]], F: [[['chest', 1.4, 1.6], null]] },
+  talk: { n: 2, S: [[['chest', 3.2, -1.2], null], [['chest', 3.6, 0.2], null]], F: [[['chest', 2.6, -0.8], null], [['chest', 2.2, 0.4], ['waist', 1.6, 0]]] },
+  pray: { n: 1, lean: [0.04], S: [[['chest', 2.1, 0.2], ['chest', 2.0, 0.3]]], F: [[['chest', 0.25, 0.4], ['chest', 0.25, 0.4]]] },
+  raise: { n: 2, lean: [-0.06], bob: [0, -0.15], tool: 'lantern', ang: [0, 0], fang: [0, 0],
+    S: [[['sh', 1.6, -5.0], ['sh', 1.2, -4.8]], [['sh', 2.2, -5.5], ['sh', 1.8, -5.3]]], F: [[['sh', 1.1, -6.2], ['sh', 1.1, -6.2]], [['sh', 0.9, -6.4], ['sh', 0.9, -6.4]]] },
+  slash: { n: 2, lean: [-0.08, 0.22], bob: [0, 0.2],
+    S: [[['sh', -0.4, -4.4], ['chest', 2.0, 0.4]], [['waist', 4.6, 0], ['waist', 1.2, 0.6]]], F: [[['sh', 2.2, -4.0], ['chest', 1.0, 0.4]], [['waist', -0.8, 0.8], null]] },
+  cast: { n: 2, lean: [0.06, 0.12], tool: 'orb', ang: [0, 0], fang: [0, 0],
+    S: [[['chest', 3.6, -0.4], ['chest', 3.3, 0.3]], [['chest', 4.6, -0.6], ['chest', 4.2, 0.1]]], F: [[['chest', 0.9, -0.2], ['chest', 0.9, 0.2]], [['chest', 0.6, -0.6], ['chest', 0.6, -0.2]]] },
+  guard: { n: 1, lean: [-0.04], S: [[['chest', 2.6, -1.6], ['chest', 2.9, -0.5]]], F: [[['chest', 0.3, -1.4], ['chest', 0.3, -0.6]]] },
+  sew: { n: 2, lean: [0.06], tool: 'needle', ang: [UP, UP], fang: [UP, UP],
+    S: [[['chest', 3.0, 0.9], ['chest', 3.3, 1.1]], [['chest', 2.6, -1.4], ['chest', 3.3, 1.1]]], F: [[['chest', 0.8, 0.8], ['chest', 0.6, 1.0]], [['chest', 1.7, -0.8], ['chest', 0.6, 1.0]]] },
+};
+
+// ---------------------------------------------------------------- 工具
+const WOOD = '#8a5a34', STEEL = '#9aa1ad';
+const at = (p, a, d) => [p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d];
+const stick = (g, a, b, w, hex = WOOD) => cel(g, limbPath([a, b], [w, w]), hex, { sh: 0.15, line: 0.08 });
+const poly = (pts) => (g) => { g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); };
+const oval = (x, y, rx, ry, r = 0) => (g) => g.ellipse(x, y, rx, ry, r, 0, Math.PI * 2);
+const line = (g, pts, w, hex) => { g.strokeStyle = hex; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); };
+/** 垂直于 a 的刃 / 头：在 p 处沿 a 方向厚 t、往 n 方向伸 len */
+const head = (p, a, n, len, t, t2 = t) => poly([at(p, a, t / 2), at(at(p, a, t2 / 2), n, len), at(at(p, a, -t2 / 2), n, len), at(p, a, -t / 2)]);
+
+/** 工具画法：h 主手、o 副手、a 朝向、f 帧、L 身体布局 */
+const TOOLS = {
+  axe(g, { h, a }) { const e = at(h, a, 4.0); stick(g, at(h, a, -1.0), e, 0.24); cel(g, head(e, a, a - DN, 1.7, 1.0, 1.9), STEEL, { sh: 0.25, hi: 0.15, line: 0.1 }); },
+  hammer(g, { h, a }) { const e = at(h, a, 2.4); stick(g, at(h, a, -0.5), e, 0.22); cel(g, head(at(e, a + DN, -0.9), a + DN, a + DN, 1.8, 1.0), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); },
+  sickle(g, { h, a }) {
+    const e = at(h, a, 1.3), n = a - DN; stick(g, at(h, a, -0.4), e, 0.22);
+    cel(g, (p) => { const t = at(at(e, a, 0.9), n, 1.9); const c1 = at(at(e, a, 2.2), n, 0.5), c2 = at(at(e, a, 1.4), n, 0.6); p.moveTo(e[0], e[1]); p.quadraticCurveTo(c1[0], c1[1], t[0], t[1]); p.quadraticCurveTo(c2[0], c2[1], at(e, n, 0.3)[0], at(e, n, 0.3)[1]); p.closePath(); }, STEEL, { sh: 0.2, hi: 0.2, line: 0.08 });
+  },
+  rod(g, { h, a, f, L }) {
+    const tip = at(h, a, 7.4); line(g, [at(h, a, -1.2), tip], 0.26, '#6b4a2e');
+    if (f < 2) return;
+    const b = [tip[0] + (L.side ? 2.2 : 1.2), L.ankle - 0.5 + (f === 3 ? 0.35 : 0)];
+    g.strokeStyle = 'rgba(240,240,240,0.85)'; g.lineWidth = 0.1; g.beginPath(); g.moveTo(tip[0], tip[1]); g.quadraticCurveTo(b[0], tip[1] + 2, b[0], b[1]); g.stroke();
+    cel(g, oval(b[0], b[1], 0.42, 0.42), '#e0483e', { sh: 0.2, hi: 0.2, line: 0.08 });
+    if (f === 3) line(g, [[b[0] - 1.1, b[1] + 0.5], [b[0] + 1.1, b[1] + 0.5]], 0.12, 'rgba(180,220,255,0.9)');
+  },
+  ladle(g, { h, a }) { const e = at(h, a, 3.0); stick(g, at(h, a, -0.6), e, 0.17, '#a07040'); cel(g, oval(...at(e, a, 0.4), 0.65, 0.42), STEEL, { sh: 0.3, hi: 0.15, line: 0.08 }); },
+  shuttle(g, { h, o }) { line(g, [h, o], 0.1, '#e8d7b0'); cel(g, oval(h[0], h[1], 1.15, 0.38), '#c9a46a', { sh: 0.3, hi: 0.15, line: 0.08 }); },
+  saw(g, { h, a }) {
+    const n = a + DN; cel(g, oval(h[0], h[1], 0.5, 0.6, a), WOOD, { sh: 0.2, line: 0.08 });
+    cel(g, poly([at(h, n, -0.25), at(at(h, a, 5.0), n, -0.25), at(at(h, a, 5.0), n, 0.35), at(at(h, a, 0.4), n, 0.75)]), STEEL, { sh: 0.2, hi: 0.15, line: 0.08 });
+  },
+  hoe(g, { h, a }) { const e = at(h, a, 5.2); stick(g, at(h, a, -1.6), e, 0.22); cel(g, head(e, a, a + DN, 1.6, 0.8, 1.1), STEEL, { sh: 0.25, hi: 0.12, line: 0.1 }); },
+  pestle(g, { h, a, o }) {
+    cel(g, (p) => { p.moveTo(o[0] - 1.4, o[1] - 0.3); p.lineTo(o[0] + 1.4, o[1] - 0.3); p.quadraticCurveTo(o[0] + 1.3, o[1] + 1.4, o[0], o[1] + 1.4); p.quadraticCurveTo(o[0] - 1.3, o[1] + 1.4, o[0] - 1.4, o[1] - 0.3); p.closePath(); }, '#b8b0a4', { sh: 0.35, hi: 0.12, line: 0.1 });
+    stick(g, at(h, a, -0.3), at(h, a, 2.0), 0.3, '#ddd5c6');
+  },
+  book(g, { h, o, a, L }) {
+    const m = [(h[0] + o[0]) / 2, (h[1] + o[1]) / 2 - 0.4];
+    if (L.side) { cel(g, poly([at(at(m, a, 0.9), a - DN, 1.3), at(at(m, a, -0.9), a - DN, 1.3), at(m, a, -0.9), at(m, a, 0.9)]), '#7a3e3e', { sh: 0.2, line: 0.08 }); return; }
+    cel(g, poly([[m[0], m[1] + 0.3], [m[0] - 1.6, m[1] - 0.1], [m[0] - 1.6, m[1] - 1.9], [m[0], m[1] - 1.5]]), '#f4efe4', { sh: 0.3, line: 0.08, lineColor: '#7a3e3e' });
+    cel(g, poly([[m[0], m[1] + 0.3], [m[0] + 1.6, m[1] - 0.1], [m[0] + 1.6, m[1] - 1.9], [m[0], m[1] - 1.5]]), '#f4efe4', { sh: 0.15, line: 0.08, lineColor: '#7a3e3e' });
+  },
+  jug(g, { h, a, o }) {
+    cel(g, poly([[o[0] - 0.5, o[1] - 0.9], [o[0] + 0.5, o[1] - 0.9], [o[0] + 0.4, o[1] + 0.1], [o[0] - 0.4, o[1] + 0.1]]), '#f4efe4', { sh: 0.3, line: 0.08 });
+    cel(g, poly([at(at(h, a, 1.2), a - DN, 0.6), at(at(h, a, 2.0), a - DN, 0.9), at(h, a - DN, 0.6)]), '#b8734a', { sh: 0.2, line: 0.08 });
+    cel(g, oval(h[0], h[1] - 0.2, 1.0, 1.15, a), '#c98a5a', { sh: 0.35, hi: 0.15, line: 0.1 });
+    if (a < -0.3) line(g, [at(at(h, a, 2.0), a - DN, 0.9), [o[0], o[1] - 1.0]], 0.14, 'rgba(200,120,90,0.8)');
+  },
+  lute(g, { h, o }) {
+    stick(g, h, o, 0.26, '#5a3a22');
+    const b = [h[0] + (o[0] - h[0]) * -0.05, h[1] + 0.4], r = Math.atan2(o[1] - h[1], o[0] - h[0]);
+    cel(g, oval(b[0], b[1], 1.6, 1.25, r), '#b07a40', { sh: 0.35, hi: 0.18, line: 0.1 });
+    cel(g, oval(b[0], b[1], 0.35, 0.35), '#3a2616', { sh: 0, line: 0 });
+  },
+  orb(g, { h, f }) {
+    const r = f ? 0.65 : 0.85;
+    g.fillStyle = 'rgba(255,240,140,0.35)'; g.beginPath(); g.arc(h[0], h[1] - 0.3, r * 1.9, 0, Math.PI * 2); g.fill();
+    cel(g, oval(h[0], h[1] - 0.3, r, r), '#fff3a0', { sh: 0.1, hi: 0.3, line: 0.06, lineColor: '#d9b84a' });
+  },
+  bell(g, { h, a }) {
+    const top = [h[0], h[1] - 0.3], b = at(top, DN - a, 1.6);
+    stick(g, at(top, DN - a, -0.9), top, 0.2);
+    const n = -a; cel(g, poly([at(b, n, -0.5), at(at(b, DN - a, 1.4), n, -1.15), at(at(b, DN - a, 1.4), n, 1.15), at(b, n, 0.5)]), '#d9a441', { sh: 0.3, hi: 0.2, line: 0.1 });
+  },
+  cup(g, { h }) { cel(g, poly([[h[0] - 0.6, h[1] - 1.1], [h[0] + 0.6, h[1] - 1.1], [h[0] + 0.45, h[1] + 0.1], [h[0] - 0.45, h[1] + 0.1]]), '#f4efe4', { sh: 0.3, hi: 0.1, line: 0.08 }); },
+  lantern(g, { h, o }) {
+    const m = [(h[0] + o[0]) / 2, Math.min(h[1], o[1]) - 1.7];
+    g.fillStyle = 'rgba(255,200,110,0.3)'; g.beginPath(); g.arc(m[0], m[1], 2.6, 0, Math.PI * 2); g.fill();
+    cel(g, oval(m[0], m[1], 1.3, 1.5), '#f2a24a', { sh: 0.25, hi: 0.35, line: 0.1, lineColor: '#9a4a2a' });
+    cel(g, poly([[m[0] - 0.8, m[1] - 1.7], [m[0] + 0.8, m[1] - 1.7], [m[0] + 0.8, m[1] - 1.2], [m[0] - 0.8, m[1] - 1.2]]), '#5a3a22', { sh: 0, line: 0.06 });
+  },
+  needle(g, { h, o, a }) {
+    cel(g, poly([[o[0] - 1.1, o[1] - 0.6], [o[0] + 0.9, o[1] - 0.9], [o[0] + 1.1, o[1] + 0.8], [o[0] - 0.9, o[1] + 0.9]]), '#e8d7b0', { sh: 0.3, line: 0.08 });
+    line(g, [at(h, a, -0.2), at(h, a, 1.0)], 0.12, '#d0d4da');
+    g.strokeStyle = '#c94f3d'; g.lineWidth = 0.08; g.beginPath(); g.moveTo(...at(h, a, 0.9)); g.quadraticCurveTo(h[0] + 1.2, h[1], o[0], o[1]); g.stroke();
+  },
+};
+
+/** 画主手里的工具（ang 已按朝向镜像好） */
+export function drawTool(g, kind, opts) { TOOLS[kind]?.(g, opts); }
+export const TOOL_KINDS = Object.keys(TOOLS);

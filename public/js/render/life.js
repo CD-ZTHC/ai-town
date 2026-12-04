@@ -1,9 +1,9 @@
 // 生活系统的画面（docs/design/mmo-life.md）：采集节点、工作台、焦点圈、头顶的喊话与飘字。
-// 节点用和地图一样的 2 倍像素画（每「像素」2×2），采空时换成采过的样子。以 Renderer 的方法形式挂载（见 render.js 末尾）。
+// 节点与工作台和地图道具同一套赛璐璐画法（art/plant.js、art/props.js，缓存成图），采空时换成采过的样子。以 Renderer 的方法形式挂载（见 render.js 末尾）。
+import { buildHerb } from '../art/plant.js';
+import * as P2 from '../art/props.js';
 import { TS, roundRect, reducedMotion } from './util.js';
 
-const P = 2; // 一个像素点
-const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w * P, h * P); };
 
 export class LifeLayer {
   /** 把节点、工作台放进 y 排序 */
@@ -23,47 +23,24 @@ export class LifeLayer {
     ctx.save();
     if (empty) ctx.globalAlpha = 0.85;
     switch (n.def) {
-      case 'herb_patch': {
-        px(ctx, X + 8, Y + 22, 8, 2, 'rgba(0,0,0,.18)');
-        if (empty) { px(ctx, X + 10, Y + 18, 1, 3, '#5d7a3a'); px(ctx, X + 16, Y + 19, 1, 2, '#5d7a3a'); px(ctx, X + 20, Y + 18, 1, 3, '#5d7a3a'); break; }
-        for (const [dx, dy, c] of [[6, 14, '#3f7a3a'], [12, 10, '#4f9446'], [18, 13, '#3f7a3a'], [10, 16, '#5fae52'], [16, 16, '#5fae52']]) px(ctx, X + dx + sway, Y + dy, 4, 3, c);
-        px(ctx, X + 14 + sway, Y + 8, 2, 2, '#7cc96a');
-        px(ctx, X + 9 + sway, Y + 12, 1, 1, '#e8f4d8'); px(ctx, X + 21 + sway, Y + 14, 1, 1, '#e8f4d8');
+      case 'herb_patch': case 'flower_bed': case 'ramie_field': {
+        // 种子长出来的小植物（art/plant.js），每种 3 个变体 × 有 / 采空两种状态
+        const v = ((n.x * 7 + n.y * 13) % 3) / 3 + 0.1;
+        const key = `${n.def}|${v}|${empty}`;
+        const cache = (this._herbs ||= new Map());
+        if (!cache.has(key)) cache.set(key, buildHerb(n.def, v, empty));
+        ctx.drawImage(cache.get(key), X + sway * 0.6, Y, TS, TS);
         break;
       }
-      case 'flower_bed': {
-        px(ctx, X + 6, Y + 22, 10, 2, 'rgba(0,0,0,.16)');
-        for (const [dx, dy] of [[8, 16], [14, 13], [20, 16], [11, 19], [18, 20]]) px(ctx, X + dx, Y + dy + 2, 1, 3, '#4f8a3e');
-        if (empty) break;
-        for (const [dx, dy, c] of [[7, 14, '#f2d16b'], [13, 11, '#f0a3b5'], [19, 14, '#f2d16b'], [10, 17, '#f7f0e0'], [17, 18, '#f0a3b5']]) { px(ctx, X + dx + sway, Y + dy, 2, 2, c); px(ctx, X + dx + 1 + sway, Y + dy + 1, 1, 1, '#c77a2a'); }
-        break;
-      }
-      case 'ramie_field': {
-        px(ctx, X + 6, Y + 24, 10, 2, 'rgba(0,0,0,.16)');
-        for (let i = 0; i < 4; i++) {
-          const x = X + 7 + i * 5, h = empty ? 2 : 9 + (i % 2) * 2;
-          px(ctx, x + (empty ? 0 : sway), Y + 24 - h * P, 1, h, empty ? '#8a8a4a' : '#6f9a45');
-          if (!empty) { px(ctx, x - 2 + sway, Y + 24 - h * P + 4, 1, 1, '#8fbf5a'); px(ctx, x + 2 + sway, Y + 24 - h * P + 8, 1, 1, '#8fbf5a'); px(ctx, x + sway, Y + 24 - h * P - 2, 1, 1, '#c9d98a'); }
-        }
-        break;
-      }
-      case 'deadwood': {
-        px(ctx, X + 4, Y + 22, 12, 2, 'rgba(0,0,0,.2)');
-        if (empty) { px(ctx, X + 10, Y + 16, 6, 3, '#6b4a30'); px(ctx, X + 12, Y + 16, 2, 1, '#a07a50'); break; }
-        px(ctx, X + 4, Y + 14, 11, 4, '#7a5534'); px(ctx, X + 4, Y + 14, 11, 1, '#956a42');
-        px(ctx, X + 24, Y + 13, 3, 5, '#c9a070'); px(ctx, X + 25, Y + 15, 1, 1, '#8a6040');
-        px(ctx, X + 10, Y + 12, 1, 1, '#5b8a3a'); px(ctx, X + 16, Y + 12, 2, 1, '#4f7a34');
-        break;
-      }
+      case 'deadwood': P2.stampProp(ctx, P2.deadwood(empty), X, Y); break;
       case 'fishing_spot': {
         // 码头边的木桩 + 水里一圈圈的涟漪（采空时水面平静）
-        px(ctx, X + 13, Y + 10, 3, 7, '#6b4a30'); px(ctx, X + 13, Y + 10, 3, 1, '#8f6a44');
+        P2.stampProp(ctx, P2.post(), X, Y);
         if (!empty) {
           const k = reducedMotion() ? 0.5 : (t * 0.6 + n.x * 0.37) % 1;
           ctx.strokeStyle = `rgba(230,245,255,${0.55 * (1 - k)})`; ctx.lineWidth = 1.5;
           const wx = this.lifeWaterDir(n);
           ctx.beginPath(); ctx.ellipse(X + TS / 2 + wx[0] * TS * 0.9, Y + TS / 2 + wx[1] * TS * 0.9, 4 + k * 9, 2 + k * 4, 0, 0, 7); ctx.stroke();
-          px(ctx, X + TS / 2 + wx[0] * TS * 0.9 - 3, Y + TS / 2 + wx[1] * TS * 0.9 - 1, 3, 1, 'rgba(20,40,60,.35)');
         }
         break;
       }
@@ -97,23 +74,13 @@ export class LifeLayer {
     const X = s.x * TS, Y = s.y * TS, t = this.time;
     const focus = S.life.target === s.id;
     if (focus) this.lifeRing(ctx, X + TS / 2, Y + TS * 0.86, false);
-    px(ctx, X + 4, Y + 24, 12, 2, 'rgba(0,0,0,.22)');
-    if (s.def === 'stove') {
-      px(ctx, X + 5, Y + 12, 11, 6, '#8a4a35'); px(ctx, X + 5, Y + 12, 11, 1, '#a65d44');
-      for (const [dx, dy] of [[7, 16], [15, 18], [21, 16]]) px(ctx, X + dx, Y + dy, 3, 1, '#6e3a2a');
-      px(ctx, X + 11, Y + 18, 5, 3, '#2a1a14');
-      const f = reducedMotion() ? 0 : Math.round(Math.sin(t * 9 + s.x) * 1);
-      px(ctx, X + 12, Y + 19 - f, 3, 2, '#f2b46d'); px(ctx, X + 13, Y + 18 - f, 2, 1, '#ffe08a');
-      px(ctx, X + 9, Y + 6, 7, 3, '#3a3a40'); px(ctx, X + 9, Y + 6, 7, 1, '#55555c');
-      if (!reducedMotion()) { const k = (t * 0.5) % 1; ctx.fillStyle = `rgba(240,240,240,${0.35 * (1 - k)})`; ctx.fillRect(X + 15, Y + 4 - k * 10, 3, 3); }
-    } else if (s.def === 'loom') {
-      px(ctx, X + 6, Y + 6, 1, 9, '#7a5534'); px(ctx, X + 24, Y + 6, 1, 9, '#7a5534'); px(ctx, X + 6, Y + 6, 10, 1, '#956a42'); px(ctx, X + 6, Y + 18, 10, 1, '#956a42');
-      for (let i = 0; i < 8; i++) px(ctx, X + 9 + i * 2, Y + 8, 0.5, 5, '#e9dcc0');
-      px(ctx, X + 9, Y + 14, 8, 2, '#d9c7a0'); px(ctx, X + 9, Y + 14, 8, 0.5, '#a8402c');
-    } else if (s.def === 'bench') {
-      px(ctx, X + 4, Y + 12, 12, 2, '#956a42'); px(ctx, X + 4, Y + 12, 12, 0.5, '#b08050');
-      px(ctx, X + 6, Y + 16, 1, 4, '#6b4a30'); px(ctx, X + 24, Y + 16, 1, 4, '#6b4a30');
-      px(ctx, X + 9, Y + 9, 6, 1, '#c8c8c8'); px(ctx, X + 9, Y + 10, 6, 0.5, '#8a8a8a'); px(ctx, X + 21, Y + 9, 2, 2, '#c9a070');
+    P2.stampProp(ctx, P2.station(s.def === 'stove' || s.def === 'loom' ? s.def : 'bench'), X, Y);
+    if (s.def === 'stove' && !reducedMotion()) {
+      // 灶膛里的火苗与烟
+      const f = Math.sin(t * 9 + s.x) * 1;
+      ctx.fillStyle = '#f2b46d'; ctx.beginPath(); ctx.ellipse(X + 17, Y + 23.5 - f * 0.5, 2.2, 2.6 + f * 0.4, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(X + 17, Y + 24, 1, 1.4, 0, 0, 7); ctx.fill();
+      const k = (t * 0.5) % 1; ctx.fillStyle = `rgba(240,240,240,${0.35 * (1 - k)})`; ctx.beginPath(); ctx.arc(X + 20, Y + 2 - k * 10, 2 + k * 2, 0, 7); ctx.fill();
     }
     // 招牌（一直显示：工作台是地标）
     this.lifeTag(ctx, X + TS / 2, Y - 4, `${s.emoji} ${s.name}`, focus);

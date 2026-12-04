@@ -464,7 +464,7 @@ button.mini.adm { background: rgba(255, 184, 107, 0.2); color: var(--accent); }
 .passerby .pb-chat .me { color: var(--muted); }
 .beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .beast { display: flex; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(110, 80, 220, 0.12); font-size: 12px; }
-.beast img { width: 60px; height: 81px; image-rendering: pixelated; }
+.beast img { width: 64px; height: 64px; }
 .beast small { display: block; color: var(--muted); }
 .beast p { margin: 4px 0; }
 .beast .weak { color: var(--accent); }
@@ -518,8 +518,8 @@ body.moon-view #minimap-wrap { box-shadow: 0 0 0 2px rgba(181, 140, 255, 0.55), 
 .av-row { display: flex; align-items: center; gap: 10px; }
 .av-row > span { width: 30px; flex: none; font-size: 12px; opacity: 0.75; }
 .av-styles { display: flex; flex-wrap: wrap; gap: 4px; }
-.av-s { padding: 3px 8px; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; }
-.av-s.on { border-color: #ffd666; background: rgba(255, 214, 102, 0.18); }
+.av-s, .av-p { padding: 3px 8px; border-radius: 8px; font-size: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; }
+.av-s.on, .av-p.on { border-color: #ffd666; background: rgba(255, 214, 102, 0.18); }
 .av-locs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 #av-name, #tl-name { flex: 1; min-width: 160px; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(0, 0, 0, 0.25); color: var(--text); font: inherit; }
 .story-body h3 { margin: 12px 0 4px; font-size: 14px; }

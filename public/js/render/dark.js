@@ -29,7 +29,7 @@ export class DarkLayer {
 
   /** 威胁：一团影子上浮着它的符号；被压住时是灰色的，还带一圈锁链；会死的威胁有血条 */
   drawThreat(ctx, th, S) {
-    // 有外观的威胁画成像素怪物（冒险 §4.1）；没有的仍是浮着的符号
+    // 有外观的威胁画成怪物（冒险 §4.1）；没有的仍是浮着的符号
     if (th.look?.bodyPlan) return this.drawMonster(ctx, th, th.look, S || this.S);
     const X = th.dx * TS + TS / 2, fy = th.dy * TS + TS - 2, t = this.time;
     const held = th.state === 'suppressed';
@@ -85,7 +85,7 @@ export class DarkLayer {
   /** 居民头顶：受伤时的血条，被盯上时的一只眼睛（观众是全知的） */
   drawAgentStatus(ctx, a) {
     if (a.hp == null && !a.marked && !a.hosted) return;
-    const X = a.dx * TS + TS / 2, top = a.dy * TS - 26;
+    const X = a.dx * TS + TS / 2, top = a.dy * TS - 38;
     ctx.save();
     if (a.hp != null && !this.S?.fightKeys?.has(`agent:${a.id}`)) {
       const w = 22, p = Math.max(0, a.hp / 100);

@@ -66,20 +66,6 @@ test('晕影：白天为 0，黄昏与夜里逐渐加深，但不超过 0.45', a
   assert.equal(vignetteStrength(undefined), 0);
 });
 
-test('体型：高 / 矮的行映射与壮的列映射都正好 27 行 / 20 列，脚的位置基本不动', async () => {
-  const { BUILD_ROWS, STOUT_COLS, SPR_W, SPR_H } = await import('../public/js/sprites.js');
-  for (const [k, rows] of Object.entries(BUILD_ROWS)) {
-    assert.equal(rows.length, SPR_H, `${k} 应有 ${SPR_H} 行`);
-    assert.ok(rows.every((r) => r >= -1 && r < SPR_H), k);
-  }
-  assert.equal(STOUT_COLS.length, SPR_W);
-  assert.equal(BUILD_ROWS.short.indexOf(25), 25, '矮：鞋底那一行不动');
-  assert.equal(BUILD_ROWS.tall.indexOf(25), 26, '高：鞋底只下移 1 行');
-  const { normalizeLook } = await import('../server/kernel/look.ts');
-  assert.equal(normalizeLook({ build: 'stout' }, 'x').build, 'stout');
-  assert.equal('build' in normalizeLook({ build: 'giant' }, 'x'), false, '未知体型丢掉');
-});
-
 test('对比度：纸面与墨面上的正文、次要文字都达到 WCAG AA（4.5:1）', () => {
   const css = read('tokens.css');
   const v = (k: string) => new RegExp(`--${k}:\\s*([^;]+);`).exec(css)![1].trim();

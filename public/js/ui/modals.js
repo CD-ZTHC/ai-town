@@ -180,7 +180,7 @@ export async function graphModal() {
       g.shadowColor = hover === a.id ? '#ffb86b' : 'rgba(0,0,0,.5)'; g.shadowBlur = hover === a.id ? 24 : 10;
       g.beginPath(); g.arc(x, y, s / 2, 0, 7); g.fillStyle = '#222'; g.fill();
       g.restore();
-      g.imageSmoothingEnabled = false;
+      g.imageSmoothingEnabled = true;
       if (imgs[a.id].complete) g.drawImage(imgs[a.id], x - s / 2, y - s / 2, s, s);
       g.fillStyle = '#fff'; g.font = '600 13px "PingFang SC",sans-serif'; g.textAlign = 'center';
       g.fillText(a.name, x, y + s / 2 + 16);

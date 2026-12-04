@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { h2, vnoise, hexToRgb, mix, lerp, clamp01, skyAt, Renderer, TS } from '../public/js/render.js';
 import { esc, fmtTime, sparkline, bodyHTML } from '../public/js/ui.js';
-import { shade } from '../public/js/sprites.js';
 
 test('噪声：确定、落在 0~1、相邻格子连续', () => {
   assert.equal(h2(3, 4, 1), h2(3, 4, 1));
@@ -18,16 +17,13 @@ test('噪声：确定、落在 0~1、相邻格子连续', () => {
   assert.ok(Math.abs(vnoise(5.001, 9, 2) - vnoise(5, 9, 2)) < 0.01);
 });
 
-test('颜色：hex 解析、插值（夹在 0~1）、明暗', () => {
+test('颜色：hex 解析、插值（夹在 0~1）', () => {
   assert.deepEqual(hexToRgb('#ff8000'), [255, 128, 0]);
   assert.equal(mix('#000000', '#ffffff', 0.5), 'rgb(128,128,128)');
   assert.equal(mix('#000000', '#ffffff', 2), 'rgb(255,255,255)');
   assert.equal(mix('#102030', '#102030', 0.3), 'rgb(16,32,48)');
   assert.equal(lerp(2, 4, 0.25), 2.5);
   assert.deepEqual([clamp01(-1), clamp01(0.4), clamp01(9)], [0, 0.4, 1]);
-  assert.equal(shade('#808080', 0), '#808080');
-  assert.equal(shade('#808080', -1), '#000000');
-  assert.equal(shade('#808080', 1), '#ffffff');
 });
 
 test('天色：白天亮、深夜暗、黄昏偏暖、清晨偏粉，坏天气更暗', () => {

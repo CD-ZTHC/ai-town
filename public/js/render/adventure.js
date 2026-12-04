@@ -1,8 +1,8 @@
-// 冒险的画面（docs/design/adventure.md §4）：像素怪物、武器与出招姿势、敌我光圈与目标线、回复点、
+// 冒险的画面（docs/design/adventure.md §4）：怪物（art/monster.js）、武器与出招姿势、敌我光圈与目标线、回复点、
 // 升级光柱、掉落弧线、经验飘字、休整时的回血粒子、倒下消散、危险暗角，以及洞窟 / 城堡 / 火山等地貌的氛围。
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。数据来自快照的 adv 字段与 adv 事件。
 import { TS, SCALE, roundRect } from './util.js';
-import { buildMonster, MON_W, MON_H, MONSTER_PLANS } from '../monsters.js';
+import { buildMonster, MON_W, MON_H } from '../art/monster.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const AURA = { fire: ['255,120,40', '255,210,90'], frost: ['150,210,255', '235,250,255'], smoke: ['110,100,92', '170,160,150'], shadow: ['80,30,140', '150,100,235'], holy: ['255,236,160', '255,255,230'] };
@@ -24,7 +24,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class AdventureLayer {
   // ---------- 怪物 ----------
-  /** 威胁的像素精灵（按类型 + 外观缓存） */
+  /** 威胁的精灵（按类型 + 外观缓存） */
   monsterSprites(key, look) {
     const c = (this.monCache ||= {});
     const k = JSON.stringify(look);
@@ -44,7 +44,7 @@ export class AdventureLayer {
     return m.dir;
   }
 
-  /** 按外观画一个像素怪物：脚下阴影、Boss 的威压光环、光环粒子、呼吸起伏、走路 / 出手的帧、受击闪白、血条 */
+  /** 按外观画一个怪物：脚下阴影、Boss 的威压光环、光环粒子、呼吸起伏、走路 / 出手的帧、受击闪白、血条 */
   drawMonster(ctx, th, look, S) {
     const spr = this.monsterSprites(`t:${th.type}`, look);
     const key = `threat:${th.id}`;
@@ -155,7 +155,7 @@ export class AdventureLayer {
     const kind = age < (pose?.kind === 'charge' ? 1.5 : 0.4) ? pose.kind : 'idle';
     const k = Math.min(1, age / 0.28);
     const side = dir === 'left' ? -1 : 1;
-    const hand = { x: X + (dir === 'up' ? -9 : dir === 'down' ? 9 : 6 * side), y: fy - 20 };
+    const hand = { x: X + (dir === 'up' ? -9 : dir === 'down' ? 9 : 6 * side), y: fy - 26 };
     ctx.save();
     if (sh) {
       const front = kind === 'guard' || dir === 'down';
@@ -435,4 +435,3 @@ export class AdventureLayer {
   }
 }
 
-export { MONSTER_PLANS };
