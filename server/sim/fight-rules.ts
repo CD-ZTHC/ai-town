@@ -13,7 +13,7 @@ export interface UnitRef { kind: UnitKind; id: string }
 export const sameUnit = (a: UnitRef | null | undefined, b: UnitRef | null | undefined): boolean => Boolean(a && b && a.kind === b.kind && a.id === b.id);
 export const unitKey = (u: UnitRef): string => `${u.kind}:${u.id}`;
 
-export const STATUS_IDS = ['stun', 'root', 'shield', 'haste', 'slow', 'bleed', 'weaken', 'guard', 'dodge'] as const;
+export const STATUS_IDS = ['stun', 'root', 'shield', 'haste', 'slow', 'bleed', 'weaken', 'guard', 'dodge', 'brace', 'counter'] as const;
 export type StatusId = (typeof STATUS_IDS)[number];
 export interface Status { id: StatusId; until: number; amount?: number }
 
@@ -113,7 +113,43 @@ export interface Skill {
   ability?: Ability;
   /** 只能治自己（战斗里自动使用的回复道具，冒险 §3.2） */
   selfOnly?: boolean;
+  /** 攻击类别（猜拳：见 matchup）；没写的按形状推：line 远程、其余普攻 */
+  kind?: AttackKind;
+  /** 架势招式：举起防御 / 反击，最多举 hold 拍 */
+  stance?: Stance;
+  hold?: number;
+  /** 生活世界：用一次花多少体力、对应哪个生活技能（练熟练度） */
+  stamina?: number;
+  life?: string;
 }
+
+// ---------- 猜拳（docs/design/combat-life.md；借鉴：重击破防御、防御挡普攻、反击接近身） ----------
+/** 攻击类别：普攻、重击（破防）、远程（飞行物 / 魔法）、旋风（第二阶段） */
+export const ATTACK_KINDS = ['strike', 'smash', 'bolt', 'spin'] as const;
+export type AttackKind = (typeof ATTACK_KINDS)[number];
+export type Stance = 'brace' | 'counter';
+/** block 挡住、reflect 反弹回去、break 被破防、hit 照常挨打（架势落空） */
+export type Clash = 'block' | 'reflect' | 'break' | 'hit';
+/**
+ * 一次攻击撞上对方举着的架势：
+ * 防御挡普攻 / 远程 / 旋风，被重击打破；反击接住普攻和重击（反弹），接不住远程和旋风。
+ */
+export function matchup(kind: AttackKind, stance: Stance | null): Clash {
+  if (!stance) return 'hit';
+  if (stance === 'brace') return kind === 'smash' ? 'break' : 'block';
+  return kind === 'strike' || kind === 'smash' ? 'reflect' : 'hit';
+}
+export const kindOf = (s: Pick<Skill, 'kind' | 'shape'>): AttackKind => s.kind || (s.shape === 'line' ? 'bolt' : s.shape === 'circle' ? 'spin' : 'strike');
+/** 举着的架势（只算一种：后举的顶掉先举的） */
+export function stanceOf(f: Pick<Fighter, 'statuses'>, beat: number): Stance | null {
+  for (const s of f.statuses) if ((s.id === 'brace' || s.id === 'counter') && s.until > beat) return s.id;
+  return null;
+}
+export const dropStance = (f: Pick<Fighter, 'statuses'>): void => { f.statuses = f.statuses.filter((s) => s.id !== 'brace' && s.id !== 'counter'); };
+/** 反击的反弹伤害：对方这一下的一半 + 自己攻击 ×（1.3 + 每段 0.08） */
+export const counterDamage = (incoming: number, atk: number, rank: number): number => Math.max(1, Math.round(incoming * 0.5 + atk * (1.3 + 0.08 * rank)));
+/** 防御挡住近身攻击时，对方被震得站不稳几拍（段位越高越久） */
+export const blockStun = (rank: number): number => 3 + Math.floor(rank / 2);
 
 export const SHAPES = ['single', 'circle', 'line', 'cone'] as const;
 

@@ -459,7 +459,7 @@ export const EFFECTS: Record<string, EffectDef> = {
   status: {
     doc: '{"op":"status","status":"stun/root/shield/haste/slow/bleed/weaken/guard","beats":1~40,"amount":0~100,"target":"self/target"} 战斗招式：给自己或命中的敌人挂状态（拍数；护盾、流血、架势用 amount）',
     check(a) {
-      if (!STATUS_IDS.includes(a.status) || a.status === 'dodge') return `status 只能是 ${STATUS_IDS.filter((x) => x !== 'dodge').join('/')}`;
+      if (!STATUS_IDS.includes(a.status) || ['dodge', 'brace', 'counter'].includes(a.status)) return `status 只能是 ${STATUS_IDS.filter((x) => !['dodge', 'brace', 'counter'].includes(x)).join('/')}`;
       if (!inRange(a.beats, 1, 40) || !inRange(a.amount ?? 0, 0, 100)) return 'beats 1~40、amount 0~100';
       return checkTarget(a, ['self', 'target']);
     },

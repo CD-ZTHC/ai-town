@@ -172,7 +172,13 @@ export class Objects {
   /** 异界生物：和威胁同一个怪物画法（冒险 §4.1），名字挂在头顶 */
   drawCreature(ctx, c) {
     if (!this.creatureSprites[c.type]) return;
-    this.drawMonster(ctx, { ...c, type: `c_${c.type}`, maxHp: null }, this.creatureLooks?.[c.type] || { bodyPlan: 'blob' }, this.S);
+    this.drawMonster(ctx, { ...c, type: `c_${c.type}`, maxHp: null }, this.creatureLooks?.[c.type] || { bodyPlan: 'blob' }, this.S, `creature:${c.id}`);
+    // 驱影：看见渡客先愣一下——头顶冒一个「！」
+    if (c.alert) {
+      const m = this.monSeen?.[c.id], x = c.dx * TS + TS / 2, y = (m ? m.fy - m.H : c.dy * TS) - 4 - Math.abs(Math.sin(this.time * 10)) * 3;
+      ctx.save(); ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,40,.85)'; ctx.fillStyle = '#ffd166';
+      ctx.strokeText('！', x, y); ctx.fillText('！', x, y); ctx.restore();
+    }
     if (c.friendly && c.name) {
       const m = this.monSeen?.[c.id];
       ctx.save(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd6ee';
@@ -361,9 +367,20 @@ export class Objects {
     const spr = cache[v.id].spr;
     // 动作：走路 6 帧；生活动作（自己看读条，别人看服务器转发的 act）
     const work = v.mine ? S.life?.busy?.pose : v.act;
-    const [pose, i] = v.moving ? ['walk', this.time * 12] : work ? [work, this.time * 3] : ['stand', 0];
+    // 驱影（生活世界）：战斗里的动作优先（蓄力、重击、举防御、反击、回刺、闪避、受击、昏倒）
+    const fightPose = S.life ? this.avatarCombatPose(v, S) : null;
+    const [pose, i] = fightPose || (v.moving ? ['walk', this.time * 12] : work ? [work, this.time * 3] : ['stand', 0]);
     const { y0, draw } = this.figure(ctx, spr, cx, fy, v.dir, pose, i, { seed: v.id });
     ctx.save();
+    if (pose === 'faint') {
+      // 昏倒：整个人放倒在地上（以脚底为轴转 90°），头顶转一圈星星
+      ctx.translate(cx, fy); ctx.rotate(v.dir === 'left' ? Math.PI / 2 : -Math.PI / 2); ctx.translate(-cx, -fy + 4);
+      ctx.globalAlpha = 0.85;
+      draw();
+      ctx.restore();
+      this.faintStars(ctx, cx + (v.dir === 'left' ? 30 : -30), fy - 10);
+      return;
+    }
     if (v.down) ctx.globalAlpha = 0.35 + (Math.sin(this.time * 12) > 0 ? 0.3 : 0);
     draw();
     if (this.flashing(`avatar:${v.id}`)) this.flashOver(ctx, draw);
@@ -374,6 +391,49 @@ export class Objects {
     const w = ctx.measureText(label).width + 8;
     ctx.fillStyle = 'rgba(20,20,30,.6)'; roundRect(ctx, cx - w / 2, y0 - 16, w, 14, 5); ctx.fill();
     ctx.fillStyle = v.mine ? '#ffe08a' : '#fff'; ctx.fillText(label, cx, y0 - 3);
+    ctx.restore();
+  }
+
+  /**
+   * 渡客在战斗里的姿势（驱影，docs/design/combat-life.md）：返回 [姿势, 帧] 或 null（照常走路 / 干活）。
+   * 来源：快照里的 fights（读条、架势状态）+ combat 事件记下的出手 / 受击时刻（notePose / flashes）
+   */
+  avatarCombatPose(v, S) {
+    const key = `avatar:${v.id}`, t = this.time;
+    if (v.down) return ['faint', 0];
+    const f = S.fighters?.get(key);
+    const note = this.poses?.[key], age = note ? t - note.born : 9;
+    const hitAt = this.flashes?.[key];
+    const st = f?.st || [];
+    if (hitAt != null && t - hitAt < 0.28 && !st.includes('brace') && !st.includes('counter')) return ['hit', 0];
+    if (note && age < 0.4) {
+      if (note.kind === 'smash') return ['smash', age < 0.12 ? 0 : 1];
+      if (note.kind === 'riposte') return ['riposte', age < 0.12 ? 0 : 1];
+      if (note.kind === 'blocked') return ['block', 1];
+      if (note.kind === 'dodge') return ['dodge', age < 0.2 ? 0 : 1];
+      if (note.kind === 'thrust') return ['throw', 1];
+      if (note.kind === 'slash') return ['slash', age < 0.1 ? 0 : 1];
+    }
+    if (f?.act?.phase === 'windup') {
+      if (f.act.skill === 'smash') return ['charge', t * 8];
+      if (f.act.skill === 'firefly_shot') return ['throw', 0];
+      if (f.act.skill === 'strike') return ['slash', 0];
+    }
+    if (st.includes('brace')) return ['block', 0];
+    if (st.includes('counter')) return ['counter', t * 2];
+    if (v.moving) return null;
+    // 身边有影子怪 / 正在打：战斗待机
+    if (f || (S.creatures || []).some((c) => c.wild && Math.hypot(c.dx - v.dx, c.dy - v.dy) < 6)) return ['ready', t * 2];
+    return null;
+  }
+  /** 昏倒时头顶转圈的小星星 */
+  faintStars(ctx, x, y) {
+    const t = this.time;
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4 + (i * Math.PI * 2) / 3;
+      this.sparkle(ctx, x + Math.cos(a) * 9, y + Math.sin(a) * 3, 3.5, i ? '#ffe08a' : '#fff6c8');
+    }
     ctx.restore();
   }
 

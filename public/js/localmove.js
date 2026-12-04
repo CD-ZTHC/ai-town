@@ -59,8 +59,11 @@ export function goTo(tx, ty) {
 }
 
 /** 每帧推进（dt：秒） */
+/** 站定（驱影：举着反击、被击倒时走不动）：本地也不走，免得被服务器拉回来 */
+export function setRooted(on) { st.rooted = Boolean(on); }
 export function step(dt) {
   if (!st.on || st.follow) return;
+  if (st.rooted) { st.moving = false; return; }
   let dx = 0, dy = 0;
   if (st.input) { dx = st.input[0]; dy = st.input[1]; }
   else if (st.path.length) {

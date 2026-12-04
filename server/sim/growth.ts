@@ -143,6 +143,8 @@ export class Growth {
 
   /** 化身的生命上限（化身没有背包，只算成长） */
   avatarMaxHp(this: Town, v: Avatar): number {
+    // 生活世界（驱影）：基础生命 + 战斗基础的段位
+    if (this.life?.fight.on) return this.life.fight.maxHp(v);
     return maxHpOf({}, this.spec.items, this.spec.growth, this.spec.growth ? this.avatarXp(v) : null);
   }
 

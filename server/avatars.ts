@@ -81,7 +81,7 @@ export const OUTFITS = ['tunic', 'robe', 'dress', 'vest', 'jacket'];
 export const AV_BUILDS = ['normal', 'tall', 'short', 'stout'];
 export const HAIR_COLORS = ['#2b1d14', '#5a3a22', '#8a5a2b', '#d9b26a', '#c8c8c8', '#7a2e2e'];
 export const SKINS = ['#f7d5bd', '#eec39a', '#d9a88a', '#b98c66', '#8d5f43'];
-export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[]; eyes?: string; outfit?: string; build?: string; trim?: string }
+export interface AvatarLook { skin: string; hair: string; hairStyle: string; shirt: string; pants: string; acc: string[]; eyes?: string; outfit?: string; build?: string; trim?: string; weapon?: string }
 const PANTS: Record<string, string> = { '#e57373': '#5a4a6a', '#64b5f6': '#3e4a5e', '#81c784': '#4a5a3a', '#ffb74d': '#5a4632', '#ba68c8': '#4a3a5a', '#4db6ac': '#3a4f4c', '#f06292': '#5a3a4a', '#a1887f': '#4a3e38' };
 /** 角色卡给的形象：不在白名单里的值用默认值（旧客户端只传颜色时也一样） */
 export function avatarLook(color: string, raw: Partial<AvatarLook> | null | undefined): AvatarLook {
@@ -109,8 +109,9 @@ export class AvatarSystem {
 
   /** 生活世界里在染坊买的镶边色（客户端不能自己指定 trim） */
   private dressed(uid: string, look: AvatarLook): AvatarLook {
-    const trim = (this.town as { life?: { dyeColor?: (u: string) => string | null } }).life?.dyeColor?.(uid);
-    return trim ? { ...look, trim } : look;
+    const life = (this.town as { life?: { dyeColor?: (u: string) => string | null; weaponLook?: (u: string) => string | null } }).life;
+    const trim = life?.dyeColor?.(uid), weapon = life?.weaponLook?.(uid);
+    return trim || weapon ? { ...look, ...(trim ? { trim } : {}), ...(weapon ? { weapon } : {}) } : look;
   }
 
   mine(uid: string): Avatar | null { return this.list.find((v) => v.uid === uid) || null; }
@@ -204,6 +205,8 @@ export class AvatarSystem {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > w.W - 1 || y > w.H - 1) return back('越界', true);
     const d = Math.hypot(x - v.x, y - v.y);
     if (d > SPEED * dt * SPEED_SLACK + 0.3) return back('太快了', true);
+    // 举着反击（或被定身）时站在原地
+    if (d > 0.05 && town.avatarRooted?.(v)) return back('站定了，走不动');
     // 沿途每 1/4 格检查一次：不能穿过走不通的格子
     const steps = Math.ceil(d * 4);
     for (let i = 1; i <= steps; i++) {
@@ -245,14 +248,15 @@ export class AvatarSystem {
   }
 
   /** 战斗中被打倒：在最近的回复点醒来（世界有回复点时，冒险 §3.9；否则回到出生点），缓几秒，血量回满 */
-  knockout(v: Avatar) {
+  knockout(v: Avatar, opts: { at?: string; ms?: number } = {}) {
     const town = this.town;
-    const rest = town.nearestRest?.({ x: v.x, y: v.y, region: v.region });
+    // 生活世界：在诊所醒来（life/fight.ts 的 faint 传进来地点和躺多久）
+    const rest = opts.at || town.nearestRest?.({ x: v.x, y: v.y, region: v.region });
     const loc = rest && town.findLocation(rest);
     const at = loc ? (loc.spots[0] || town.locCenter(rest!)) : null;
     const { spawn, s } = at ? { spawn: rest!, s: at } : this.spawnPoint();
     this.forced(v);
-    Object.assign(v, { region: at ? town.locRegion(rest!) : 'town', x: s.x, y: s.y, path: [], hop: null, target: null, locId: spawn, moving: false, hp: this.maxHp(v), downUntil: this.now() + DOWN_MS });
+    Object.assign(v, { region: at ? town.locRegion(rest!) : 'town', x: s.x, y: s.y, path: [], hop: null, target: null, locId: spawn, moving: false, hp: this.maxHp(v), downUntil: this.now() + (opts.ms ?? DOWN_MS) });
     if (at) town.emit('adv', { type: 'revive', unit: { kind: 'avatar', id: v.id }, name: v.name, at: rest, atName: town.locName(rest!) });
     town.emit('avatars');
   }

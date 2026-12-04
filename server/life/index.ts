@@ -10,6 +10,7 @@ import { loadLife } from './spec.ts';
 import type { LifeSpec } from './spec.ts';
 import * as R from './rules.ts';
 import type { Profile } from './rules.ts';
+import { LifeFight, fightState, lifeMaxHp, weaponOf } from './fight.ts';
 
 export interface LifeState {
   players: Record<string, Profile>;
@@ -46,11 +47,14 @@ export class LifeSystem {
   /** 状态有变化（快照里的库存、喊话） */
   rev = 0;
   now: () => number;
+  /** 驱影：战斗技能、影子怪、昏倒（life/fight.ts） */
+  fight: LifeFight;
 
   constructor(town: Town, opts: { now?: () => number; spec?: LifeSpec | null } = {}) {
     this.town = town;
     this.now = opts.now || (() => town.now());
     this.spec = opts.spec !== undefined ? opts.spec : loadLife(town.worldId);
+    this.fight = new LifeFight(this);
   }
   /** 随机数：跟着存档走（读档后从断点继续） */
   get rng(): Rng {
@@ -140,6 +144,7 @@ export class LifeSystem {
       stats: { craft: spec.stats.craft.base + p.bonus.craft, eye: spec.stats.eye.base + p.bonus.eye },
       skills: p.skills, bag: p.bag, favor: p.favor, job, jobsDone: p.jobsDone, totals: p.totals, day,
       tools: p.tools || {}, dye: p.dye || null, guide: p.guide || null,
+      ...(spec.combat ? { fight: { weapon: weaponOf(spec, p).id, maxHp: lifeMaxHp(spec, p), train: fightState(p).train, drives: fightState(p).drives } } : {}),
     };
   }
 
@@ -182,13 +187,14 @@ export class LifeSystem {
     return { a: a!, def: spec.npcs[npc]! };
   }
   /** 给技能加熟练度，升段时加属性、冒字 */
-  private train(p: Profile, skill: string, gain: number, avatarId: string): { skill: string; gain: number; rank: number; up: boolean } {
+  train(p: Profile, skill: string, gain: number, avatarId: string): { skill: string; gain: number; rank: number; up: boolean } {
     const spec = this.spec!;
-    const { state, ups } = R.addExp(p.skills[skill] || { rank: 0, exp: 0 }, gain, spec.ranks.length - 1);
+    const { state, ups } = R.addExp(p.skills[skill] || { rank: 0, exp: 0 }, gain, Math.min(spec.ranks.length - 1, spec.skills[skill]?.cap ?? 99));
     p.skills[skill] = state;
     if (ups) {
       const g = spec.skills[skill]!.rankUp;
       p.bonus.stamina += (g.stamina || 0) * ups; p.bonus.craft += (g.craft || 0) * ups; p.bonus.eye += (g.eye || 0) * ups;
+      if (g.hp) p.bonus.hp = (p.bonus.hp || 0) + g.hp * ups;
       this.feat(p, avatarId, `${spec.skills[skill]!.emoji} ${spec.skills[skill]!.name}升到了「${spec.ranks[state.rank]}」`);
     }
     return { skill, gain, rank: state.rank, up: ups > 0 };
@@ -198,8 +204,8 @@ export class LifeSystem {
     if (p.stamina >= R.maxStamina(this.spec!, p)) p.staminaAt = this.now();
     p.stamina -= n;
   }
-  private saveRng(): void { this.state.rng = { seed: this.rng.seed, state: this.rng.state }; }
-  private itemName(id: string, tier?: number): string { const it = this.spec!.items[id]!; return `${tier != null ? `${this.spec!.tiers[tier]!.name}·` : ''}${it.emoji}${it.name}`; }
+  saveRng(): void { this.state.rng = { seed: this.rng.seed, state: this.rng.state }; }
+  itemName(id: string, tier?: number): string { const it = this.spec!.items[id]!; return `${tier != null ? `${this.spec!.tiers[tier]!.name}·` : ''}${it.emoji}${it.name}`; }
 
   // ---------- 动作 ----------
   gather(uid: string, nodeId: string) {
@@ -347,7 +353,7 @@ export class LifeSystem {
   private jobInfo(p: Profile, npc: string) {
     const spec = this.spec!, def = spec.npcs[npc]!, a = this.town.byId[npc]!;
     const day = this.town.day;
-    const job = R.jobOfDay(def.jobs, npc, day);
+    const job = R.jobOfDay(def.jobs, npc, day, this.town.minute);
     const mine = p.job && p.job.day === day && p.job.npc === npc ? p.job : null;
     if (!job) return { line: `${a.name}摆摆手：「我这儿暂时不缺人手。」`, job: null };
     const view = { id: job.id, title: job.title, need: job.need, hours: job.hours, coin: R.jobCoin(spec, job, p.favor[npc] || 0), skill: job.reward.skill || null, taken: Boolean(mine), done: p.jobsDone[npc] === day, open: R.jobOpen(job, this.town.minute) };
@@ -361,7 +367,7 @@ export class LifeSystem {
     const v = this.avatarOf(uid), p = this.profile(uid, v.name);
     const { a, def } = this.npcNear(v, npc);
     const day = this.town.day;
-    const job = R.jobOfDay(def.jobs, npc, day) || fail(`${a.name}今天不招人`);
+    const job = R.jobOfDay(def.jobs, npc, day, this.town.minute) || fail(`${a.name}今天不招人`);
     if (p.jobsDone[npc] === day) fail('今天这份活儿已经干完了');
     if (!R.jobOpen(job!, this.town.minute)) fail(`这活儿 ${job!.hours[0]} 点到 ${job!.hours[1]} 点才招人`);
     if (op === 'take') {
@@ -371,6 +377,7 @@ export class LifeSystem {
     }
     if (op !== 'turnin') fail('不认识的操作');
     if (!p.job || p.job.npc !== npc || p.job.day !== day) fail('先接下这份活儿');
+    if (p.job!.id !== job!.id) fail('这份活儿已经过了钟点，换一份吧');
     for (const [id, n] of Object.entries(job!.need)) if (R.countOf(p.bag, id) < n) fail(`还差${this.itemName(id)} ×${n - R.countOf(p.bag, id)}`);
     const tiers: number[] = [];
     for (const [id, n] of Object.entries(job!.need)) tiers.push(...R.takeItem(p.bag, id, n, { best: false })!);
@@ -426,6 +433,18 @@ export class LifeSystem {
     this.town.emit('avatars');
     return { ok: true, msg: `🎨 −${d!.cost} 铜钱，衣服的镶边染成了${d!.name}`, me: this.view(p) };
   }
+  /** 换手里的家伙（镰 / 斧 / 竿，驱影时当武器用） */
+  weapon(uid: string, id: string) {
+    const spec = this.spec || fail('这个世界还没有生活系统', 404);
+    if (!spec.combat?.weapons[id as 'axe']) fail('没有这种家伙');
+    this.pace(`weapon:${uid}`, 500);
+    return this.fight.setWeapon(uid, id);
+  }
+  /** 生活世界里手里拿的家伙（镰 / 斧 / 竿）：写进化身外观（look.weapon），客户端画战斗动作时拿它 */
+  weaponLook(uid: string): string | null {
+    const p = this.spec?.combat && this.state.players[uid];
+    return p ? p.fight?.weapon || 'axe' : this.spec?.combat ? 'axe' : null;
+  }
   /** 化身外观里的镶边色（现身时套上） */
   dyeColor(uid: string): string | null {
     const p = this.spec && this.state.players[uid];
@@ -454,7 +473,7 @@ export class LifeSystem {
     this.push({ uid, avatar: v.id, name: v.name, text: t, kind: 'say' });
     return { ok: true };
   }
-  private feat(p: Profile, avatarId: string, text: string): void { this.push({ uid: p.uid, avatar: avatarId, name: p.name, text, kind: 'feat' }); }
+  feat(p: Profile, avatarId: string, text: string): void { this.push({ uid: p.uid, avatar: avatarId, name: p.name, text, kind: 'feat' }); }
   private push(s: Omit<Say, 'id' | 'at'>): void {
     this.says.push({ ...s, id: ++this.sayId, at: this.now() });
     if (this.says.length > SAY_MAX) this.says.shift();
@@ -466,7 +485,7 @@ export class LifeSystem {
     const spec = this.spec!;
     const day = this.town.day;
     return Object.entries(spec.npcs).flatMap(([npc, def]) => {
-      const job = R.jobOfDay(def.jobs, npc, day);
+      const job = R.jobOfDay(def.jobs, npc, day, this.town.minute);
       if (!job || !this.town.byId[npc]) return [];
       return [{ npc, id: job.id, title: job.title, need: job.need, hours: job.hours, coin: R.jobCoin(spec, job, p?.favor[npc] || 0), skill: job.reward.skill || null,
         open: R.jobOpen(job, this.town.minute), taken: Boolean(p?.job && p.job.day === day && p.job.npc === npc), done: p?.jobsDone[npc] === day }];

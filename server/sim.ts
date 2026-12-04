@@ -446,6 +446,7 @@ export class Town extends EventEmitter {
       this.expire();
       this.rules.tick();
       this.creatures.tick(dtGame);
+      this.life?.fight.tick();
       this.threats.tick(dtGame);
       this.combatTick(dtReal);
       this.adventureTick();

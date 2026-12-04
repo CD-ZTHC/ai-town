@@ -16,6 +16,8 @@ const JOIN_AFFINITY = 50; // 对某一方的好感达到这个值才会出手
 const JOIN_COURAGE = 45;
 
 const canAsk = () => llm.enabled() && llm.budgetLeft() > 0 && !llm.isBusy();
+/** 生活世界（life.json）：战斗的战术与台词只用兜底规则，不调用模型（docs/design/combat-life.md：战斗热路径上没有 LLM） */
+const lifeWorld = (town: Town) => Boolean(town.life?.enabled);
 
 export class CombatMind {
   /** 一个居民刚加入战斗：定战术（先用兜底立即生效，模型的回复到了再覆盖） */
@@ -28,7 +30,7 @@ export class CombatMind {
     const allyHurt = allies.some((x) => { const p = this.unit(x); return p && p.hp / p.maxHp < 0.6; });
     f.tactic ||= fallbackTactic({ hp: u.hp, maxHp: u.maxHp, courage: u.courage, villain: a.alignment === 'villain', allyHurt });
     const foeName = this.unit(foes[0])?.name || '';
-    if (!canAsk()) {
+    if (!canAsk() || lifeWorld(this)) {
       if (!a.convoId) this.say(a, fallbackLine('start', { tactic: f.tactic, foe: foeName, villain: a.alignment === 'villain' }, this.rng), 2500);
       return;
     }
@@ -59,7 +61,7 @@ ${a.name}正在和人打斗。自己：血量${Math.round(u.hp)}/${u.maxHp}；�
     if (f.kind !== 'agent' || !a || (f.said ||= []).includes('low')) return;
     f.said.push('low');
     const villain = a.alignment === 'villain';
-    if (!canAsk()) { if (!a.convoId) this.say(a, fallbackLine('low', { villain }, this.rng), 2500); return; }
+    if (!canAsk() || lifeWorld(this)) { if (!a.convoId) this.say(a, fallbackLine('low', { villain }, this.rng), 2500); return; }
     const foes = F.fighters.filter((x) => !x.out && x.side !== f.side).map((x) => this.unit(x)?.name).filter(Boolean).join('、');
     llm.chatJSON([
       systemPrompt(this.spec, false),
@@ -77,6 +79,8 @@ ${a.name}在和${foes || '对手'}的打斗中快撑不住了（血量${Math.rou
   /** 每秒：战斗附近的居民——和某一方交情深、又够勇敢的冲上去帮忙；胆小的记下自己没敢上前 */
   bystanderTick(this: Town) {
     for (const F of [...(this.fights || [])]) {
+      // 渡客和夜里的影子怪交手：居民不掺和（不写记忆、不推反思）
+      if (F.fighters.some((x) => x.kind === 'creature' && this.creatures.list.find((c) => c.id === x.id)?.wild)) continue;
       const seen = (F.seen ||= []);
       const pts = F.fighters.filter((x) => !x.out).map((x) => ({ f: x, u: this.unit(x) })).filter((x) => x.u);
       for (const o of this.agents) {

@@ -14,6 +14,8 @@ const TABLE: Record<string, LlmClass> = {
   世界架构师: 'P2', 设定考据: 'P2', 'AI 裁决官': 'P2',
   // 世界史诗与大纲（docs/design/epic-outline.md）：续写与维护可以晚一点；管理者发起的修改、评审、分级适配有人在等
   撰写史诗: 'P2', 大纲维护: 'P2', 大纲修改: 'P0', 生成大纲: 'P0', 设定评审: 'P0', 分级适配: 'P0',
+  // 战斗（sim/combat-mind.ts）：居民的战术与台词可以晚一点；生活世界里不调用（只用兜底规则）
+  战斗战术: 'P2', 战斗台词: 'P2',
 };
 
 const PREFIX: Array<[string, LlmClass]> = [['插件：', 'P2']];

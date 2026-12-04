@@ -2,7 +2,9 @@
 // 伤害飘字、血条与读条、状态图标、大招横幅、震屏。数据来自快照里的 fights 与每拍推送的 combat 事件。
 import { TS, roundRect } from './util.js';
 
-const STATUS_ICON = { stun: '💫', root: '⛓️', shield: '🛡️', haste: '💨', slow: '🐌', bleed: '🩸', weaken: '🥀', guard: '🧱', dodge: '👻' };
+const STATUS_ICON = { stun: '💫', root: '⛓️', shield: '🛡️', haste: '💨', slow: '🐌', bleed: '🩸', weaken: '🥀', guard: '🧱', dodge: '👻', brace: '🛡️', counter: '⚡' };
+/** 预警颜色按攻击类别（驱影的猜拳）：普攻橙、重击深红（该反击或闪开）、远程紫（该防御）；没写类别的照旧红色 */
+const KIND_COLOR = { strike: '255,150,70', smash: '255,40,60', bolt: '175,120,255', spin: '255,90,200' };
 const SKILL_COLOR = { strike: '#ffffff', dodge: '#9fd8ff' };
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const ZERO = Object.freeze({ x: 0, y: 0 });
@@ -16,8 +18,10 @@ export class CombatLayer {
     // 出招预警（无锁定，realtime.md §5.3）：敌人蓄力时在地上画出攻击范围
     for (const c of ev.casts || []) if (c.from && c.aim && c.ms) this.telegraph({ ...c, mine: this.myRef && c.by.kind === this.myRef.kind && c.by.id === this.myRef.id });
     // 出招姿势（冒险 §4.2）：蓄力时把武器举起来，出手时挥 / 刺 / 转 / 施法
-    for (const c of ev.casts || []) if (c.windup >= 2) this.notePose?.(key(c.by), 'charge');
-    for (const f of ev.fx || []) if (!f.end && f.skill !== 'dodge') this.notePose?.(key(f.by), this.poseOf?.(f) || 'slash');
+    for (const c of ev.casts || []) if (c.windup >= 2) { this.notePose?.(key(c.by), 'charge'); (this.chargeKind ||= {})[key(c.by)] = c.kind || null; }
+    for (const f of ev.fx || []) if (!f.end) this.notePose?.(key(f.by), f.skill === 'dodge' ? 'dodge' : f.skill === 'smash' ? 'smash' : this.poseOf?.(f) || 'slash');
+    // 驱影：挡住 / 反击回刺的那一下
+    for (const n of ev.notes || []) if (n.text === '反击！') this.notePose?.(key(n.to), 'riposte'); else if (n.text === '挡住了') this.notePose?.(key(n.to), 'blocked');
     for (const f of ev.fx || []) {
       // 弹道：开始飞 / 消失
       if (f.shape === 'projectile') {
@@ -36,6 +40,8 @@ export class CombatLayer {
     }
     for (const h of ev.hits || []) {
       if (h.dodged) { this.floats.push({ x: h.x, y: h.y, text: '闪避', color: '#9fd8ff', size: 13, born: t }); this.sfx?.('dodge', h); continue; }
+      // 驱影：被防御挡住 / 被反击接住（不掉血）：一圈护盾光 + 叮的一声
+      if (h.blocked) { this.cfx.push({ kind: 'spark', from: { x: h.x, y: h.y }, color: '#bfe3ff', born: t, life: 0.3 }); this.sfx?.('shield', h); continue; }
       // 受击后退（沿出手的人指向自己的方向；暴击更远）与音效
       const src = h.by && this.unitPos(this.S || {}, h.by.kind, h.by.id);
       if (src) this.push(key(h.to), h.x - src.x, h.y - src.y, h.crit ? 0.35 : 0.18, 0.16);
@@ -63,7 +69,8 @@ export class CombatLayer {
       if (h.crit || h.dmg >= 15 || mine) this.hitstop(h.crit ? 90 : 60);
     }
     for (const n of ev.notes || []) this.floats.push({ x: n.x, y: n.y - 0.3, text: n.text, color: '#e9d8ff', size: 12, born: t });
-    for (const c of ev.casts || []) if (c.windup >= 3) this.banner = { text: `${c.emoji} ${c.name}`, born: t };
+    // 大招横幅；生活世界（驱影）里影子的普通扑咬不刷横幅（看预警圈的颜色就够），只留朝自己来的重击
+    for (const c of ev.casts || []) if (c.windup >= 3 && (!this.S?.life || (c.kind === 'smash' && c.by?.kind === 'creature' && this.myRef && c.target?.id === this.myRef.id))) this.banner = { text: `${c.emoji} ${c.name}`, born: t };
     // Boss 进入新阶段：红色横幅 + 震屏
     if (ev.phase) { this.banner = { text: `${ev.phase.emoji} ${ev.phase.text}`, born: t, color: '#ff6b6b' }; this.shake = Math.max(this.shake || 0, 9); this.hitstop(120); this.sfx?.('roar'); }
     if (this.cfx.length > 60) this.cfx.splice(0, this.cfx.length - 60);
@@ -88,7 +95,9 @@ export class CombatLayer {
     this.tele = (this.tele || []).filter((t) => now - t.born < t.ms + 120);
     for (const t of this.tele) {
       const k = Math.min(1, (now - t.born) / t.ms);
-      const col = t.mine ? '255,209,102' : t.by.kind === 'avatar' ? '150,200,255' : '255,70,70';
+      const col = t.mine ? '255,209,102' : t.by.kind === 'avatar' ? '150,200,255' : KIND_COLOR[t.kind] || '255,70,70';
+      // 重击预警最后 40% 闪烁：该出手应对了
+      if (t.kind === 'smash' && k > 0.6 && Math.floor(now / 90) % 2) continue;
       const [fx, fy] = P(t.from.x, t.from.y);
       const ang = Math.atan2(t.aim.y, t.aim.x);
       const shape = () => {

@@ -183,7 +183,24 @@ function rankUp(tr) {
   clearTimeout(st.rankT);
   st.rankT = setTimeout(() => { el.hidden = true; }, 3200);
 }
-const rankUpText = (sk) => Object.entries(sk.rankUp || {}).map(([k, n]) => `${spec().stats[k]?.name || k} +${n}`).join(' · ') || '手艺更熟练了';
+const rankUpText = (sk) => Object.entries(sk.rankUp || {}).map(([k, n]) => `${k === 'hp' ? '生命' : spec().stats[k]?.name || k} +${n}`).join(' · ') || '手艺更熟练了';
+/** 修炼条件的说法 */
+const TRAIN_TEXT = { use: '使出来', hit: '打中影子', block: '挡住攻击', counter: '反击成功', break: '砸破防御', drive: '驱散影子', down: '被打倒' };
+/** 技能面板里的「⚔️ 驱影」：生命、手里的家伙、战斗技能和这一段的修炼条件（做满就不再涨，得换种练法） */
+function fightHTML(m, S) {
+  if (!S.combat || !m.fight) return '';
+  const f = m.fight;
+  const weapons = Object.entries(S.combat.weapons).map(([id, w]) => `<button class="mini${f.weapon === id ? ' on' : ''}" data-weapon="${id}" title="攻击 +${w.atk}${w.smash !== 1 ? ` · 重击 ×${w.smash}` : ''}${w.range ? ` · 够得更远` : ''}${w.recover < 0 ? ' · 收招快' : ''}">${{ axe: '🪓', sickle: '🔪', rod: '🎣' }[id] || '🗡️'} ${esc(w.name)}</button>`).join('');
+  const rows = Object.entries(S.skills).filter(([, sk]) => sk.kind === 'combat').map(([id, sk]) => {
+    const s = m.skills[id] || { rank: 0, exp: 0 }, cap = sk.cap ?? 99;
+    const tr = f.train?.[id], done = (k) => (tr && tr.r === s.rank ? tr.c[k] || 0 : 0);
+    const conds = s.rank >= cap ? '<small>这一身本事练到头了</small>' : `<small class="sk-train">${Object.entries(sk.combat?.train || {}).map(([k, t]) => `<span class="${done(k) >= t.n ? 'ok' : ''}">${TRAIN_TEXT[k] || k} ${done(k)}/${t.n}</span>`).join('')}</small>`;
+    const key = { guard: 1, smash: 2, counter: 3, firefly: 4 }[id];
+    return `<li><b class="sk-e">${sk.emoji}</b><div><div class="sk-h"><span>${esc(sk.name)}${key ? ` <kbd>${key}</kbd>` : ''}</span><em>${esc(rankName(s.rank))}</em></div><div class="sk-bar"><i style="width:${s.rank >= cap ? 100 : Math.min(100, s.exp)}%"></i></div><small>${esc(sk.desc)}</small>${conds}</div></li>`;
+  }).join('');
+  return `<h3>⚔️ 驱影 <small>夜里出门会碰上影子 · 昏过去就在诊所醒来，不掉东西</small></h3>
+    <p class="lp-stats">❤️ 生命 ${f.maxHp} · 驱散 ${f.drives || 0} 只 · 手里拿：${weapons}</p><ul class="lp-skills">${rows}</ul>`;
+}
 
 // ---------- 顶部的状态条 ----------
 export function renderHud() {
@@ -220,12 +237,12 @@ function renderPanel() {
     }).join('');
     body = `<h3>🎒 行囊 <small>${m.bag.length}/40 格 · 🪙 ${m.coin}</small></h3>${rows ? `<ul class="lp-bag">${rows}</ul>` : '<p class="lp-empty">行囊空空的。去樱花公园采点草药，或者到码头钓鱼吧。</p>'}`;
   } else if (st.panel === 'skills') {
-    const rows = Object.entries(S.skills).map(([id, sk]) => {
+    const rows = Object.entries(S.skills).filter(([, sk]) => sk.kind !== 'combat').map(([id, sk]) => {
       const s = m.skills[id] || { rank: 0, exp: 0 };
       const lv = m.tools?.[id] || 0, tool = lv ? S.tools?.[id]?.levels[lv - 1] : null;
       return `<li><b class="sk-e">${sk.emoji}</b><div><div class="sk-h"><span>${esc(sk.name)}${tool ? ` <small>${tool.emoji}${esc(tool.name)}</small>` : ''}</span><em>${esc(rankName(s.rank))}</em></div><div class="sk-bar"><i style="width:${Math.min(100, s.exp)}%"></i></div><small>${esc(sk.desc)}</small></div></li>`;
     }).join('');
-    body = `<h3>📜 技能 <small>用得越多越熟练 · 满 100 升一段</small></h3><ul class="lp-skills">${rows}</ul>
+    body = `<h3>📜 技能 <small>用得越多越熟练 · 满 100 升一段</small></h3><ul class="lp-skills">${rows}</ul>${fightHTML(m, S)}
       <p class="lp-stats">${esc(S.stats.stamina.name)} ${m.maxStamina} · ${esc(S.stats.craft.name)} ${m.stats.craft} · ${esc(S.stats.eye.name)} ${m.stats.eye} · 采集 ${m.totals.gathered} · 制作 ${m.totals.crafted} · 打工 ${m.totals.jobs}</p>${S.guide?.length && (m.guide?.off || m.guide?.at >= S.guide.length) ? '<p class="lp-stats"><button class="mini" data-guide-restart="1">重新看新手引导</button></p>' : ''}`;
   } else if (st.panel === 'jobs') {
     const rows = st.board.map((j) => {
@@ -252,6 +269,8 @@ function renderPanel() {
 async function panelClick(e) {
   if (e.target.closest('[data-close]')) return openPanel(null);
   if (e.target.closest('[data-guide-restart]')) { try { const r = await app.api('/api/life/guide', { op: 'restart' }); setMe(r.me); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
+  const wp = e.target.closest('[data-weapon]');
+  if (wp) { try { const r = await app.api('/api/life/weapon', { id: wp.dataset.weapon }); setMe(r.me); UI.toast(esc(r.msg), 1500); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const eat = e.target.closest('[data-eat]');
   if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); setMe(r.me); UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); if (!st.busy) { begin(null, 1200, actionPose('life', 'eat', 'drink')); setTimeout(end, 1200); } } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const c = e.target.closest('[data-craft]');

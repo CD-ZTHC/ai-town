@@ -87,6 +87,12 @@ export const ACTION_POSES = {
     forage: 'gather', lumber: 'chop', fishing: 'fish', cooking: 'stir', weaving: 'weave', carpentry: 'saw',
     herb_patch: 'gather', flower_bed: 'gather', ramie_field: 'sickle', deadwood: 'chop', fishing_spot: 'fish',
     stove: 'stir', loom: 'weave', bench: 'saw', eat: 'drink',
+    // 驱影（战斗技能）：每门一个样子
+    brawl: 'ready', guard: 'block', smash: 'smash', counter: 'counter', firefly: 'throw',
+  },
+  /** 驱影里的战斗状态 → 姿势（objects.js 的 avatarCombatPose） */
+  combat: {
+    ready: 'ready', charge: 'charge', smash: 'smash', strike: 'slash', brace: 'block', counter: 'counter', riposte: 'riposte', dodge: 'dodge', hit: 'hit', faint: 'faint', bolt: 'throw',
   },
   ability: {
     firefly_shot: 'throw', bell_ring: 'ring', warm_tea: 'drink', firefly_ward: 'raise', warm_coffee: 'offer', checkup: 'mortar',

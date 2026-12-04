@@ -589,7 +589,8 @@ function step(now) {
       const u = fk && (fk.startsWith('avatar:') ? avatars.find((v) => `avatar:${v.id}` === fk) : agentMap[fk.slice(6)]);
       S.focusHp = u && u.hp != null ? u.hp / (u.maxHp || 100) : null;
     }
-    S.fightKeys = new Set(S.fights.flatMap((F) => F.fighters.map((f) => `${f.kind}:${f.id}`)));
+    S.fighters = new Map(S.fights.flatMap((F) => F.fighters.map((f) => [`${f.kind}:${f.id}`, f])));
+    S.fightKeys = new Set(S.fighters.keys());
     if (now - (app.safeT || 0) > 300) { app.safeT = now; renderer.safe = safeInsets(); }
     if (now - (app.tintT || 0) > 1000) { app.tintT = now; document.body.style.setProperty('--tint', uiTint(minute)); }
     renderer.frame(S, dt);

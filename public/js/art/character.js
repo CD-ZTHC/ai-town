@@ -40,6 +40,7 @@ export function resolveLook(look = {}, seed = '') {
     eyes, outfit, shoes, trim, eyeColor, boots, ahoge, fem,
     build: Object.hasOwn(BUILDS, look.build) ? look.build : 'normal',
     acc,
+    weapon: ['axe', 'sickle', 'rod'].includes(look.weapon) ? look.weapon : null, // 驱影时手里的家伙
     fringe: r() * 1000, // 刘海的起伏也随种子
     blush: 0.3 + r() * 0.3,
   };
@@ -409,7 +410,7 @@ function drawArm(g, S, L, k, dir) {
   const act = L.M.act;
   if (act?.tool && (L.side ? k > 0 : (dir === 'up' ? -k : k) > 0)) {
     const a = pick(L.side ? act.ang : act.fang, L.M.f) || 0;
-    drawTool(g, act.tool, { h, o: armPoints(L, -k, dir)[2], a, f: L.M.f, L, mirror: !L.side && k < 0 });
+    drawTool(g, act.tool, { h, o: armPoints(L, -k, dir)[2], a, f: L.M.f, L, mirror: !L.side && k < 0, weapon: S.weapon });
   }
 }
 
