@@ -427,6 +427,8 @@ export interface Params {
   maxConvos: number;
   convoBaseProb: number;
   reflectThreshold: number;
+  /** 两次反思之间至少隔多少游戏分钟（缺省 90） */
+  reflectGap?: number;
   /** 分钟，可以晚到次日 01:00 */
   dayEnd: number;
   deathNamed?: number;
@@ -438,7 +440,7 @@ export interface WorldSpec {
   specVersion: 2;
   meta: { name: string; rating: Rating; storyteller: Storyteller };
   voice: Voice;
-  rhythm?: { plan?: string; diary?: string; chronicle?: string };
+  rhythm?: { plan?: string; diary?: string; chronicle?: string; diaryEvery?: number; diaryCast?: string[] };
   era?: { tech: string; forbidden: string[] };
   lore: {
     summary: string;

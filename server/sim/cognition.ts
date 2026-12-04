@@ -138,7 +138,7 @@ ${this.abilityList(a)}
 
   async maybeReflect(this: Town, a: LiveAgent) {
     if (a.tier === 'support') return;
-    if (a.importanceAcc < this.params.reflectThreshold || a.reflecting || this.t - a.lastReflectT < 90) return;
+    if (a.importanceAcc < this.params.reflectThreshold || a.reflecting || this.t - a.lastReflectT < (this.params.reflectGap ?? 90)) return;
     a.reflecting = true;
     a.lastReflectT = this.t;
     a.importanceAcc = 0;
@@ -170,13 +170,15 @@ ${recent}
     }
   }
 
-  async writeDiary(this: Town, a: LiveAgent) {
-    const start = (this.day - 1) * 1440;
+  /** days：这篇日记覆盖最近几天（隔天写日记时把两天的事写进一篇） */
+  async writeDiary(this: Town, a: LiveAgent, days = 1) {
+    const start = (this.day - days) * 1440;
+    const span = days > 1 ? `这${days === 2 ? '两' : days}天` : '今天';
     const today = a.memories.filter((m) => m.t >= start && m.type !== 'thought').slice(-30).map((m) => `- [${fmtTime(m.t)}] ${renderRefs(m.text)}`).join('\n');
     try {
       const res = await this.think(a, '写日记', () => llm.chatJSON([
         this.sys(),
-        { role: 'user', content: `${this.timeBlock()}\n${this.personaBlock(a)}\n${a.name}今天的经历：\n${today || '- 平平淡淡的一天'}\n\n请以${a.name}的口吻写今天的日记（第一人称，100~160字，有情绪、有细节、带出对明天的期待或担忧）。输出 JSON：{"diary":"..."}` },
+        { role: 'user', content: `${this.timeBlock()}\n${this.personaBlock(a)}\n${a.name}${span}的经历：\n${today || '- 平平淡淡的一天'}\n\n请以${a.name}的口吻写${span}的日记（第一人称，100~160字，有情绪、有细节、带出对明天的期待或担忧）。输出 JSON：{"diary":"..."}` },
       ], { label: '写日记', schema: SCHEMAS.diary, agent: a.name, maxTokens: 3000 }));
       const text = clampStr(res.diary, 400);
       if (!text) return;

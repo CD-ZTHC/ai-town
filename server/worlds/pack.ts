@@ -42,7 +42,8 @@ export const VoiceSchema = z.object({
     sampleEvents: z.array(text(60)).max(12).default([]),
   }),
 });
-export const RhythmSchema = z.object({ plan: HM, diary: HM, chronicle: HM });
+// diaryEvery：每几天写一次日记；diaryCast：写日记的核心居民（不填 = 所有非配角居民）
+export const RhythmSchema = z.object({ plan: HM, diary: HM, chronicle: HM, diaryEvery: z.number().int().min(1).max(7).optional(), diaryCast: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,31}$/)).max(16).optional() });
 export const EraSchema = z.object({ tech: text(24), forbidden: z.array(text(16)).max(40).default([]) });
 export const PackMetaSchema = z.object({
   voice: VoiceSchema,
