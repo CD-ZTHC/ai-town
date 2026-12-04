@@ -163,3 +163,20 @@ test('铜钱去处：工具升级要段位和铜钱、一级一级换；染坊�
   L.dye('m1', 'sun', '');
   assert.equal(town.avatars.mine('m1')!.look.trim, undefined);
 });
+
+test('前端拿到 directors=false：导演类入口（沉浸、故事、关系网、建设编年史、决策、发布事件）收起', (t) => {
+  const town = make();
+  t.after(() => town.stop());
+  const life = (town.initPayload() as { life: { directors: boolean; player: string } }).life;
+  assert.equal(life.directors, false);
+  assert.equal(life.player, '渡客');
+  const hud = fs.readFileSync('public/js/hud.js', 'utf8');
+  for (const label of ['沉浸模式', '关系网络', '故事面板', '建设与编年史', '决策队列', '发布事件']) {
+    const line = hud.split('\n').find((l) => l.includes(`'${label}`))!;
+    assert.ok(line, label);
+  }
+  assert.match(hud, /const god = !app\.quiet/);
+  const css = fs.readFileSync('public/life.css', 'utf8');
+  for (const id of ['#story-chip', '#btn-event', '#btn-build', '#btn-evolve', '#btn-graph']) assert.ok(css.includes(`body.quiet-world ${id}`), id);
+  assert.doesNotMatch(fs.readFileSync('public/js/ui/auth.js', 'utf8').match(/app\.life \? `([^`]*)`/)![1]!, /化作心声|发布事件/);
+});

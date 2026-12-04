@@ -22,7 +22,7 @@ export function requireLogin(reason = '') {
 function showForm(tab, reason) {
   const reg = tab === 'register';
   const card = openModal(`<h2>${reg ? '✨ 注册' : '👋 登录'}</h2>
-    <div class="sub">${esc(reason || '登录之后就可以现身、和居民聊天、化作心声、发布事件和投票了。')}${reg ? '<br>你的昵称会出现在所有世界里，居民们记住的就是你。' : ''}</div>
+    <div class="sub">${esc(reason || (app.life ? `登录之后就能以${app.life.player || '渡客'}的身份上岸：采集、制作、打工，和镇上的人打交道。` : '登录之后就可以现身、和居民聊天、化作心声、发布事件和投票了。'))}${reg ? '<br>你的昵称会出现在所有世界里，居民们记住的就是你。' : ''}</div>
     <form id="auth-form" class="auth-form">
       <label>用户名<input name="username" autocomplete="username" maxlength="20" placeholder="字母、数字或下划线，3~20 位" required></label>
       ${reg ? '<label>昵称<input name="nickname" maxlength="8" placeholder="1~8 个字，全站唯一" required><span class="hint" id="nick-hint"></span></label>' : ''}

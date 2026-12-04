@@ -80,8 +80,8 @@ function renderInspector(fresh) {
       </div>
       <div class="ibtns">
         <button id="b-follow" class="${app.follow === d.id ? 'on' : ''}">🎥 跟随</button>
-        <button id="b-watch" class="${app.watch.has(d.id) ? 'on' : ''}" title="关注后，TA 有新动向时会提醒你；沉浸模式也会更常拍到 TA">🔔 ${app.watch.has(d.id) ? '已关注' : '关注'}</button>
-        ${app.perms.canTry ? '<button id="b-chat">💬 搭话</button><button id="b-whisper">💭 心声</button>' : ''}
+        <button id="b-watch" class="${app.watch.has(d.id) ? 'on' : ''}" title="关注后，TA 有新动向时会提醒你${app.life ? '' : '；沉浸模式也会更常拍到 TA'}">🔔 ${app.watch.has(d.id) ? '已关注' : '关注'}</button>
+        ${app.perms.canTry ? `<button id="b-chat">💬 搭话</button>${app.life ? '' : '<button id="b-whisper">💭 心声</button>'}` : ''}
       </div>
     </div>`;
   $('#b-follow').onclick = () => { app.follow = app.follow === d.id ? null : d.id; renderInspector(false); };
@@ -188,7 +188,7 @@ function renderChat(reset) {
     pane.innerHTML = `<div class="chatbox">
       <div class="chatmode">
         <button data-mode="visitor" class="${ui.chatMode === 'visitor' ? 'on' : ''}">🧳 以旅人身份搭话<small>TA 会记住你说的话，并可能转告他人</small></button>
-        <button data-mode="whisper" class="${ui.chatMode === 'whisper' ? 'on' : ''}">💭 化作心声<small>TA 会以为这是自己的念头</small></button>
+        ${app.life ? '' : `<button data-mode="whisper" class="${ui.chatMode === 'whisper' ? 'on' : ''}">💭 化作心声<small>TA 会以为这是自己的念头</small></button>`}
       </div>
       <div class="chatlog transcript" id="chatlog"></div>
       <div class="quota" id="chatquota"></div>

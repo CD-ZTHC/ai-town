@@ -204,6 +204,9 @@ function connect() {
     // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面（隐藏导演工具，见 modes.css 的 body.life-world）
     app.life = d.life || null;
     document.body.classList.toggle('life-world', Boolean(app.life));
+    // 生活世界默认关掉后台推演：导演类入口（沉浸、故事、关系网、建设编年史、决策、发布事件）一并收起
+    app.quiet = Boolean(app.life && !app.life.directors);
+    document.body.classList.toggle('quiet-world', app.quiet);
     if (app.life) Life.load().catch(() => {});
     const dp = document.querySelector('#dock-play span');
     if (dp) dp.textContent = app.life ? '冒险' : '游戏';

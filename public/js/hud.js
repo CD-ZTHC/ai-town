@@ -101,16 +101,21 @@ function commands() {
     if (!l.rect) continue;
     list.push({ icon: esc(l.emoji || '📍'), label: l.name, hint: l.region ? '异界 · 镜头飞过去' : '地点 · 镜头飞过去', keys: `${l.name} ${l.id}`, run: flyTo(l) });
   }
+  // 生活世界关着后台推演（app.quiet）：玩家是渡客不是导演，导演类入口不列
+  const god = !app.quiet;
   const tools = [
     ['🔭', '观察模式', () => app.setMode('observe')],
-    ['🎬', '沉浸模式', () => app.setMode('immerse')],
-    ...(app.perms.canTry ? [['🎮', '游戏模式', () => app.setMode('play')]] : []),
+    ...(god ? [['🎬', '沉浸模式', () => app.setMode('immerse')]] : []),
+    ...(app.perms.canTry ? [['🎮', app.life ? '冒险模式' : '游戏模式', () => app.setMode('play')]] : []),
     ['📰', app.spec?.voice?.chronicle.name || '日报', () => UI.newsModal()],
-    ['🕸️', '关系网络', UI.graphModal],
-    ['🎭', '故事面板', () => UI.storyModal()],
-    ['🛠', '建设与编年史', () => UI.buildModal()],
-    ['⚖️', '决策队列（需要拍板的提案与抉择）', () => UI.decisionsModal()],
-    ...(app.perms.canTry ? [['📢', '发布事件', UI.eventModal], ['⛅', '天气', () => UI.weatherMenu($('#btn-weather'))]] : []),
+    ...(god ? [
+      ['🕸️', '关系网络', UI.graphModal],
+      ['🎭', '故事面板', () => UI.storyModal()],
+      ['🛠', '建设与编年史', () => UI.buildModal()],
+      ['⚖️', '决策队列（需要拍板的提案与抉择）', () => UI.decisionsModal()],
+    ] : []),
+    ...(app.perms.canTry && god ? [['📢', '发布事件', UI.eventModal]] : []),
+    ...(app.perms.canTry ? [['⛅', '天气', () => UI.weatherMenu($('#btn-weather'))]] : []),
     ['🔊', '环境音开关', toggleSound],
     ['🗺', '小地图开关', () => run('minimap')],
     ['❔', '说明与快捷键', UI.helpModal],

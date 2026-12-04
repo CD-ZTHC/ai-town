@@ -1,8 +1,9 @@
 /* 生活系统（docs/design/mmo-life.md）：墨色外壳上的纸面面板。颜色全部来自 tokens.css。 */
 
 /* 生活世界里不要的「导演工具」（§6）：沉浸模式、故事、事件、建设、决策、关系网、心声 */
-body.life-world #story-chip, body.life-world #dock [data-mode='immerse'], body.life-world #btn-event, body.life-world #btn-build,
-body.life-world #btn-evolve, body.life-world #btn-graph, body.life-world #dlg-mode { display: none !important; }
+body.life-world #dock [data-mode='immerse'], body.life-world #dlg-mode, body.life-world .chatmode [data-mode='whisper'] { display: none !important; }
+/* 后台推演关着（app.quiet）：导演类入口收起 */
+body.quiet-world #story-chip, body.quiet-world #btn-event, body.quiet-world #btn-build, body.quiet-world #btn-evolve, body.quiet-world #btn-graph { display: none !important; }
 body.life-world #dock-play { order: -1; }
 body.life-world .dock-modes { display: flex; }
 
