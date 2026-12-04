@@ -298,8 +298,10 @@ await step('13b-life-loop', async () => { try {
   p = await me();
   if (p.totals.crafted <= made0) throw new Error('草药茶没有做成');
   await key('Escape');
-  // 卖出：找最近的醒着的林晓雨 / 周慧 / 孙婆婆，卖一杯草药茶或一株草药
-  const buyer = await evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return app.snap.agents.filter((a) => ['lin', 'zhou', 'chen'].includes(a.id) && !a.inside && a.status !== 'sleeping' && (a.region || 'town') === 'town').sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]?.id || null; })()`);
+  // 卖出：找最近的醒着、又收我行囊里东西的店主（林晓雨 / 周慧收草药茶，陈大山收草药）
+  const bagItems = new Set(p.bag.map((s: { item: string }) => s.item));
+  const buyers = Object.entries<{ buys: string[] }>(JSON.parse(fs.readFileSync('worlds/yunxi/life.json', 'utf8')).npcs).filter(([id, n]) => ['lin', 'zhou', 'chen'].includes(id) && n.buys.some((b) => bagItems.has(b))).map(([id]) => id);
+  const buyer = await evaluate(`(() => { const v = app.snap.avatars.find((x) => x.id === app.perms.avatar); return app.snap.agents.filter((a) => ${JSON.stringify(buyers)}.includes(a.id) && !a.inside && a.status !== 'sleeping' && (a.region || 'town') === 'town').sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0]?.id || null; })()`);
   if (!buyer) throw new Error('附近没有醒着的店主');
   await evaluate(`import('./js/play.js').then((m) => (m.tap(0, 0, ${JSON.stringify(buyer)}), true))`);
   await waitFor(() => evaluate(`!document.querySelector('#dialog').hidden && !document.querySelector('#dlg-kw').hidden`), 30000, '和店主对话');
@@ -307,7 +309,7 @@ await step('13b-life-loop', async () => { try {
   await waitFor(() => evaluate(`!document.querySelector('#dlg-pane').hidden`), 5000, '交易面板');
   await click('[data-tab="sell"]');
   const coin0 = (await me()).coin;
-  await waitFor(() => evaluate(`Boolean(document.querySelector('#dlg-pane [data-sell]'))`), 3000, '可卖的东西');
+  await waitFor(() => evaluate(`Boolean(document.querySelector('#dlg-pane [data-sell]'))`), 8000, '可卖的东西');
   await click('#dlg-pane [data-sell]');
   await waitFor(async () => (await me()).coin > coin0, 5000, '卖出得到铜钱');
   // 打工：在告示板上找一份采集就能交的差事，采够、接下、交差
