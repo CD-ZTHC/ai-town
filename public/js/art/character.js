@@ -7,6 +7,7 @@
 import { rng, hashStr } from './rng.js';
 import { tone, rgba, mixHex } from './color.js';
 import { makeCanvas, cel, celRamp, clipped, glow, outline, limbPath } from './paint.js';
+import { ACTS, drawTool } from './acts.js';
 import { HAIR_STYLES, EYE_STYLES, OUTFITS, BUILDS, EYE_COLORS, DEFAULT_WEIGHTS, OUTFIT_SHAPES } from './catalog.js';
 
 /** 人物精灵的逻辑尺寸：比旧的 20×27 高一截，好放下 6 头身的修长身材（脚底在 y≈32.4） */
@@ -87,19 +88,20 @@ const ell = (x, y, rx, ry, rot = 0) => (g) => { g.moveTo(x + rx * Math.cos(rot),
 const many = (...ps) => (g) => { for (const p of ps) p(g); };
 
 // ---------------------------------------------------------------- 动作（姿势 × 帧）
-/** 每种姿势的帧数：站立、走路 6 帧、跑步 6 帧、坐、采集（蹲下伸手）2 帧、制作（抡锤）2 帧 */
-export const POSES = { stand: 1, walk: 6, run: 6, sit: 1, gather: 2, craft: 2 };
+/** 每种姿势的帧数：站立、走路 6 帧、跑步 6 帧，加上 acts.js 里的生活 / 技能动作（坐、采集、伐木、钓鱼……） */
+export const POSES = { stand: 1, walk: 6, run: 6, ...Object.fromEntries(Object.entries(ACTS).map(([k, a]) => [k, a.n])) };
+const pick = (arr, f) => (arr ? arr[f % arr.length] : undefined);
 
-/** 姿势 → 动作参数：步伐的相位、上身下沉 bob、前倾 lean */
+/** 姿势 → 动作参数：步伐的相位、上身下沉 bob、前倾 lean；生活动作带上 act（手的位置、工具）和帧号 f */
 export function motion(pose, i = 0, dir = 'down') {
   const n = POSES[pose] || 1, p = ((i % n) / n) * Math.PI * 2, side = dir === 'right' || dir === 'left';
   const s = Math.abs(Math.sin(p));
   if (pose === 'walk') return { kind: 'step', p, amp: 1.9, lift: 0.85, bob: 0.12 - 0.32 * (1 - s), lean: side ? 0.03 : 0, arm: 0.5, bend: 0.25 };
   if (pose === 'run') return { kind: 'step', p, amp: 2.7, lift: 1.7, bob: 0.3 - 0.75 * s, lean: side ? 0.16 : 0, arm: 0.85, bend: 1.45, run: true };
-  if (pose === 'sit') return { kind: 'sit', bob: 5.6, lean: 0 };
-  if (pose === 'gather') return { kind: 'squat', i: i % 2, bob: 5.4, lean: side ? 0.3 : 0 };
-  if (pose === 'craft') return { kind: 'craft', i: i % 2, bob: i % 2 ? 0.15 : 0, lean: side ? (i % 2 ? 0.12 : 0.02) : 0 };
-  return { kind: 'stand', bob: 0, lean: 0 };
+  const act = ACTS[pose];
+  if (!act) return { kind: 'stand', bob: 0, lean: 0 };
+  const f = i % n, body = act.body || 'stand';
+  return { kind: body, act, f, bob: pick(act.bob, f) ?? (body === 'squat' ? 5.4 : body === 'sit' ? 5.6 : 0), lean: side ? pick(act.lean, f) || 0 : 0 };
 }
 
 /** 上半身按动作下沉：胯以上的关键点整体下移 bob（脚踝、脚底不动） */
@@ -335,35 +337,21 @@ function drawTorso(g, S, L, dir) {
 const UPPER = 3.7, FORE = 3.55;
 /** 一条手臂的肩、肘、手（按动作；侧面时肩膀跟着上身前倾） */
 function armPoints(L, k, dir) {
-  const M = L.M, { cx, sh, waist, crotch, ankle } = L;
+  const M = L.M, { cx, sh, waist, crotch } = L;
+  const main = L.side ? k > 0 : (dir === 'up' ? -k : k) > 0; // 主手：侧面是近处那只，正面是画面里的右手（背面时在左边）
+  const t = M.act && pick(L.side ? M.act.S : M.act.F, M.f)?.[main ? 0 : 1];
+  const s0 = L.side ? rot(L, [cx + 0.1 * k, sh + 0.7]) : [cx + k * (L.shw - 0.55), sh + 0.7];
+  if (t) return ik(s0, [cx + t[1] * (L.side ? 1 : k), L[t[0]] + t[2]], UPPER, FORE, L.side ? 1 : -k);
   if (L.side) {
-    const s0 = rot(L, [cx + 0.1 * k, sh + 0.7]);
-    const near = k > 0;
-    if (M.kind === 'squat') return ik(s0, near ? [cx + 3.9, ankle - 0.7 - M.i * 1.7] : [cx + 3.3, crotch - 0.9], UPPER, FORE, 1);
-    if (M.kind === 'sit') return ik(s0, [cx + 3.0 + (near ? 0.3 : -0.2), crotch - 0.4], UPPER, FORE, 1);
-    if (M.kind === 'craft') return ik(s0, near ? (M.i ? [cx + 4.3, waist + 0.4] : [cx + 2.7, sh - 2.3]) : [cx + 3.9, waist + 0.1], UPPER, FORE, 1);
     let th = 0.05, bend = 0.1;
     if (M.kind === 'step') { th = -Math.sin(M.p + (k > 0 ? 0 : Math.PI)) * M.arm; bend = M.bend + Math.max(0, th) * 0.5; }
     const e = [s0[0] + Math.sin(th) * UPPER, s0[1] + Math.cos(th) * UPPER];
     return [s0, e, [e[0] + Math.sin(th + bend) * FORE, e[1] + Math.cos(th + bend) * FORE]];
   }
-  const ox = L.shw - 0.55, s0 = [cx + k * ox, sh + 0.7], out = -k; // 正面：肘往外弯
-  const cr = dir === 'up' ? -k : k; // 背面时「右手」在画面左边
-  if (M.kind === 'squat') return ik(s0, [cx + k * 1.0, ankle - 0.8 - ((M.i ? cr > 0 : cr < 0) ? 1.7 : 0)], UPPER, FORE, out);
-  if (M.kind === 'sit') return ik(s0, [cx + k * 1.55, crotch + 0.1], UPPER, FORE, out);
-  if (M.kind === 'craft') return ik(s0, cr > 0 ? (M.i ? [cx + k * 1.7, waist + 0.4] : [cx + k * 2.5, sh - 2.1]) : [cx + k * 1.3, waist + 0.2], UPPER, FORE, out);
-  if (M.run) { const sw = Math.sin(M.p + (k > 0 ? 0 : Math.PI)); return ik(s0, [cx + k * (ox - 0.2 - Math.max(0, sw) * 0.9), waist + 0.9 - sw * 1.1], UPPER, FORE, out); }
+  const ox = L.shw - 0.55;
+  if (M.run) { const sw = Math.sin(M.p + (k > 0 ? 0 : Math.PI)); return ik(s0, [cx + k * (ox - 0.2 - Math.max(0, sw) * 0.9), waist + 0.9 - sw * 1.1], UPPER, FORE, -k); }
   const sw = M.kind === 'step' ? Math.sin(M.p + (k > 0 ? 0 : Math.PI)) * 0.25 : 0;
   return [s0, [cx + k * (ox + 0.3), waist - 0.2 - Math.abs(sw)], [cx + k * (ox + 0.35) + sw * k * 0.3, crotch - 0.5 - Math.abs(sw) * 1.2]];
-}
-
-/** 制作时手里的锤子：柄垂直于前臂，锤头顺着前臂 */
-function drawHammer(g, e, h) {
-  const dx = h[0] - e[0], dy = h[1] - e[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  const nx = uy, ny = -ux; // 前臂转 90°（朝上 / 朝前）
-  const end = [h[0] + nx * 2.4, h[1] + ny * 2.4];
-  cel(g, limbPath([[h[0] - nx * 0.5, h[1] - ny * 0.5], end], [0.22, 0.22]), '#8a5a34', { sh: 0.1, line: 0.08 });
-  cel(g, (g2) => { const a = [end[0] - ux * 0.9, end[1] - uy * 0.9], b = [end[0] + ux * 0.9, end[1] + uy * 0.9]; g2.moveTo(a[0] - nx * 0.5, a[1] - ny * 0.5); g2.lineTo(b[0] - nx * 0.5, b[1] - ny * 0.5); g2.lineTo(b[0] + nx * 0.5, b[1] + ny * 0.5); g2.lineTo(a[0] + nx * 0.5, a[1] + ny * 0.5); g2.closePath(); }, '#8f96a3', { sh: 0.25, hi: 0.12, line: 0.1 });
 }
 
 function drawArm(g, S, L, k, dir) {
@@ -394,8 +382,12 @@ function drawArm(g, S, L, k, dir) {
     const mid = lerp2(P[0], P[1], 0.62);
     cel(g, limbPath([P[0], mid], [0.98, 0.8]), col, { sh: 0.3, hi: 0.12 });
   }
-  const cr = dir === 'up' ? -k : k;
-  if (L.M.kind === 'craft' && (L.side ? k > 0 : cr > 0)) drawHammer(g, P[1], h);
+  // 主手里的工具（acts.js）：正面背过身时主手在左边，朝向跟着镜像
+  const act = L.M.act;
+  if (act?.tool && (L.side ? k > 0 : (dir === 'up' ? -k : k) > 0)) {
+    const a = pick(L.side ? act.ang : act.fang, L.M.f) || 0;
+    drawTool(g, act.tool, { h, o: armPoints(L, -k, dir)[2], a: L.side || k > 0 ? a : Math.PI - a, f: L.M.f, L });
+  }
 }
 
 // ---------------------------------------------------------------- 头与脸
@@ -724,20 +716,24 @@ export function drawCharacter(g, S, dir, pose = 'stand', i = 0) {
   g.restore();
 }
 
+/** 生活 / 技能动作的帧四周留白（举过头顶的斧头、伸出去的鱼竿）：px 左右、py 上方；画的时候按 py 对齐脚底与名牌 */
+const PAD_X = 4, PAD_Y = 5;
 function frameCanvas(S, dir, pose, i, res = RES) {
-  const c = makeCanvas(SPR_W * res, SPR_H * res);
+  const [px, py] = ACTS[pose] ? [PAD_X, PAD_Y] : [0, 0];
+  const c = makeCanvas((SPR_W + px * 2) * res, (SPR_H + py) * res);
   const g = c.getContext('2d');
   g.scale(res, res);
+  g.translate(px, py);
   drawCharacter(g, S, dir, pose, i);
   outline(c, res * 0.22);
-  c.lw = SPR_W; c.lh = SPR_H;
+  c.lw = SPR_W + px * 2; c.lh = SPR_H + py; c.py = py;
   return c;
 }
 function mirror(src) {
   const c = makeCanvas(src.width, src.height);
   const g = c.getContext('2d');
   g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
-  c.lw = src.lw; c.lh = src.lh;
+  c.lw = src.lw; c.lh = src.lh; c.py = src.py;
   return c;
 }
 

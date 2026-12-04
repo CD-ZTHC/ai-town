@@ -75,3 +75,45 @@ export const TREE_SPECIES = {
     { crown: 'tiers', leaf: '#3a7356', trunk: '#62442e', size: 1.1 },
   ],
 };
+
+/**
+ * 生活技能 / 能力 / 工作地点 → 动作（姿势名，见 acts.js；测试保证世界里每一个都有对应）：
+ *   life：生活技能 id，采集点 / 工作台的 def 可以单独指定（比如苎麻地用镰刀）；eat 是吃喝
+ *   ability：世界能力 id（居民用过之后几秒内摆这个姿势）
+ *   place：居民在这个地点「干活 / 做事」时的样子
+ */
+export const ACTION_POSES = {
+  life: {
+    forage: 'gather', lumber: 'chop', fishing: 'fish', cooking: 'stir', weaving: 'weave', carpentry: 'saw',
+    herb_patch: 'gather', flower_bed: 'gather', ramie_field: 'sickle', deadwood: 'chop', fishing_spot: 'fish',
+    stove: 'stir', loom: 'weave', bench: 'saw', eat: 'drink',
+  },
+  ability: {
+    firefly_shot: 'throw', bell_ring: 'ring', warm_tea: 'drink', firefly_ward: 'raise', warm_coffee: 'offer', checkup: 'mortar',
+    moon_song: 'play', craft_lantern: 'sew', old_tale: 'talk', pick_melon: 'gather', gather_dew: 'gather', share_dew: 'offer',
+    pick_moonstone: 'gather', star_wish: 'pray', craft_moon_lantern: 'sew', release_moon_lantern: 'raise',
+    // 晨曦远征
+    dawn_slash: 'slash', whirl_blade: 'slash', rising_dawn: 'raise', mend_light: 'cast', holy_ward: 'guard', radiant: 'cast', shield_bash: 'guard',
+    iron_stance: 'guard', ember_cone: 'cast', frost_bind: 'cast', meteor: 'raise', wander_bolt: 'throw', sweep: 'slash', guard_up: 'guard',
+    wolf_bite: 'slash', wolf_howl: 'raise', spore_puff: 'cast', vine_lash: 'slash', root_storm: 'cast', golem_quake: 'chop', lava_spit: 'throw',
+    sting: 'slash', sandstorm: 'cast', night_cleave: 'slash', eclipse: 'raise',
+    // 小红帽
+    axe_chop: 'chop', wolf_whistle: 'talk', red_hood: 'guard', pick_flowers: 'gather', bake_cake: 'stir', old_story: 'talk',
+    // 守夜人
+    cinnabar_flick: 'throw', lamp_sweep: 'raise', steady_breath: 'pray', look_back: 'guard', shadow_bind: 'cast', shadow_sense: 'pray', dial: 'read',
+    cast_box: 'throw', seek_kin: 'read', answer_call: 'talk', name_pusher: 'read', record_name: 'read', lead_home: 'offer', river_rite: 'pray',
+    burn_offering: 'offer', first_aid: 'mortar',
+    // 盘古
+    axe_cleave: 'chop', primal_roar: 'raise', deep_breath: 'pray', qing_qi_bolt: 'cast', chaos_wave: 'cast', chaos_bind: 'cast', kaitian: 'chop', hold_sky: 'raise',
+  },
+  place: {
+    cafe: 'stir', library: 'read', tavern: 'pour', clinic: 'mortar', workshop: 'craft', square: 'talk', market: 'offer',
+    park: 'sew', farm: 'hoe', pier: 'fish', moon_gate: 'raise', moon_plaza: 'talk', moon_garden: 'gather', moon_lookout: 'pray',
+    church: 'pray', east_gate: 'guard', inn: 'pour', mushroom_glade: 'gather', smithy: 'craft',
+    bakery: 'stir', flower_meadow: 'gather', forest_path: 'chop', grandma_garden: 'hoe', village_square: 'talk',
+    archive: 'read', earth_shrine: 'pray', hospital: 'mortar', school: 'read', store: 'offer', tea_house: 'pour', watch_office: 'read',
+    murk_field: 'chop',
+  },
+};
+/** 查一个动作的姿势；没登记的生活技能按种类兜底（采集类蹲下摘，制作类敲打） */
+export function actionPose(group, id, fallback = null) { return ACTION_POSES[group]?.[id] || fallback; }

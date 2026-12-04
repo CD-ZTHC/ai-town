@@ -16,6 +16,9 @@ const A: any = await import('../public/js/art/character.js');
 const M = await import('../public/js/art/monster.js');
 const Pr = await import('../public/js/art/props.js');
 const { MONSTER_PLANS: SERVER_PLANS } = await import('../server/kernel/adventure-spec.ts');
+const { ACTION_POSES, actionPose }: any = await import('../public/js/art/catalog.js');
+const { ACTS, TOOL_KINDS }: any = await import('../public/js/art/acts.js');
+const fs = await import('node:fs');
 
 test('动作：走路 / 跑步 6 帧，坐、采集、制作各有帧；走路两条腿交替，坐和采集把上身放低，跑步前倾、起伏更大', () => {
   assert.equal(A.POSES.walk, 6);
@@ -31,7 +34,7 @@ test('动作：走路 / 跑步 6 帧，坐、采集、制作各有帧；走路�
   assert.ok(run[0].lean > walk[0].lean && run[0].amp > walk[0].amp);
   assert.ok(Math.max(...run.map((m: any) => m.bob)) - Math.min(...run.map((m: any) => m.bob)) > Math.max(...bobs) - Math.min(...bobs));
   assert.ok(A.motion('sit').bob > 4 && A.motion('gather', 0).bob > 4, '坐 / 蹲下时上身下沉');
-  assert.equal(A.motion('craft', 0).i, 0); assert.equal(A.motion('craft', 3).i, 1);
+  assert.equal(A.motion('craft', 0).f, 0); assert.equal(A.motion('craft', 3).f, 1);
   assert.equal(A.motion('stand').bob, 0);
   // 正面 / 背面不前倾
   assert.equal(A.motion('run', 1, 'down').lean, 0);
@@ -90,4 +93,42 @@ test('道具目录：每种道具画一次就缓存（同参数同一张图）�
     assert.ok(a.box[2] > a.box[0] && a.box[3] > a.box[1]);
   }
   assert.notEqual(Pr.lamp(true), Pr.lamp(false), '夜里换亮灯');
+});
+
+// 加了新的生活技能 / 能力 / 工作地点却忘了配动作，这里会失败：去 catalog.js 的 ACTION_POSES 登记（需要新姿势就在 acts.js 加一行）
+const worlds = fs.readdirSync('worlds').filter((d) => fs.existsSync(`worlds/${d}/world.json`));
+const json = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
+const pose = (p: string | null, what: string) => { assert.ok(p && p in A.POSES, `${what} 没有对应的动作（${p}）`); return p; };
+
+test('生活系统：每个技能、采集点、工作台、吃喝都有动作，六种技能动作各不相同', () => {
+  for (const w of worlds.filter((d) => fs.existsSync(`worlds/${d}/life.json`))) {
+    const L = json(`worlds/${w}/life.json`);
+    const bySkill = Object.keys(L.skills).map((k) => pose(actionPose('life', k), `${w} 技能 ${k}`));
+    assert.equal(new Set(bySkill).size, bySkill.length, `${w} 每种技能一个样子`);
+    for (const [k, d] of Object.entries<any>(L.nodes)) pose(actionPose('life', k) || actionPose('life', d.skill), `${w} 采集点 ${k}`);
+    for (const [k, d] of Object.entries<any>(L.stations)) pose(actionPose('life', k) || actionPose('life', d.skill), `${w} 工作台 ${k}`);
+  }
+  pose(actionPose('life', 'eat'), '吃喝');
+});
+
+test('每个世界的能力、每位居民干活的地点都有动作；登记的动作都存在', () => {
+  for (const w of worlds) {
+    const W = json(`worlds/${w}/world.json`);
+    for (const ab of W.abilities || []) pose(actionPose('ability', ab.id), `${w} 能力 ${ab.id}`);
+    for (const p of (W.personas || []).filter((p: any) => p.work && p.kind !== 'creature')) pose(actionPose('place', p.work), `${w} ${p.id} 的工作地点 ${p.work}`);
+  }
+  for (const g of Object.values<any>(ACTION_POSES)) for (const [k, p] of Object.entries<any>(g)) pose(p, k);
+});
+
+test('每个动作每个方向每一帧都画得出来（两只手都有位置表，工具有画法）', () => {
+  for (const [k, a] of Object.entries<any>(ACTS)) {
+    assert.ok(a.S.length && a.F.length, k);
+    if (a.tool) assert.ok(TOOL_KINDS.includes(a.tool), `${k} 的工具 ${a.tool}`);
+  }
+  const spr = A.buildCharacter({ skin: '#f7d5bd', hair: '#5a3a22', hairStyle: 'bun', shirt: '#3f6f8f', pants: '#4a4a5a', acc: [], outfit: 'robe' }, 'acts');
+  A.artBudget(1e9);
+  const before = spr.built;
+  let n = 0;
+  for (const [p, f] of Object.entries<number>(A.POSES)) for (const d of ['down', 'up', 'right', 'left']) for (let i = 0; i < f; i++) { spr.frame(p, d, i); n++; }
+  assert.equal(spr.built - before, n - 4, '每一帧都单独生成（站姿已经有了）');
 });
