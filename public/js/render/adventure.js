@@ -2,7 +2,7 @@
 // 升级光柱、掉落弧线、经验飘字、休整时的回血粒子、倒下消散、危险暗角，以及洞窟 / 城堡 / 火山等地貌的氛围。
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。数据来自快照的 adv 字段与 adv 事件。
 import { TS, SCALE, roundRect } from './util.js';
-import { buildMonster, MON_W, MON_H, MONSTER_PLANS } from '../monsters.js';
+import { buildMonster, MON_W, MON_H } from '../art/monster.js';
 
 const FONT = '"PingFang SC","Microsoft YaHei",sans-serif';
 const AURA = { fire: ['255,120,40', '255,210,90'], frost: ['150,210,255', '235,250,255'], smoke: ['110,100,92', '170,160,150'], shadow: ['80,30,140', '150,100,235'], holy: ['255,236,160', '255,255,230'] };
@@ -435,4 +435,3 @@ export class AdventureLayer {
   }
 }
 
-export { MONSTER_PLANS };

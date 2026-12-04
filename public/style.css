@@ -464,7 +464,7 @@ button.mini.adm { background: rgba(255, 184, 107, 0.2); color: var(--accent); }
 .passerby .pb-chat .me { color: var(--muted); }
 .beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .beast { display: flex; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(110, 80, 220, 0.12); font-size: 12px; }
-.beast img { width: 60px; height: 81px; image-rendering: pixelated; }
+.beast img { width: 64px; height: 64px; }
 .beast small { display: block; color: var(--muted); }
 .beast p { margin: 4px 0; }
 .beast .weak { color: var(--accent); }

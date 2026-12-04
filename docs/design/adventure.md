@@ -592,7 +592,7 @@ A1～A6 全部实施。测试 442 个全过（新增 `test/adventure.test.ts` 21
 | 世界操作 `addMonster`、`addStage`；去掉区域数量上限 | `server/kernel/ops.ts`、`server/worlds/pack.ts`、`server/worlds/review.ts` |
 | 创世的「冒险」一步、创世表单的开关 | `server/genesis/adventure.ts`、`server/genesis/pipeline.ts`、`public/js/site/genesis.js` |
 | 区域地图接口 `GET /api/region?id=`、SSE 事件 `adv` | `server/http/world-api.ts`、`server/worlds/host.ts` |
-| 怪物精灵生成器（10 种体型 × 3 方向 × 4 帧，花纹、描边） | `public/js/monsters.js` |
+| 怪物精灵生成器（13 种体型 × 3 方向 × 4 帧，种子小部件、花纹、赛璐璐描线） | `public/js/art/monster.js` |
 | 画面：像素怪物、光环、消散、武器与出招姿势、敌我光圈、目标线、回复点、升级光柱、掉落弧线、回血粒子、地貌氛围、危险暗角 | `public/js/render/adventure.js` |
 | 界面：冒险者面板、预告滚动条、区域标题卡、卡片、字幕、世界全图与道路点亮、战斗音乐 | `public/js/adventure.js`、`public/adventure.css` |
 | 导演镜头的战斗 / 篝火 / 行军候选、Boss 战锁定镜头 | `public/js/immerse.js` |
