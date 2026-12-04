@@ -149,7 +149,15 @@ function legPoints(L, k, dir) {
 
 /** 正面坐 / 蹲：朝镜头的膝盖（盖在下摆上面，一看就是坐着） */
 function drawKnees(g, S, L, dir) {
-  if (['robe', 'dress'].includes(S.outfit) || S.acc.has('qipao')) return;
+  if (['robe', 'dress'].includes(S.outfit) || S.acc.has('qipao')) {
+    // 长裙 / 长袍：膝盖把布料顶起两个圆包，中间一道深褶，下摆一圈镶边
+    const col = S.shirt, R = celRamp(col);
+    const kn = [-1, 1].map((k) => legPoints(L, k, dir)[2]);
+    for (const p of kn) cel(g, ell(p[0], p[1] - 0.15, L.lw + 0.45, L.lw * 0.95), col, { sh: 0.4, hi: 0.22 });
+    g.strokeStyle = R.deep; g.lineWidth = 0.22; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(L.cx, kn[0][1] - 1.2); g.quadraticCurveTo(L.cx + 0.1, kn[0][1] + 0.4, L.cx, hemY(L, 'calf') - 0.1); g.stroke();
+    return;
+  }
   for (const k of [-1, 1]) { const kn = legPoints(L, k, dir)[2]; cel(g, ell(kn[0], kn[1] - 0.2, L.lw + 0.1, L.lw * 0.85), S.pants, { sh: 0.3, hi: 0.12 }); }
 }
 
@@ -184,6 +192,8 @@ function drawLegs(g, S, L, dir) {
 function hemY(L, hem) {
   // 正面坐着：短下摆搭在大腿上，膝盖露出来
   if ((L.M?.kind === 'sit' || L.M?.kind === 'squat') && !L.side && (hem === 'hip' || hem === 'thigh')) return L.crotch + 0.9;
+  // 正面坐 / 蹲的长裙、长袍：布料搭在膝盖上、垂到膝下一点，小腿和鞋露出来（不然看着像站着矮了一截）
+  if ((L.M?.kind === 'sit' || L.M?.kind === 'squat') && !L.side) return L.knee + (L.M.kind === 'sit' ? 1.5 : 1.1);
   return hem === 'hip' ? L.hip + 1.0 : hem === 'thigh' ? L.crotch + 2.6 : hem === 'knee' ? L.knee : hem === 'calf' ? L.knee + 3.4 : L.ankle - 0.5;
 }
 function shapeOf(S) {
@@ -361,25 +371,37 @@ function drawArm(g, S, L, k, dir) {
   const W = [0.86, 0.66, 0.5].map((w) => w * Math.sqrt(L.wide));
   const far = L.side && k < 0;
   const skin = far ? tone(S.skin, -0.08) : S.skin;
-  skinCel(g, S, limbPath(P, W), { sh: 0.3 });
-  // 手
-  const h = P[2], h0 = P[1];
-  const hx = h[0] + (h[0] - h0[0]) * 0.12, hy = h[1] + (h[1] - h0[1]) * 0.12;
-  cel(g, ell(hx, hy, 0.48, 0.58), skin, { sh: 0.18, shadow: skinRamp(S).shadow, lineColor: skinRamp(S).line, line: 0.12 });
   const shirt = shape.vest ? mixHex(S.trim, '#fbf3e4', 0.65) : S.shirt;
   const col = far ? tone(shirt, -0.1) : shirt;
   const T = celRamp(S.trim);
   const sl = shape.sleeve;
-  if (sl === 'long' || sl === 'wide') {
-    const wW = sl === 'wide' ? [0.98, 0.92, 1.12] : [0.95, 0.76, 0.64];
-    const end = lerp2(h0, h, sl === 'wide' ? 0.97 : 0.92);
-    cel(g, limbPath([P[0], P[1], end], wW), col, { sh: 0.35, hi: 0.12 });
+  const h = P[2], h0 = P[1];
+  const sleeved = sl === 'long' || sl === 'wide';
+  const wW = sl === 'wide' ? [0.98, 0.92, 1.12] : [0.95, 0.76, 0.64];
+  const end = lerp2(h0, h, sl === 'wide' ? 0.9 : 0.84);
+  // 正面干活时手臂横在同色的衣服前面：先在衣服上投一道手臂的影子（只落在衣服里），袖子再用更深的线描边——手臂和身体分得开
+  const front = !L.side && dir !== 'up';
+  if (front && L.M.act) {
+    const tp = torsoPath(L, hemY(L, shape.hem), shape.flare);
+    clipped(g, () => { g.beginPath(); tp(g); }, () => {
+      g.save(); g.translate(0.35 * k, 0.45); g.beginPath(); (sleeved ? limbPath([P[0], P[1], end], wW) : limbPath(P, W))(g); g.fillStyle = rgba(celRamp(shirt).deep, 0.45); g.fill(); g.restore();
+    });
+  }
+  skinCel(g, S, limbPath(P, W), { sh: 0.3 });
+  const hx = h[0] + (h[0] - h0[0]) * 0.12, hy = h[1] + (h[1] - h0[1]) * 0.12;
+  const hand = () => cel(g, ell(hx, hy, 0.56, 0.64), skin, { sh: 0.18, shadow: skinRamp(S).shadow, lineColor: skinRamp(S).line, line: 0.14 });
+  if (sleeved) {
+    cel(g, limbPath([P[0], P[1], end], wW), col, { sh: 0.35, hi: 0.12, ...(front && L.M.act ? { line: 0.2, lineColor: celRamp(shirt).line } : {}) });
+    // 袖口：镶边色的一圈（比衣服深 / 浅，手腕一眼就找得到）
     const fx = h[0] - h0[0], fy = h[1] - h0[1], fd = Math.hypot(fx, fy) || 1, nx = -fy / fd, ny = fx / fd;
-    g.strokeStyle = T.base; g.lineWidth = 0.32; g.beginPath(); g.moveTo(end[0] - nx * wW[2] - fx / fd * 0.2, end[1] - ny * wW[2] - fy / fd * 0.2); g.lineTo(end[0] + nx * wW[2] - fx / fd * 0.2, end[1] + ny * wW[2] - fy / fd * 0.2); g.stroke();
+    g.strokeStyle = T.base; g.lineWidth = 0.42; g.beginPath(); g.moveTo(end[0] - nx * wW[2], end[1] - ny * wW[2]); g.lineTo(end[0] + nx * wW[2], end[1] + ny * wW[2]); g.stroke();
+    hand(); // 手画在袖口外面，不被袖子盖住
   } else if (sl === 'puff') {
+    hand();
     cel(g, ell(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18), col, { sh: 0.35, hi: 0.15 });
     g.strokeStyle = T.base; g.lineWidth = 0.28; g.beginPath(); g.ellipse(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18, 0, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
   } else {
+    hand();
     const mid = lerp2(P[0], P[1], 0.62);
     cel(g, limbPath([P[0], mid], [0.98, 0.8]), col, { sh: 0.3, hi: 0.12 });
   }
