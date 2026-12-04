@@ -16,6 +16,19 @@ body.life-world .play-near { top: 106px; }
 .lh-job { padding: 2px 8px; border-radius: 999px; background: rgba(242, 180, 109, 0.16); color: var(--accent); font-size: 12px; }
 
 /* 采集 / 工作台的动作按钮：一张小纸签 */
+.life-guide { position: absolute; left: var(--gap); top: 104px; max-width: min(320px, calc(100vw - 2 * var(--gap))); padding: 8px 12px 9px; border-radius: 6px; background: var(--paper); color: var(--paper-ink); border-left: 3px solid var(--seal); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); font-size: 13px; line-height: 1.45; animation: dlgin 0.2s var(--ease); }
+.life-guide .lg-h { display: flex; align-items: center; gap: 8px; font: 600 12px var(--serif); color: var(--seal); letter-spacing: 0.12em; }
+.life-guide .lg-h button { margin-left: auto; padding: 0 6px; background: none; color: var(--paper-muted); font-size: 12px; letter-spacing: 0; }
+.life-guide .lg-steps { display: flex; gap: 3px; }
+.life-guide .lg-steps i { width: 14px; height: 3px; border-radius: 2px; background: rgba(90, 64, 36, 0.18); }
+.life-guide .lg-steps i.on { background: var(--seal); }
+.life-guide p { margin: 3px 0 0; }
+.life-guide small { display: block; color: var(--paper-muted); font-size: 12px; }
+.life-guide.done { border-left-color: #6a8f5a; }
+.life-guide.flash { animation: seal 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+body[data-mode='play']:has(#dialog:not([hidden])) .life-guide { opacity: 0.35; pointer-events: none; }
+.dp-up h4 { margin: 8px 0 2px; font: 600 12px var(--serif); color: var(--paper-muted); letter-spacing: 0.1em; }
+.dp-up .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.25); vertical-align: -2px; margin-right: 6px; background: var(--c); }
 .life-act { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 18px 8px 12px; border-radius: 8px; background: var(--paper); color: var(--paper-ink); border: 1px solid rgba(90, 64, 36, 0.35); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), inset 0 0 0 4px rgba(255, 252, 244, 0.35); overflow: hidden; min-width: 200px; text-align: left; animation: dlgin 0.2s var(--ease); }
 .life-act b { grid-row: 1 / 3; font-size: 26px; font-weight: normal; }
 .life-act span { font: 600 15px/1.3 var(--serif); letter-spacing: 0.05em; }
