@@ -6,6 +6,7 @@
 #   DEPLOY_MODE  systemd / nohup / auto（默认 auto：线上启用了 ai-town.service 就用 systemd）
 #   DEPLOY_DIR   默认 systemd 模式 /opt/ai-town，nohup 模式 /root/ai-town
 #   DEPLOY_PORT  健康检查端口，默认读线上 .env 的 PORT
+#   DEPLOY_UNITS systemd 模式下是否同步 deploy/ 里的 unit（ai-town.service、ai-town-watchdog.*），默认 1；设成 0 跳过
 #
 # 流程（重构方案 P1 §5.1、§5.5）：
 #   本机：取出代码 → 装生产依赖（npm ci --omit=dev，依赖都是纯 JS，与平台无关）→ 语法检查 → 打包上传到 <目录>.new
@@ -46,7 +47,7 @@ ssh "$HOST" "rm -rf '$DIR.new' && mkdir -p '$DIR.new'"
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$BUILD" . | ssh "$HOST" "tar -xzf - -C '$DIR.new' && find '$DIR.new' -name '._*' -delete"
 
 # ---------- 线上切换 ----------
-ssh "$HOST" DIR="$DIR" REV="$REV" TS="$TS" MODE="$MODE" PORT_OVERRIDE="${DEPLOY_PORT:-}" 'bash -s' <<'REMOTE'
+ssh "$HOST" DIR="$DIR" REV="$REV" TS="$TS" MODE="$MODE" PORT_OVERRIDE="${DEPLOY_PORT:-}" UNITS="${DEPLOY_UNITS:-1}" 'bash -s' <<'REMOTE'
 set -euo pipefail
 NEW="$DIR.new"
 OLD="$DIR.old-$TS"
@@ -72,6 +73,46 @@ run_node --env-file=.env --input-type=module -e "import('./server/settings/index
 PORT=${PORT_OVERRIDE:-$(grep -E '^PORT=' .env | head -1 | sed -E 's/^PORT=([0-9]+).*/\1/')}
 PORT=${PORT:-3000}
 health() { timeout 40 bash -c "until curl -sf -o /dev/null --max-time 3 http://127.0.0.1:$PORT/healthz; do sleep 1; done"; }
+# systemd unit 同步：新版本 deploy/ 里的 unit 和线上不同就先备份（/etc/systemd/system/<名字>.bak-<时间>，不删）再替换；
+# 先用 systemd-analyze verify 检查，不通过就保留线上的 unit 继续部署。回滚时把备份放回去。
+UNIT_DIR=/etc/systemd/system
+UNIT_FILES="ai-town.service ai-town-watchdog.service ai-town-watchdog.timer"
+CHANGED_UNITS=""
+sync_units() {
+  [ "$MODE" = systemd ] && [ "$UNITS" = 1 ] || return 0
+  local f ok=1
+  for f in $UNIT_FILES; do [ -f "$DIR/deploy/$f" ] || return 0; done
+  if command -v systemd-analyze >/dev/null; then
+    for f in $UNIT_FILES; do
+      # 只看语法类错误（verify 也会抱怨本机缺的可执行文件、依赖的 unit，这些忽略）
+      if systemd-analyze verify "$DIR/deploy/$f" 2>&1 | grep -vE 'is not executable|No such file|Failed to (load|prepare)|Command .* is not' | grep -qiE 'error|invalid|unknown'; then
+        echo "⚠ deploy/$f 没通过 systemd-analyze verify，保留线上的 unit"; ok=0
+      fi
+    done
+  fi
+  [ "$ok" = 1 ] || return 0
+  for f in $UNIT_FILES; do
+    if ! cmp -s "$DIR/deploy/$f" "$UNIT_DIR/$f"; then
+      [ -f "$UNIT_DIR/$f" ] && cp -a "$UNIT_DIR/$f" "$UNIT_DIR/$f.bak-$TS"
+      install -m 644 -o root -g root "$DIR/deploy/$f" "$UNIT_DIR/$f"
+      CHANGED_UNITS="$CHANGED_UNITS $f"
+    fi
+  done
+  chmod 755 "$DIR/deploy/watchdog.sh" 2>/dev/null || true
+  if [ -n "$CHANGED_UNITS" ]; then echo "▶ 更新 systemd unit：$CHANGED_UNITS（旧文件留在 *.bak-$TS）"; systemctl daemon-reload; fi
+  # 计时器启动后 3 分钟才第一次探测，而且服务刚启动 2 分钟内不判
+  systemctl enable -q ai-town-watchdog.timer 2>/dev/null || true
+}
+restore_units() {
+  [ -n "$CHANGED_UNITS" ] || return 0
+  local f
+  for f in $CHANGED_UNITS; do
+    if [ -f "$UNIT_DIR/$f.bak-$TS" ]; then cp -a "$UNIT_DIR/$f.bak-$TS" "$UNIT_DIR/$f"; else systemctl disable -q --now "$f" 2>/dev/null || true; rm -f "$UNIT_DIR/$f"; fi
+  done
+  systemctl daemon-reload
+  echo "已恢复旧的 systemd unit"
+}
+
 if [ "$MODE" = systemd ]; then
   stop() { systemctl stop ai-town; }
   start() { systemctl start ai-town && health; }
@@ -115,14 +156,17 @@ chmod 755 "$NEW"
 mv "$DIR" "$OLD"
 mv "$NEW" "$DIR"
 
+sync_units
 echo "▶ 启动新版本"
 if start "$DIR"; then
   echo "✔ 已上线 ${REV}（端口 ${PORT}）"
+  [ "$MODE" = systemd ] && [ "$UNITS" = 1 ] && systemctl start ai-town-watchdog.timer 2>/dev/null || true
   ls -dt "$DIR".old-* 2>/dev/null | tail -n +4 | xargs -r rm -rf
 else
   echo "✖ 新版本没有正常响应，切回旧版本"
   if [ "$MODE" = systemd ]; then journalctl -u ai-town -n 30 --no-pager || true; else tail -30 "$DIR/server.log" || true; fi
   stop "$DIR"
+  restore_units
   # 存档从部署前的备份恢复（新版本可能已经把它们迁移成了新的目录结构）
   rm -rf "$DIR/data"
   tar -xzf "$BACKUP" -C "$OLD"

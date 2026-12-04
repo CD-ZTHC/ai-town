@@ -1,0 +1,11 @@
+# 每分钟探一次 ai-town 的 /healthz；tools/deploy.sh 会安装并启用它
+[Unit]
+Description=AI Town watchdog timer
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
