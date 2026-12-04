@@ -347,7 +347,7 @@ export class Objects {
       ctx.strokeStyle = `rgba(255,214,102,${0.6 + p * 0.4})`; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(cx, fy, 14 + p * 2, 5 + p, 0, 0, 7); ctx.stroke();
     }
-    // 像素精灵（和居民同一个生成器）：按形象缓存，行走时换帧；被打倒时半透明闪烁
+    // 人物精灵（和居民同一个生成器）：按形象缓存，行走时换帧；被打倒时半透明闪烁
     const look = v.look || { skin: '#f7d5bd', hair: '#5a3a22', hairStyle: 'short', shirt: v.color, pants: '#4a4a5a', acc: [] };
     const k = JSON.stringify(look);
     const cache = (this.avatarSprites ||= {});

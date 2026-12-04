@@ -1,4 +1,4 @@
-// 世界渲染器：程序化像素地形 + 建筑 + y 排序物体/角色 + 昼夜光照 + 天气与粒子
+// 世界渲染器：程序化地形（赛璐璐平涂） + 建筑 + y 排序物体/角色 + 昼夜光照 + 天气与粒子
 // 静态层、物体与角色、氛围、叠加层分别在 render/ 下，以 mixin 的形式挂到 Renderer 上（见文件末尾）。
 import { buildSprites, makePortrait, makeBust } from './sprites.js';
 import { TS, STATIC_OBJECTS, skyAt } from './render/util.js';
