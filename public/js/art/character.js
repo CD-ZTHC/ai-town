@@ -386,7 +386,7 @@ function drawArm(g, S, L, k, dir) {
   const act = L.M.act;
   if (act?.tool && (L.side ? k > 0 : (dir === 'up' ? -k : k) > 0)) {
     const a = pick(L.side ? act.ang : act.fang, L.M.f) || 0;
-    drawTool(g, act.tool, { h, o: armPoints(L, -k, dir)[2], a: L.side || k > 0 ? a : Math.PI - a, f: L.M.f, L });
+    drawTool(g, act.tool, { h, o: armPoints(L, -k, dir)[2], a, f: L.M.f, L, mirror: !L.side && k < 0 });
   }
 }
 
