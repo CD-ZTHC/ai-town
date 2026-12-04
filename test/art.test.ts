@@ -1,6 +1,7 @@
 // 程序化美术（docs/art-proc.md）：种子 → 部件 → 配色 的纯函数部分；画布部分由 browser-check 截图检查
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 const { rng, hashStr } = await import('../public/js/art/rng.js');
 const { ramp, tone, rgbToHsl, hexToRgb } = await import('../public/js/art/color.js');
@@ -109,4 +110,18 @@ test('动画风人物：约 6.2 头身；裙装 / 长发是美少女身材，留
   assert.equal(tall.shw, girl.shw);
   assert.ok(tall.foot - tall.top > girl.foot - girl.top, '高挑腿更长');
   assert.equal(short.shw, girl.shw); // 娇小用同一套宽度，绘制时整体缩小
+});
+
+test('染坊的镶边色：resolveLook 用 look.trim，其他部件不受影响（同一个人还是同一张脸）', async () => {
+  const { resolveLook } = await import('../public/js/art/character.js');
+  const look = { skin: '#f7d5bd', hair: '#8a5a2b', hairStyle: 'ponytail', shirt: '#c94f3d', pants: '#4a4a5a', acc: [] };
+  const a = resolveLook(look, 'v1'), b = resolveLook({ ...look, trim: '#3f6f8f' }, 'v1');
+  assert.equal(b.trim, '#3f6f8f');
+  for (const k of ['eyes', 'outfit', 'shoes', 'eyeColor', 'boots', 'ahoge', 'fringe']) assert.deepEqual((b as Record<string, unknown>)[k], (a as Record<string, unknown>)[k], k);
+  assert.equal(resolveLook({ ...look, trim: 'red;x' }, 'v1').trim, a.trim, '不是颜色就忽略');
+});
+
+test('游戏模式默认镜头拉近：桌面约 16 格宽、手机不小于 1.9 倍', () => {
+  const src = fs.readFileSync('public/js/play.js', 'utf8');
+  assert.match(src, /export const playZoom = \(w\) => Math\.max\(1\.9, Math\.min\(2\.8, w \/ \(16 \* TS\)\)\)/);
 });

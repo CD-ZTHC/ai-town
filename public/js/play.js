@@ -177,6 +177,9 @@ function drawPreview(cv, look, label) {
   cv._timer = setInterval(() => (cv.isConnected ? paint() : clearInterval(cv._timer)), 130);
 }
 
+/** 进入游戏模式时的默认镜头倍数（纯函数，测试用） */
+export const playZoom = (w) => Math.max(1.9, Math.min(2.8, w / (16 * TS)));
+
 export function enter() {
   Realtime.start();
   app.follow = null;
@@ -185,8 +188,8 @@ export function enter() {
   const v = me();
   if (v && (v.region || 'town') !== app.view) app.setView(v.region || 'town', { center: false });
   if (v) { app.cam.x = v.x * TS + TS / 2; app.cam.y = v.y * TS + TS / 2; }
-  // 游戏模式的镜头贴近人物：桌面约 20 格宽，手机不小于 1.5 倍
-  app.cam.zoom = Math.max(1.5, Math.min(2.2, innerWidth / (20 * TS)));
+  // 游戏模式的镜头贴近人物：桌面约 16 格宽（看得清脸），手机不小于 1.9 倍；之后仍可滚轮 / 双指 / +- 缩放
+  app.cam.zoom = playZoom(innerWidth);
   $('#joystick').hidden = !touch();
   // 生活系统（docs/design/mmo-life.md）：取数据包与自己的档案，第一次来放开场白
   if (Life.enabled()) Life.load(true).then(() => Life.intro()).catch(() => {});

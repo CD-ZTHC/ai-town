@@ -210,7 +210,8 @@ export async function graphModal() {
 export function helpModal() {
   const adm = app.perms.admin;
   const k = (x) => x.split(' ').map((y) => (y === '/' ? '/' : `<kbd>${y}</kbd>`)).join(' ');
-  const rows = [
+  const life = Boolean(app.life), who = app.life?.player || '渡客';
+  let rows = [
     ['WASD / 方向键', '平移镜头', '—', '走路'],
     ['拖拽 / 滚轮', '平移 / 缩放', '—', '平移 / 缩放'],
     ['点击', '查看居民', '显示控制条', '走过去 / 和居民聊天'],
@@ -222,17 +223,21 @@ export function helpModal() {
     ['Ctrl+K', '搜索与跳转', '—', '搜索与跳转'],
     ['Esc', '关闭面板', '退出沉浸', '结束对话 / 退出游戏'],
   ];
+  // 生活世界：没有沉浸模式，游戏模式叫「冒险」，E 也用来采集 / 打开工作台
+  if (life) rows = rows.filter((r) => r[0] !== 'I / G').map((r) => (r[0] === 'E' ? ['E', '—', '—', '和最近的人说话 / 采集 / 打开工作台'] : r)).map(([a, b, , d]) => [a, b, d]);
   openModal(`<h2>${esc(voice().emoji)} 欢迎来到${esc(voice().name)}</h2>
   <div class="sub">${esc(voice().ui?.welcome || '')}</div>
   <div class="help-modes">
-    <button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程、记忆、关系与日记；发布事件、改变天气、翻阅日报。</small></button>
+    ${life ? `<button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程与日记，翻阅日报。</small></button>
+    ${app.perms.canTry ? `<button data-go="play"><b>⚔️ 冒险模式</b><small>以${esc(who)}的身份上岸：采集、制作、打工、送礼，把技能一段段练上去。</small></button>` : ''}` : `<button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程、记忆、关系与日记；发布事件、改变天气、翻阅日报。</small></button>
     <button data-go="immerse"><b>🎬 沉浸模式</b><small>隐藏界面，镜头自动去有故事的地方，对白变成字幕。适合挂着慢慢看。</small></button>
-    ${app.perms.canTry ? '<button data-go="play"><b>🎮 游戏模式</b><small>以旅人的身份走进小镇，走到居民身边和 TA 聊天——TA 会记住你。</small></button>' : ''}
+    ${app.perms.canTry ? '<button data-go="play"><b>🎮 游戏模式</b><small>以旅人的身份走进小镇，走到居民身边和 TA 聊天——TA 会记住你。</small></button>' : ''}`}
   </div>
-  <table class="keys"><thead><tr><th></th><th>🔭 观察</th><th>🎬 沉浸</th><th>🎮 游戏</th></tr></thead>
+  <table class="keys"><thead><tr><th></th><th>🔭 观察</th>${life ? '' : '<th>🎬 沉浸</th>'}<th>${life ? '⚔️ 冒险' : '🎮 游戏'}</th></tr></thead>
   <tbody>${rows.map(([key, ...c]) => `<tr><td>${k(key)}</td>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>
   ${adm ? '<div class="sub" style="margin-top:8px">管理员：<kbd>1-4</kbd> 调速。</div>' : ''}
-  ${app.perms.publicMode && !adm ? `<div class="sub" style="margin-top:10px">${app.perms.user ? `🌿 你以「${esc(app.perms.user.nickname)}」的身份参观：可以现身、搭话、发布事件和改变天气（有频率限制，内容会经过审核）；时间流速由管理员掌管。` : '👀 你正以游客身份观看。<b>登录后</b>就可以现身、和居民聊天、化作心声、发布事件和投票——居民会记住你是谁。'}</div>` : ''}
+  ${app.perms.publicMode && !adm && life ? `<div class="sub" style="margin-top:10px">${app.perms.user ? `🌿 你以「${esc(app.perms.user.nickname)}」的身份上岸：采集、制作、打工都不消耗 AI 额度，居民的日常照常由 AI 驱动。` : `👀 你正以游客身份观看。<b>登录后</b>就能以${esc(who)}的身份上岸，采集、制作、打工，和镇上的人打交道。`}</div>` : ''}
+  ${app.perms.publicMode && !adm && !life ? `<div class="sub" style="margin-top:10px">${app.perms.user ? `🌿 你以「${esc(app.perms.user.nickname)}」的身份参观：可以现身、搭话、发布事件和改变天气（有频率限制，内容会经过审核）；时间流速由管理员掌管。` : '👀 你正以游客身份观看。<b>登录后</b>就可以现身、和居民聊天、化作心声、发布事件和投票——居民会记住你是谁。'}</div>` : ''}
   <div class="row" style="justify-content:flex-end"><button class="primary" id="help-ok">开始 ✨</button></div>`, 'help');
   $('#help-ok').onclick = closeModal;
   $$('.help-modes [data-go]').forEach((b) => b.addEventListener('click', () => { closeModal(); app.setMode(b.dataset.go); }));

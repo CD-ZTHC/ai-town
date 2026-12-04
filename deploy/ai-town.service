@@ -9,6 +9,9 @@
 Description=AI Town
 After=network-online.target
 Wants=network-online.target
+# 10 分钟里连续拉起超过 10 次就停手（坏版本不会无限重启刷日志）；systemctl reset-failed ai-town 后可以再启动
+StartLimitIntervalSec=600
+StartLimitBurst=10
 
 [Service]
 Type=simple
@@ -26,8 +29,10 @@ ExecStart=/opt/bun/bin/bun server/main.ts
 # SIGTERM 时各个世界会先存档；给足时间
 KillSignal=SIGTERM
 TimeoutStopSec=40
-Restart=on-failure
+# 任何原因退出（包括退出码 0、被信号杀掉）都拉起来；手动 systemctl stop 不会触发。
+Restart=always
 RestartSec=5
+# 进程还在、却不响应（卡死）的情况由 ai-town-watchdog.timer 处理：每分钟探一次 /healthz，连续失败就重启（见 deploy/watchdog.sh）
 MemoryHigh=600M
 MemoryMax=768M
 MemorySwapMax=256M

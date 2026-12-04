@@ -33,11 +33,21 @@ export const LifeSchema = z.object({
     jobs: z.array(z.object({ id: ID, title: z.string().max(24), need: counts, hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]), reward: z.object({ coin: z.number().int().min(0), skill: ID.optional(), exp: z.number().min(0).max(100).optional() }) })).max(8).default([]),
   })),
   favor: z.array(z.object({ min: z.number(), name })).min(2),
+  /** 工具升级（铜钱的去处之一）：技能 → 卖工具的居民与各级工具；boost 加在采集 / 制作判定的段位上（不加熟练度） */
+  tools: z.record(ID, z.object({
+    npc: ID,
+    levels: z.array(z.object({ name, emoji: z.string().max(8), cost: z.number().int().min(1).max(100000), rank: z.number().int().min(0).max(19), boost: z.number().int().min(1).max(5) })).min(1).max(5),
+  })).default({}),
+  /** 染坊（铜钱的去处之二）：给衣服的镶边换色，颜色写进化身外观（look.trim），只能在这里买 */
+  dyes: z.object({ npc: ID, list: z.array(z.object({ id: ID, name, color: z.string().regex(/^#[0-9a-f]{6}$/i), cost: z.number().int().min(1).max(100000) })).max(16) }).optional(),
+  /** 新渡客引导：按顺序完成（采集 / 制作 / 卖出某样东西），随时可以跳过 */
+  guide: z.array(z.object({ id: ID, text: z.string().max(60), hint: z.string().max(40).optional(), on: z.enum(['gather', 'craft', 'sell']), item: ID, n: z.number().int().min(1).max(20).default(1) })).max(8).default([]),
 });
 export type LifeSpec = z.infer<typeof LifeSchema>;
 export type NodeDef = LifeSpec['nodes'][string];
 export type Recipe = LifeSpec['recipes'][number];
 export type JobDef = LifeSpec['npcs'][string]['jobs'][number];
+export type ToolLine = LifeSpec['tools'][string];
 
 /** 交叉引用：技能、物品、工作台都要存在 */
 export function checkLife(s: LifeSpec): string[] {
@@ -52,6 +62,10 @@ export function checkLife(s: LifeSpec): string[] {
     for (const j of n.jobs) { Object.keys(j.need).forEach((i) => item(i, `打工 ${j.id}`)); if (j.reward.skill) skill(j.reward.skill, `打工 ${j.id}`); }
   }
   Object.keys(s.start.items).forEach((i) => item(i, '初始行囊'));
+  const npc = (id: string, where: string) => { if (!s.npcs[id]) errs.push(`${where}：没有居民 ${id}`); };
+  for (const [sk, t] of Object.entries(s.tools)) { skill(sk, `工具 ${sk}`); npc(t.npc, `工具 ${sk}`); }
+  if (s.dyes) npc(s.dyes.npc, '染坊');
+  for (const g of s.guide) item(g.item, `引导 ${g.id}`);
   if (new Set(s.recipes.map((r) => r.id)).size !== s.recipes.length) errs.push('配方 id 重复');
   return errs;
 }

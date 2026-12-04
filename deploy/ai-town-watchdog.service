@@ -1,0 +1,8 @@
+# 卡死检测（见 deploy/watchdog.sh）：由 ai-town-watchdog.timer 触发，不要单独 enable
+[Unit]
+Description=AI Town watchdog (/healthz probe)
+After=ai-town.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ai-town/deploy/watchdog.sh

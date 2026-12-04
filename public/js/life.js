@@ -25,7 +25,7 @@ export const enabled = () => Boolean(app?.life);
 export const world = () => st.world;
 export const me = () => st.me;
 /** 换上服务器给的档案，并把本地回体力的节拍对齐到服务器（不然本地会比服务器早涨一点，发出注定失败的请求） */
-function setMe(m) { st.me = m; st.regenT = m && m.stamina < m.maxStamina ? now() - (5000 - (m.regenMs ?? 5000)) : 0; }
+function setMe(m) { st.me = m; renderGuide(); st.regenT = m && m.stamina < m.maxStamina ? now() - (5000 - (m.regenMs ?? 5000)) : 0; }
 
 export function init(a) {
   app = a;
@@ -42,6 +42,7 @@ export function init(a) {
   $('#life-panel')?.addEventListener('click', panelClick);
   $('#dlg-kw')?.addEventListener('click', kwClick);
   $('#dlg-pane')?.addEventListener('click', paneClick);
+  $('#life-guide')?.addEventListener('click', guideClick);
 }
 
 /** 进入游戏模式时取一次数据包与布局、自己的档案 */
@@ -165,6 +166,7 @@ function end() { st.busy = null; setAct(null); }
 /** 一次动作的结果：更新档案、飘字、升段提示 */
 function result(r) {
   if (r.me) setMe(r.me);
+  if (r.guided) guideDone();
   const v = app.snap?.avatars?.find((x) => x.id === app.perms.avatar);
   if (v) st.floats.push({ x: v.x, y: v.y, t0: now(), text: r.got ? `+${item(r.got.item).emoji}${item(r.got.item).name}${r.got.n > 1 ? `×${r.got.n}` : ''}` : r.msg?.replace(/^\S+\s/, '') || '', color: r.got ? tierColor(r.got.tier) : '#c0b6a6' });
   if (r.train?.up) rankUp(r.train);
@@ -203,7 +205,6 @@ function openPanel(k) {
   $$('#life-dock [data-life]').forEach((b) => b.classList.toggle('on', b.dataset.life === k));
   renderPanel();
 }
-export const panelOpen = () => Boolean(st.panel);
 export function closePanel() { if (!st.panel) return false; openPanel(null); return true; }
 function renderPanel() {
   const el = $('#life-panel');
@@ -221,10 +222,11 @@ function renderPanel() {
   } else if (st.panel === 'skills') {
     const rows = Object.entries(S.skills).map(([id, sk]) => {
       const s = m.skills[id] || { rank: 0, exp: 0 };
-      return `<li><b class="sk-e">${sk.emoji}</b><div><div class="sk-h"><span>${esc(sk.name)}</span><em>${esc(rankName(s.rank))}</em></div><div class="sk-bar"><i style="width:${Math.min(100, s.exp)}%"></i></div><small>${esc(sk.desc)}</small></div></li>`;
+      const lv = m.tools?.[id] || 0, tool = lv ? S.tools?.[id]?.levels[lv - 1] : null;
+      return `<li><b class="sk-e">${sk.emoji}</b><div><div class="sk-h"><span>${esc(sk.name)}${tool ? ` <small>${tool.emoji}${esc(tool.name)}</small>` : ''}</span><em>${esc(rankName(s.rank))}</em></div><div class="sk-bar"><i style="width:${Math.min(100, s.exp)}%"></i></div><small>${esc(sk.desc)}</small></div></li>`;
     }).join('');
     body = `<h3>📜 技能 <small>用得越多越熟练 · 满 100 升一段</small></h3><ul class="lp-skills">${rows}</ul>
-      <p class="lp-stats">${esc(S.stats.stamina.name)} ${m.maxStamina} · ${esc(S.stats.craft.name)} ${m.stats.craft} · ${esc(S.stats.eye.name)} ${m.stats.eye} · 采集 ${m.totals.gathered} · 制作 ${m.totals.crafted} · 打工 ${m.totals.jobs}</p>`;
+      <p class="lp-stats">${esc(S.stats.stamina.name)} ${m.maxStamina} · ${esc(S.stats.craft.name)} ${m.stats.craft} · ${esc(S.stats.eye.name)} ${m.stats.eye} · 采集 ${m.totals.gathered} · 制作 ${m.totals.crafted} · 打工 ${m.totals.jobs}</p>${S.guide?.length && (m.guide?.off || m.guide?.at >= S.guide.length) ? '<p class="lp-stats"><button class="mini" data-guide-restart="1">重新看新手引导</button></p>' : ''}`;
   } else if (st.panel === 'jobs') {
     const rows = st.board.map((j) => {
       const need = Object.entries(j.need).map(([id, n]) => `<span class="${count(id) >= n ? 'ok' : 'no'}">${item(id).emoji}${esc(item(id).name)} ${count(id)}/${n}</span>`).join('');
@@ -249,6 +251,7 @@ function renderPanel() {
 }
 async function panelClick(e) {
   if (e.target.closest('[data-close]')) return openPanel(null);
+  if (e.target.closest('[data-guide-restart]')) { try { const r = await app.api('/api/life/guide', { op: 'restart' }); setMe(r.me); renderPanel(); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const eat = e.target.closest('[data-eat]');
   if (eat) { try { const r = await app.api('/api/life/eat', { item: eat.dataset.eat, tier: Number(eat.dataset.tier) }); setMe(r.me); UI.toast(esc(r.msg), 1800); renderHud(); renderPanel(); if (!st.busy) { begin(null, 1200, actionPose('life', 'eat', 'drink')); setTimeout(end, 1200); } } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); } return; }
   const c = e.target.closest('[data-craft]');
@@ -330,8 +333,10 @@ function renderPane() {
   if (!p) return;
   let html = '';
   if (p.kind === 'shop') {
-    const tabs = `<div class="dp-tabs"><button data-tab="buy" class="${p.tab === 'buy' ? 'on' : ''}">买</button><button data-tab="sell" class="${p.tab === 'sell' ? 'on' : ''}">卖</button><span>🪙 ${st.me?.coin ?? 0}</span></div>`;
-    if (p.tab === 'buy') html = tabs + (p.shop.sells.length ? `<ul>${p.shop.sells.map((s) => `<li>${itemHTML(s.item)}<em>${s.price} 文</em><button class="mini" data-buy="${s.item}">买 1</button></li>`).join('')}</ul>` : '<p>TA 不卖东西。</p>');
+    const up = (p.shop.tools?.length || p.shop.dyes?.length) ? `<button data-tab="up" class="${p.tab === 'up' ? 'on' : ''}">${p.shop.dyes?.length ? '染坊' : '工具'}</button>` : '';
+    const tabs = `<div class="dp-tabs"><button data-tab="buy" class="${p.tab === 'buy' ? 'on' : ''}">买</button><button data-tab="sell" class="${p.tab === 'sell' ? 'on' : ''}">卖</button>${up}<span>🪙 ${st.me?.coin ?? 0}</span></div>`;
+    if (p.tab === 'up') html = tabs + upgradeHTML(p.shop);
+    else if (p.tab === 'buy') html = tabs + (p.shop.sells.length ? `<ul>${p.shop.sells.map((s) => `<li>${itemHTML(s.item)}<em>${s.price} 文</em><button class="mini" data-buy="${s.item}">买 1</button></li>`).join('')}</ul>` : '<p>TA 不卖东西。</p>');
     else {
       const rows = (st.me?.bag || []).filter((s) => p.shop.buys.some((b) => b.item === s.item)).map((s) => { const price = p.shop.buys.find((b) => b.item === s.item).prices[s.tier]; return `<li>${itemHTML(s.item, s.tier, s.n)}<em>${price} 文</em><button class="mini" data-sell="${s.item}" data-tier="${s.tier}" data-n="1">卖 1</button>${s.n > 1 ? `<button class="mini" data-sell="${s.item}" data-tier="${s.tier}" data-n="${s.n}">全卖</button>` : ''}</li>`; }).join('');
       html = tabs + (rows ? `<ul>${rows}</ul>` : `<p>TA 收：${p.shop.buys.map((b) => esc(item(b.item).name)).join('、') || '——'}。你的行囊里还没有。</p>`);
@@ -352,13 +357,15 @@ async function paneClick(e) {
   if (!id || !p) return;
   const tab = e.target.closest('[data-tab]');
   if (tab) { p.tab = tab.dataset.tab; return renderPane(); }
-  const b = e.target.closest('button[data-buy],button[data-sell],button[data-job],button[data-gift]');
+  const b = e.target.closest('button[data-buy],button[data-sell],button[data-job],button[data-gift],button[data-tool],button[data-dye]');
   if (!b || b.disabled) return;
   b.disabled = true;
   try {
     let r;
     if (b.dataset.buy) r = await app.api('/api/life/buy', { npc: id, item: b.dataset.buy, n: 1 });
     else if (b.dataset.sell) r = await app.api('/api/life/sell', { npc: id, item: b.dataset.sell, tier: Number(b.dataset.tier), n: Number(b.dataset.n) });
+    else if (b.dataset.tool) { r = await app.api('/api/life/tool', { npc: id, skill: b.dataset.tool }); p.shop.tools = (await app.api('/api/life/talk', { npc: id, kw: 'shop' })).shop.tools; }
+    else if (b.dataset.dye != null) r = await app.api('/api/life/dye', { npc: id, id: b.dataset.dye });
     else if (b.dataset.gift) { r = await app.api('/api/life/gift', { npc: id, item: b.dataset.gift, tier: Number(b.dataset.tier) }); pushLine(id, { from: 'npc', text: r.line.replace(/^[^：「]*[：]?/, ''), note: `好感 ${r.favor}` }); }
     else if (b.dataset.job) {
       r = await app.api('/api/life/job', { npc: id, op: b.dataset.job });
@@ -368,10 +375,59 @@ async function paneClick(e) {
       refreshMe();
     }
     if (r?.me) setMe(r.me);
+    if (r?.guided) guideDone();
     if (r?.msg && !b.dataset.job) UI.toast(esc(r.msg), 1600);
     renderPane(); renderHud(); renderPanel();
     app.redrawDialog?.();
   } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 2000); b.disabled = false; }
+}
+
+/** 交易面板的「工具 / 染坊」页：铜钱的去处 */
+function upgradeHTML(shop) {
+  const m = st.me, S = spec();
+  let html = '<div class="dp-up">';
+  if (shop.tools?.length) {
+    html += `<h4>换工具 · 判定时段位更高（熟练度照常）</h4><ul>${shop.tools.map((t) => {
+      const sk = S.skills[t.skill], rank = m?.skills[t.skill]?.rank || 0, ok = rank >= t.rank && (m?.coin || 0) >= t.cost;
+      return `<li><span class="li-item"><b>${t.emoji}</b>${esc(t.name)}<small>${esc(sk.name)} +${t.boost} 段${t.current ? ` · 现在：${esc(t.current)}` : ''}${rank < t.rank ? ` · 需要「${esc(rankName(t.rank))}」` : ''}</small></span><em>${t.cost} 文</em><button class="mini${ok ? ' go' : ''}" data-tool="${t.skill}" ${ok ? '' : 'disabled'}>换</button></li>`;
+    }).join('')}</ul>`;
+  }
+  if (shop.dyes?.length) {
+    html += `<h4>染镶边 · 领口、腰带、饰扣换色，大家都看得到</h4><ul>${shop.dyes.map((d) => {
+      const on = m?.dye === d.id, ok = !on && (m?.coin || 0) >= d.cost;
+      return `<li><span class="li-item"><i class="sw" style="--c:${d.color}"></i>${esc(d.name)}${on ? '<small>穿着</small>' : ''}</span><em>${d.cost} 文</em><button class="mini${ok ? ' go' : ''}" data-dye="${d.id}" ${ok ? '' : 'disabled'}>染</button></li>`;
+    }).join('')}</ul>${m?.dye ? '<p class="dp-hint"><button class="mini" data-dye="">洗回原色（免费）</button></p>' : ''}`;
+  }
+  return `${html}</div>`;
+}
+
+// ---------- 新渡客引导：采草药 → 做茶 → 卖掉（数据在 life.json 的 guide） ----------
+function renderGuide() {
+  const el = $('#life-guide');
+  if (!el) return;
+  const g = st.me?.guide, steps = spec()?.guide || [];
+  const show = Boolean(g && !g.off && steps.length && (g.at < steps.length || st.guideFin));
+  el.hidden = !show;
+  if (!show) return;
+  const dots = steps.map((_, i) => `<i class="${i < g.at || (i === g.at && st.guideFin) ? 'on' : ''}"></i>`).join('');
+  const step = steps[g.at];
+  const html = step
+    ? `<div class="lg-h">新手引导 <span class="lg-steps">${dots}</span><button data-guide="skip" title="以后不再提示">跳过</button></div><p>${esc(step.text)}${step.n > 1 ? `（${g.n}/${step.n}）` : ''}</p>${step.hint ? `<small>${esc(step.hint)}</small>` : ''}`
+    : `<div class="lg-h">新手引导 <span class="lg-steps">${dots}</span></div><p>上手了！接下来去「📋 招工」看看谁在找人，或者把技能练到五品，解锁更多配方。</p>`;
+  el.classList.toggle('done', !step);
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+function guideDone() {
+  const el = $('#life-guide');
+  const steps = spec()?.guide || [];
+  if (st.me?.guide?.at >= steps.length) { st.guideFin = true; clearTimeout(st.guideT); st.guideT = setTimeout(() => { st.guideFin = false; renderGuide(); }, 8000); }
+  renderGuide();
+  if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+async function guideClick(e) {
+  const b = e.target.closest('[data-guide]');
+  if (!b) return;
+  try { const r = await app.api('/api/life/guide', { op: b.dataset.guide }); setMe(r.me); UI.toast('好的，不再提示。随时可以在「📜 技能」里重新打开引导', 2200); } catch (err) { UI.toast(`⚠️ ${esc(err.message)}`, 1800); }
 }
 
 /** 游戏模式第一次进入时的开场白 */

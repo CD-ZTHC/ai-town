@@ -54,7 +54,6 @@ const SOUNDS = {
   heart: (c, o, t) => { tone(c, o, t, { freq: 62, to: 40, peak: 0.35, attack: 0.01, decay: 0.16 }); tone(c, o, t + 0.22, { freq: 58, to: 38, peak: 0.25, attack: 0.01, decay: 0.18 }); },
   poof: (c, o, t) => { burst(c, o, t, { type: 'bandpass', freq: 1600, to: 300, q: 0.7, peak: 0.12, attack: 0.01, decay: 0.3 }); tone(c, o, t, { wave: 'triangle', freq: 700, to: 200, peak: 0.05, decay: 0.25 }); },
 };
-export const SFX = Object.keys(SOUNDS);
 
 /**
  * 播放一个音效。sound：环境音模块（app.sound，关着时不响）；at：世界坐标（格），cam：镜头（像素）——按距离衰减

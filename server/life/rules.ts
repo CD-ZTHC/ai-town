@@ -25,6 +25,12 @@ export interface Profile {
   gifts: { day: number; n: number };
   totals: { gathered: number; crafted: number; sold: number; jobs: number; earned: number };
   created: number;
+  /** 各技能的工具等级（0 = 空手；旧档案没有这一项） */
+  tools?: Record<string, number>;
+  /** 镶边染色（染坊买的颜色 id） */
+  dye?: string | null;
+  /** 新渡客引导：做到第几步、这一步已经做了几次、是否跳过 */
+  guide?: { at: number; n: number; off: boolean };
 }
 
 export type Rand = () => number;
@@ -149,6 +155,33 @@ export function takeItem(bag: Stack[], item: string, n: number, opts: { tier?: n
   return taken;
 }
 
+// ---------- 工具 ----------
+/** 这个技能当前工具带来的段位加成 */
+export function toolBoost(spec: LifeSpec, p: Profile, skill: string): number {
+  const lv = p.tools?.[skill] || 0;
+  return lv ? spec.tools[skill]?.levels[lv - 1]?.boost || 0 : 0;
+}
+/** 下一级工具（没有更高的返回 null） */
+export function nextTool(spec: LifeSpec, p: Profile, skill: string) {
+  const line = spec.tools[skill];
+  if (!line) return null;
+  const lv = p.tools?.[skill] || 0;
+  return line.levels[lv] ? { level: lv + 1, ...line.levels[lv]! } : null;
+}
+
+// ---------- 引导 ----------
+/** 引导往前走一步：动作（on）和物品对上才算；返回这一步是否刚完成 */
+export function guideAdvance(spec: LifeSpec, p: Profile, on: 'gather' | 'craft' | 'sell', item: string, n = 1): boolean {
+  const g = p.guide;
+  if (!g || g.off) return false;
+  const step = spec.guide[g.at];
+  if (!step || step.on !== on || step.item !== item) return false;
+  g.n += n;
+  if (g.n < step.n) return false;
+  g.at++; g.n = 0;
+  return true;
+}
+
 export function freshProfile(spec: LifeSpec, uid: string, name: string, now: number): Profile {
   const p: Profile = {
     uid, name, coin: spec.start.coin, stamina: spec.stats.stamina.base, staminaAt: now,
@@ -156,6 +189,7 @@ export function freshProfile(spec: LifeSpec, uid: string, name: string, now: num
     skills: Object.fromEntries(Object.keys(spec.skills).map((id) => [id, { rank: 0, exp: 0 }])),
     bag: [], favor: {}, met: {}, job: null, jobsDone: {}, gifts: { day: 0, n: 0 },
     totals: { gathered: 0, crafted: 0, sold: 0, jobs: 0, earned: 0 }, created: now,
+    tools: {}, dye: null, guide: { at: 0, n: 0, off: false },
   };
   for (const [id, n] of Object.entries(spec.start.items)) addItem(p.bag, id, 1, n);
   return p;

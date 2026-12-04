@@ -131,7 +131,8 @@ export class Views {
       regions: Object.fromEntries(Object.entries(this.regions).filter(([id]) => id !== 'town').map(([id, w]) => [id, this.regionActive(id) ? w : { id, name: w.name, W: w.W, H: w.H, stub: true }])),
       worldId: this.worldId,
       // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面
-      life: this.life?.enabled ? this.life.spec!.world : null,
+      // directors：后台推演是否开着（关着时前端收起导演类入口：沉浸、故事、关系网、建设、决策、发布事件）
+      life: this.life?.enabled ? { ...this.life.spec!.world, directors: !this.life.directorsOff } : null,
       regionsOpen: this.regionsView(),
       adventure: this.adventureMeta(),
       populace: this.populaceView(),

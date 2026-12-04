@@ -30,7 +30,6 @@ export function stop() {
   clearTimeout(st.retry);
   st.ws?.close();
 }
-export const connected = () => st.open;
 
 async function connect() {
   if (!st.want || st.ws) return;
