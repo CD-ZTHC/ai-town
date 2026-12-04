@@ -44,23 +44,25 @@ export function resolveLook(look = {}, seed = '') {
 }
 
 /** 体型 → 关键点（逻辑坐标）。头长约 4.9，全身约 6.2 个头 */
-function layout(S, dir) {
+export function layout(S, dir) {
   const b = S.build, fem = S.fem;
   const up = b === 'tall' ? 1.0 : 0; // 高挑：腿更长（上半身整体上移）
-  const wide = b === 'stout' ? 1.2 : 1;
+  const wide = b === 'stout' ? 1.22 : 1;
   const foot = 32.4, ankle = 31.4;
   const crotch = 17.6 - up;
   const L = {
     cx: 10, foot, ankle, crotch, knee: (crotch + ankle) / 2 - 0.3,
     hip: crotch - 1.5, waist: crotch - 4.1, chest: crotch - 6.6, sh: crotch - 8.6,
     neck: crotch - 9.55, chin: crotch - 9.95, hy: crotch - 12.75, hr: 2.3, top: crotch - 15.1,
+    // 匀称一点：肩、腰、胯都加宽，四肢加粗，避免游戏缩放时像竹竿
+    shw: (fem ? 2.75 : 3.2) * wide,
+    ww: (fem ? 1.95 : 2.25) * wide,
+    hw: (fem ? 2.55 : 2.45) * wide,
+    lw: (fem ? 1.2 : 1.28) * Math.sqrt(wide),
+    ey: 0,
     side: dir === 'right', back: dir === 'up', wide, fem,
   };
   L.ey = L.hy + 0.45; // 眼睛在头顶到下巴的正中间略下
-  L.shw = (fem ? 2.45 : 2.95) * wide;
-  L.ww = (fem ? 1.5 : 1.9) * wide;
-  L.hw = (fem ? 2.3 : 2.1) * wide;
-  L.lw = (fem ? 0.95 : 1.05) * Math.sqrt(wide); // 大腿半宽
   return L;
 }
 
@@ -113,20 +115,20 @@ function drawLegs(g, S, L, dir, f) {
   const longSkirt = ['robe'].includes(S.outfit);
   const legColor = S.fem && !['vest', 'tunic', 'jacket'].includes(S.outfit) ? mixHex(S.pants, S.skin, 0.25) : S.pants;
   const one = (P, near) => {
-    const W = [L.lw + 0.15, L.lw, 0.6, 0.68, 0.42];
+    const W = [L.lw + 0.12, L.lw, 0.78, 0.82, 0.55];
     cel(g, limbPath(P, W), near ? legColor : tone(legColor, -0.12), { sh: 0.45 });
     // 靴子：膝下到脚踝，翻边一圈
     const a = P[4];
     if (S.boots) {
       const k0 = P[2], k1 = P[3];
       const top = [k0[0] + (k1[0] - k0[0]) * 0.7, k0[1] + (k1[1] - k0[1]) * 0.7];
-      cel(g, limbPath([top, k1, a], [0.74, 0.74, 0.5]), S.shoes, { sh: 0.4, hi: 0.15 });
-      cel(g, ell(top[0], top[1] + 0.15, 0.82, 0.3), tone(S.shoes, 0.18), { sh: 0.12, line: 0.1 });
+      cel(g, limbPath([top, k1, a], [0.92, 0.9, 0.62]), S.shoes, { sh: 0.4, hi: 0.15 });
+      cel(g, ell(top[0], top[1] + 0.15, 0.98, 0.35), tone(S.shoes, 0.18), { sh: 0.12, line: 0.1 });
     }
     // 鞋头
-    if (dir === 'right') cel(g, ell(a[0] + 0.45, a[1] + 0.55, 0.95, 0.48), S.shoes, { sh: 0.25, hi: 0.12 });
-    else if (dir === 'down') cel(g, ell(a[0], a[1] + 0.6, 0.55, 0.5), S.shoes, { sh: 0.25, hi: 0.12 });
-    else cel(g, ell(a[0], a[1] + 0.45, 0.55, 0.42), S.shoes, { sh: 0.2 });
+    if (dir === 'right') cel(g, ell(a[0] + 0.5, a[1] + 0.58, 1.1, 0.55), S.shoes, { sh: 0.25, hi: 0.12 });
+    else if (dir === 'down') cel(g, ell(a[0], a[1] + 0.65, 0.68, 0.58), S.shoes, { sh: 0.25, hi: 0.12 });
+    else cel(g, ell(a[0], a[1] + 0.5, 0.65, 0.5), S.shoes, { sh: 0.2 });
   };
   if (dir === 'right') {
     const s = f === 0 ? 0 : f === 1 ? 1 : -1;
@@ -139,14 +141,14 @@ function drawLegs(g, S, L, dir, f) {
   } else {
     for (const k of [-1, 1]) {
       const lift = (f === 1 && k === -1) || (f === 2 && k === 1) ? 0.6 : 0;
-      const x = cx + k * (L.lw - 0.05);
-      const P = [[x, crotch - 1.4], [x, crotch + 0.6], [cx + k * 0.82, knee - lift * 0.4], [cx + k * 0.84, knee + 2.2 - lift * 0.6], [cx + k * 0.8, ankle - lift]];
+      const x = cx + k * (L.lw - 0.08);
+      const P = [[x, crotch - 1.4], [x, crotch + 0.6], [cx + k * 0.95, knee - lift * 0.4], [cx + k * 0.95, knee + 2.2 - lift * 0.6], [cx + k * 0.9, ankle - lift]];
       one(P, dir === 'up' ? k === -1 : k === 1);
     }
   }
   if (longSkirt) return;
   // 胯部（裤子或衬裙），把两条腿接起来
-  const hp = (g2) => { g2.moveTo(cx - L.hw, L.hip - 0.8); g2.lineTo(cx + L.hw, L.hip - 0.8); g2.quadraticCurveTo(cx + L.hw + 0.1, crotch, cx + 0.2, crotch + 0.7); g2.lineTo(cx - 0.2, crotch + 0.7); g2.quadraticCurveTo(cx - L.hw - 0.1, crotch, cx - L.hw, L.hip - 0.8); g2.closePath(); };
+  const hp = (g2) => { g2.moveTo(cx - L.hw, L.hip - 0.8); g2.lineTo(cx + L.hw, L.hip - 0.8); g2.quadraticCurveTo(cx + L.hw + 0.25, crotch + 0.15, cx + 0.35, crotch + 0.9); g2.lineTo(cx - 0.35, crotch + 0.9); g2.quadraticCurveTo(cx - L.hw - 0.25, crotch + 0.15, cx - L.hw, L.hip - 0.8); g2.closePath(); };
   if (!L.side) cel(g, hp, legColor, { sh: 0.4 });
 }
 
@@ -162,7 +164,7 @@ function shapeOf(S) {
 function torsoPath(L, hem, flare) {
   const { cx, sh, waist, hip, neck } = L;
   if (L.side) {
-    const f = flare * 0.55, front = cx + 1.25 * L.wide, back = cx - 1.35 * L.wide;
+    const f = flare * 0.55, front = cx + 1.45 * L.wide, back = cx - 1.55 * L.wide;
     return (g) => {
       g.moveTo(cx - 0.3, neck + 0.2);
       g.quadraticCurveTo(back - 0.1, sh + 0.2, back, sh + 1.6);
@@ -170,7 +172,7 @@ function torsoPath(L, hem, flare) {
       g.quadraticCurveTo(back - 0.15, hip, back - f, hem);
       g.quadraticCurveTo(cx, hem + 0.5, front + f, hem);
       g.quadraticCurveTo(front + 0.15, hip, front - 0.2, waist);
-      g.quadraticCurveTo(front + (L.fem ? 0.55 : 0.2), L.chest, front, sh + 1.0);
+      g.quadraticCurveTo(front + (L.fem ? 0.45 : 0.15), L.chest, front, sh + 1.0);
       g.quadraticCurveTo(front - 0.2, sh + 0.1, cx + 0.5, neck + 0.2);
       g.closePath();
     };
@@ -314,29 +316,29 @@ function drawArm(g, S, L, k, swing, dir) {
     const ox = L.shw - 0.55, sw = swing * 0.25;
     P = [[cx + k * ox, sh + 0.7], [cx + k * (ox + 0.3), waist - 0.2 - Math.abs(sw)], [cx + k * (ox + 0.35) + sw * k * 0.3, crotch - 0.5 - Math.abs(sw) * 1.2]];
   }
-  const W = [0.68, 0.5, 0.38].map((w) => w * Math.sqrt(L.wide));
+  const W = [0.86, 0.66, 0.5].map((w) => w * Math.sqrt(L.wide));
   const far = L.side && k < 0;
   const skin = far ? tone(S.skin, -0.08) : S.skin;
   skinCel(g, S, limbPath(P, W), { sh: 0.3 });
   // 手
   const h = P[2], h0 = P[1];
   const hx = h[0] + (h[0] - h0[0]) * 0.12, hy = h[1] + 0.5;
-  cel(g, ell(hx, hy, 0.4, 0.5), skin, { sh: 0.18, shadow: skinRamp(S).shadow, lineColor: skinRamp(S).line, line: 0.12 });
+  cel(g, ell(hx, hy, 0.48, 0.58), skin, { sh: 0.18, shadow: skinRamp(S).shadow, lineColor: skinRamp(S).line, line: 0.12 });
   const shirt = shape.vest ? mixHex(S.trim, '#fbf3e4', 0.65) : S.shirt;
   const col = far ? tone(shirt, -0.1) : shirt;
   const T = celRamp(S.trim);
   const sl = shape.sleeve;
   if (sl === 'long' || sl === 'wide') {
-    const wW = sl === 'wide' ? [0.8, 0.75, 0.95] : [0.78, 0.6, 0.5];
+    const wW = sl === 'wide' ? [0.98, 0.92, 1.12] : [0.95, 0.76, 0.64];
     const end = sl === 'wide' ? [h[0] + (h[0] - h0[0]) * 0.02, h[1] - 0.2] : [h[0], h[1] - 0.25];
     cel(g, limbPath([P[0], P[1], end], wW), col, { sh: 0.35, hi: 0.12 });
     g.strokeStyle = T.base; g.lineWidth = 0.32; g.beginPath(); g.moveTo(end[0] - wW[2], end[1] - 0.2); g.lineTo(end[0] + wW[2], end[1] - 0.2); g.stroke();
   } else if (sl === 'puff') {
-    cel(g, ell(P[0][0] + k * 0.1, P[0][1] + 0.5, 0.95, 1.05), col, { sh: 0.35, hi: 0.15 });
-    g.strokeStyle = T.base; g.lineWidth = 0.28; g.beginPath(); g.ellipse(P[0][0] + k * 0.1, P[0][1] + 0.5, 0.95, 1.05, 0, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
+    cel(g, ell(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18), col, { sh: 0.35, hi: 0.15 });
+    g.strokeStyle = T.base; g.lineWidth = 0.28; g.beginPath(); g.ellipse(P[0][0] + k * 0.1, P[0][1] + 0.5, 1.12, 1.18, 0, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
   } else {
     const mid = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2 + 0.6];
-    cel(g, limbPath([P[0], mid], [0.8, 0.66]), col, { sh: 0.3, hi: 0.12 });
+    cel(g, limbPath([P[0], mid], [0.98, 0.8]), col, { sh: 0.3, hi: 0.12 });
   }
 }
 
@@ -373,7 +375,7 @@ function drawHead(g, S, L) {
   const { cx, hy, hr, chin, sh } = L;
   // 脖子：下巴下面一块硬边阴影
   const nx = L.side ? cx + 0.2 : cx;
-  const neck = (g2) => { g2.moveTo(nx - 0.5, chin - 0.8); g2.lineTo(nx + 0.5, chin - 0.8); g2.lineTo(nx + 0.6, sh + 0.5); g2.lineTo(nx - 0.6, sh + 0.5); g2.closePath(); };
+  const neck = (g2) => { g2.moveTo(nx - 0.65, chin - 0.8); g2.lineTo(nx + 0.65, chin - 0.8); g2.lineTo(nx + 0.75, sh + 0.5); g2.lineTo(nx - 0.75, sh + 0.5); g2.closePath(); };
   skinCel(g, S, neck, { sh: 0.25, line: 0 });
   clipped(g, () => { g.beginPath(); neck(g); }, () => { g.fillStyle = skinRamp(S).shadow; g.beginPath(); g.moveTo(nx - 1, chin - 0.8); g.lineTo(nx + 1, chin - 0.8); g.lineTo(nx + 1, chin + 0.35); g.quadraticCurveTo(nx, chin + 0.75, nx - 1, chin + 0.35); g.fill(); });
   // 耳朵
