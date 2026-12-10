@@ -142,7 +142,6 @@ export class Views {
       spec: publicSpec(this.spec),
       agents: this.agentsMeta(),
       logs: this.logs.slice(-150),
-      newspapers: this.newspapers,
       board: this.board,
       llm: llmPublic(),
       state: this.snapshot(),

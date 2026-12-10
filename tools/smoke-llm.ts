@@ -89,9 +89,10 @@ const STEPS = {
     await waitFor(() => r.proposal!.status !== 'review', 60_000);
     return { ok: !['failed', 'rejected'].includes(r.proposal!.status), out: `「${r.proposal!.title}」${r.proposal!.ops.length} 个操作 → ${r.proposal!.status}；考据：${r.proposal!.canon?.severity}${r.proposal!.canon?.issues?.length ? `（${r.proposal!.canon.issues.join('；')}）` : ''}` };
   },
-  async newspaper() {
-    const p = await town.makeNewspaper();
-    return { ok: Boolean(p?.headline), out: `头条：${p?.headline}` };
+  async epic() {
+    town.epicSys.note('arc', '🌀 萤火节前夜，镜湖上浮起一圈不知是谁放的灯', 3);
+    const ch = await town.epicSys.write();
+    return { ok: Boolean(ch), out: ch ? `第${ch.n}章「${ch.title}」${ch.body.length} 字` : '没写成' };
   },
 };
 

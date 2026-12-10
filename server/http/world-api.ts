@@ -114,7 +114,6 @@ export function worldApi(deps: { accounts?: Accounts | null; openStream: (c: Ctx
   api.get('/relations', (c) => c.json(town(c).relationsGraph()));
   api.get('/usage', (c) => c.json(town(c).usageView()));
   api.get('/metrics', (c) => c.json(town(c).metricsView()));
-  api.get('/newspapers', (c) => c.json(town(c).newspapers));
   api.get('/world/history', (c) => c.json(town(c).worldHistory().slice(-200)));
   api.get('/story', (c) => c.json({ ...town(c).storyView(c.get('vid') || '-'), admin: Boolean(reviewer(c)) }));
   api.get('/proposals', (c) => c.json({ ...town(c).proposalsView(c.get('vid') || '-', Boolean(reviewer(c))), admin: Boolean(reviewer(c)) }));
@@ -440,12 +439,6 @@ export function worldApi(deps: { accounts?: Accounts | null; openStream: (c: Ctx
     if (t.endState.ended) throw new HttpError(409, '这个故事已经完结了');
     const r = await t.director.decide();
     return c.json({ ok: true, ...r });
-  });
-
-  api.post('/newspaper', async (c) => {
-    requireAdmin(c);
-    if (llm.budgetLeft() <= 0) throw new HttpError(429, '今日 AI 额度已用完');
-    return c.json(await town(c).makeNewspaper());
   });
 
   api.post('/reset', (c) => {

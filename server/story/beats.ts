@@ -345,11 +345,6 @@ const KINDS: Record<string, BeatKind> = {
     },
     run(town, b, ctx) { town.votes.open({ question: b.question, options: b.options, minutes: b.minutes || 90, arc: ctx.arc?.id || null }); },
   },
-  newspaper: {
-    privileged: true,
-    check() { return null; },
-    run(town) { town.makeNewspaper().catch(() => {}); },
-  },
 };
 
 export const DIRECTOR_KINDS = Object.keys(KINDS).filter((k) => !KINDS[k]!.privileged);

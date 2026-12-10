@@ -34,6 +34,8 @@ export function storyRoutes(api: Hono<AppEnv>, { reviewer }: { reviewer: Reviewe
 
   // ---------- 史诗 ----------
   api.get('/epic', (c) => c.json({ ...town(c).epicSys.toc(), manager: Boolean(reviewer(c)) }));
+  // 阅读器（生活世界的「📜 故事」）：轻量目录，章节正文按需取
+  api.get('/epic/shelf', (c) => c.json({ ...town(c).epicSys.shelf(), manager: Boolean(reviewer(c)) }));
   api.get('/epic.md', (c) => {
     const t = town(c);
     c.header('Content-Type', 'text/markdown; charset=utf-8');
@@ -49,12 +51,13 @@ export function storyRoutes(api: Hono<AppEnv>, { reviewer }: { reviewer: Reviewe
     const list = t.epicSys.chapters;
     const i = list.indexOf(ch);
     const ref = (x: typeof ch | undefined) => (x ? { part: x.part, n: x.n, title: x.title } : null);
-    return c.json({ ...ch, beats: t.outlineSys.beatTexts(visible), prev: ref(list[i - 1]), next: ref(list[i + 1]) });
+    const { tropes: _t, ...pub } = ch;
+    return c.json({ ...pub, beats: t.outlineSys.beatTexts(visible), prev: ref(list[i - 1]), next: ref(list[i + 1]) });
   });
   api.post('/epic/write', (c) => {
     const t = town(c);
     if (t.epicSys.busy) throw new HttpError(409, '正在写');
-    if (!t.epicSys.notes.some((n) => n.seq > t.epic.cursor && n.w > 0)) throw new HttpError(409, '还没有新的素材');
+    if (!t.epicSys.notes.some((n) => n.seq > t.epic.cursor)) throw new HttpError(409, '还没有新的素材');
     return job(c, 'epic', () => t.epicSys.write());
   });
 

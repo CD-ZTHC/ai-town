@@ -64,6 +64,7 @@ export const STATE = {
   specOps: field(arr<OpRecord>(), { ctorOnly: true }),
   logs: field(arr<LogItem>(), { load: orDefault, fallback: () => [] }),
   convoLog: field(arr<ConvoRecord>(), { load: orDefault, fallback: () => [] }),
+  // 日报已经去掉（2026-12）：旧存档里的报纸照常读写、原样保留，不再新增，也不再给前端
   newspapers: field(arr<Newspaper>(), { load: orDefault, fallback: () => [] }),
   board: field(arr<unknown>(), { load: orDefault, fallback: () => [] }),
   pairCd: field(obj<Record<string, number>>(), { load: orDefault, fallback: () => ({}) }),

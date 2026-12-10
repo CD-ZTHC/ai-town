@@ -1,4 +1,4 @@
-// 界面：名册、检查器、动态流、AI 大脑面板、弹窗（日报 / 关系网 / 事件 / 帮助）
+// 界面：名册、检查器、动态流、AI 大脑面板、弹窗（故事 / 关系网 / 事件 / 帮助）
 // 各面板拆在 ui/ 下；这里保留名册、顶栏、AI 大脑等外壳，并统一导出界面的公共接口（import * as UI from './ui.js'）。
 import { setApp, $, $$, closeModal, openModal, esc, fmtTime, guarded, name, toast, ui, weekday, app, voice } from './ui/core.js';
 import { renderFeed } from './ui/feed.js';
@@ -12,7 +12,8 @@ export { openInspector, closeInspector, onAgentChanged, bodyHTML } from './ui/in
 export { onStory, storyModal, sparkline } from './ui/story.js';
 export { onProposals, buildModal } from './ui/build.js';
 export { onDecisions, decisionsModal } from './ui/decisions.js';
-export { avatarModal, eventModal, newsModal, graphModal, helpModal, adminModal } from './ui/modals.js';
+export { avatarModal, eventModal, graphModal, helpModal, adminModal } from './ui/modals.js';
+export { novelModal } from './ui/novel.js';
 export { accountModal, requireLogin } from './ui/auth.js';
 export { openPasserby, isPasserby } from './ui/passerby.js';
 
@@ -26,9 +27,6 @@ function applyVoice() {
   // 品牌印章：取世界名的第一个字（云溪镇 → 云），emoji 留给各处的小图标
   for (const el of document.querySelectorAll('.brand-icon, .load-logo')) { el.textContent = [...v.name][0] || v.emoji; el.title = v.emoji; }
   $('.brand')?.setAttribute('title', `${v.name} · 回到世界大厅`);
-  $('#btn-news')?.setAttribute('title', v.chronicle.name);
-  const span = $('#btn-news span');
-  if (span) span.textContent = v.chronicle.kind;
 }
 
 export function init(a, first) {
@@ -43,7 +41,7 @@ export function init(a, first) {
     const sp = Number(b.dataset.speed);
     sp === 0 ? togglePause() : setSpeed(sp);
   }));
-  // 底部 Dock 的按钮（天气 / 事件 / 日报 / 关系网 / 建设）由 hud.js 绑定
+  // 底部 Dock 的按钮（天气 / 事件 / 故事 / 关系网 / 建设）由 hud.js 绑定
   $('#story-chip').addEventListener('click', () => storyModal());
   $('#region-chip').addEventListener('click', (e) => { e.stopPropagation(); regionMenu(); });
   // 顶栏的活动标签：显示的是这个世界最近的日历活动；有灯会特效的活动可以预览，其余的给出时间、地点与说明
@@ -274,11 +272,6 @@ function regionMenu() {
 export function onWorld(w) {
   if (w.quiet) return; // 剧情与人员流动自己会在动态里讲这件事
   toast(`🌀 ${esc(w.desc || w.op?.op || '')}`, 5000);
-}
-
-export function onNewspaper(p) {
-  app.newspapers.push(p);
-  toast(`📰 新一期《${esc(voice().chronicle.name)}》出炉：<b>${esc(p.headline)}</b>`, 7000);
 }
 
 export function updateBrain() {

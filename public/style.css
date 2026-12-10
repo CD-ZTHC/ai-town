@@ -228,7 +228,6 @@ body:has(#feed:not(.collapsed)) #roster { max-height: calc(100vh - var(--hud-top
 .fi.commit { border-left: 3px solid var(--sakura); }
 .fi.thought { color: #cfc6f5; font-style: italic; }
 .fi.system, .fi.weather { color: var(--muted); text-align: center; background: none; font-size: 11.5px; }
-.fi.news { border-left: 3px solid #f5d76e; cursor: pointer; }
 .lines { margin-top: 6px; display: none; flex-direction: column; gap: 4px; }
 .fi.open .lines { display: flex; }
 .line { display: flex; gap: 6px; font-size: 12px; }
@@ -276,28 +275,63 @@ body.no-minimap #minimap-wrap { display: none; }
 .primary:disabled { opacity: 0.5; }
 .ghost { padding: 10px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
 
-/* 报纸 */
-.paper-wrap { width: min(860px, 92vw); padding: 0 !important; background: #f4ecd8 !important; color: #2b2418; }
-.paper { padding: 30px 38px 34px; font-family: var(--serif); background-image: radial-gradient(rgba(120, 90, 40, 0.08) 1px, transparent 1px); background-size: 4px 4px; }
-.masthead { text-align: center; border-bottom: 4px double #2b2418; padding-bottom: 8px; }
-.masthead h1 { font: 54px/1 var(--serif); letter-spacing: 0.3em; margin: 0; }
-.masthead .meta { display: flex; justify-content: space-between; font-size: 12px; border-top: 1px solid #2b2418; margin-top: 10px; padding-top: 5px; }
-.headline { font: 34px/1.25 var(--serif); margin: 18px 0 4px; text-align: center; }
-.subhead { text-align: center; font-size: 15px; color: #5a4a30; margin-bottom: 14px; font-style: italic; }
-.lead { font-size: 15px; line-height: 1.9; text-indent: 2em; border-bottom: 1px solid #2b2418; padding-bottom: 14px; }
-.lead::first-letter { font-size: 2.2em; font-weight: 900; }
-.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 14px; }
-.cols article { font-size: 13.5px; line-height: 1.8; }
-.cols article + article { border-left: 1px solid rgba(43, 36, 24, 0.3); padding-left: 22px; }
-.cols h3 { font-size: 17px; margin: 0 0 6px; font-weight: 900; }
-.pfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; border-top: 3px double #2b2418; padding-top: 12px; font-size: 13px; }
-.gossip { background: rgba(43, 36, 24, 0.07); padding: 10px 14px; border-radius: 4px; }
-.quote { font-size: 16px; font-style: italic; }
-.paper-tabs { display: flex; gap: 6px; padding: 12px 60px 0 38px; flex-wrap: wrap; }
-.paper-tabs button { padding: 4px 12px; border-radius: 999px; border: 1px solid #2b2418; font-size: 12px; color: #2b2418; }
-.paper-tabs button.on { background: #2b2418; color: #f4ecd8; }
-.paper-empty { padding: 60px 40px; text-align: center; color: #5a4a30; font-family: var(--serif); }
-.paper-empty .primary { margin-top: 16px; }
+/* 📜 故事：小说阅读器（public/js/ui/novel.js）——纸面、宋体、正文窄栏 */
+.novel-wrap { width: min(760px, 94vw); height: min(88vh, 980px); padding: 0 !important; background: var(--paper) !important; color: var(--paper-ink); border-radius: 10px !important; border: 1px solid rgba(90, 64, 36, 0.35) !important; display: flex; flex-direction: column; overflow: hidden !important; }
+.novel-wrap .modal-x { color: var(--paper-muted); z-index: 3; }
+.novel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nv-body { flex: 1; overflow-y: auto; padding: 0 0 28px; -webkit-overflow-scrolling: touch; }
+.nv-body .empty { padding: 60px 24px; text-align: center; color: var(--paper-muted); font-family: var(--serif); }
+.nv-cover { text-align: center; padding: 38px 28px 22px; border-bottom: 1px solid var(--paper-line); background: radial-gradient(rgba(120, 90, 40, 0.07) 1px, transparent 1px) 0 0 / 4px 4px; }
+.nv-kicker { font-size: 12px; letter-spacing: 0.3em; color: var(--paper-muted); }
+.nv-cover h1 { font: 600 34px/1.3 var(--serif); letter-spacing: 0.12em; margin: 10px 0 8px; }
+.nv-meta { font-size: 13px; color: var(--paper-muted); }
+.nv-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.nv-acts button { padding: 8px 16px; border-radius: 6px; background: rgba(90, 64, 36, 0.08); color: var(--paper-ink); font: 14px var(--serif); border: 1px solid var(--paper-line); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-acts button.primary { background: var(--paper-ink); color: var(--paper); border-color: var(--paper-ink); }
+.nv-dl { align-self: center; font-size: 12.5px; color: var(--paper-muted); }
+.nv-cover .adm { margin-top: 12px; background: rgba(90, 64, 36, 0.1); color: var(--paper-muted); }
+.nv-toc { padding: 10px 26px 0; }
+.nv-toc h3 { font: 600 15px var(--serif); letter-spacing: 0.3em; color: var(--paper-muted); margin: 12px 0 8px; }
+.nv-vol { border-bottom: 1px dashed var(--paper-line); }
+.nv-vol summary { display: flex; align-items: baseline; gap: 10px; padding: 10px 2px; cursor: pointer; list-style: none; font-family: var(--serif); }
+.nv-vol summary::-webkit-details-marker { display: none; }
+.nv-vol summary::before { content: '▸'; color: var(--paper-muted); font-size: 12px; transition: transform 0.15s; }
+.nv-vol[open] summary::before { transform: rotate(90deg); }
+.nv-vol summary b { font-size: 15.5px; font-weight: 600; }
+.nv-vol summary small { margin-left: auto; color: var(--paper-muted); font-size: 12px; }
+.nv-vsum { margin: 0 0 8px 20px; font: 13px/1.8 var(--serif); color: var(--paper-muted); }
+.nv-vol ol { list-style: none; margin: 0 0 10px; padding: 0 0 0 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 14px; }
+.nv-vol li button { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; padding: 6px 6px; border-radius: 4px; font: 14px/1.4 var(--serif); color: var(--paper-ink); }
+.nv-vol li button:hover { background: rgba(90, 64, 36, 0.08); }
+.nv-vol li button.here { background: rgba(178, 58, 46, 0.1); box-shadow: inset 2px 0 0 var(--seal); }
+.nv-vol li button span { color: var(--paper-muted); font-size: 12.5px; flex: none; }
+.nv-vol li button small { margin-left: auto; color: var(--paper-muted); font-size: 11px; flex: none; }
+.nv-empty { padding: 36px 32px; text-align: center; font: 15px/2 var(--serif); color: var(--paper-muted); }
+.nv-nav { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 10px 52px 10px 18px; background: rgba(244, 234, 214, 0.96); border-bottom: 1px solid var(--paper-line); backdrop-filter: blur(4px); }
+.nv-nav.bottom { position: static; border: 0; border-top: 1px solid var(--paper-line); justify-content: center; padding: 14px 18px; background: none; }
+.nv-nav button { padding: 5px 12px; border-radius: 5px; background: rgba(90, 64, 36, 0.08); color: var(--paper-ink); font: 13px var(--serif); white-space: nowrap; }
+.nv-nav button:disabled { opacity: 0.35; }
+.nv-where { flex: 1; min-width: 0; text-align: center; font: 13px var(--serif); color: var(--paper-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-nav.bottom .nv-where { display: none; }
+.nv-read { max-width: 36em; margin: 0 auto; padding: 26px 26px 8px; font-family: var(--serif); }
+.nv-vt { text-align: center; font-size: 12.5px; letter-spacing: 0.2em; color: var(--paper-muted); }
+.nv-read h2 { text-align: center; font: 600 24px/1.4 var(--serif); letter-spacing: 0.06em; margin: 8px 0 26px; }
+.nv-read h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--paper-muted); }
+.nv-read p { font-size: 17px; line-height: 2; text-indent: 2em; margin: 0 0 0.9em; text-align: justify; }
+.nv-end { text-align: center; color: var(--paper-muted); font-size: 13px; margin: 26px 0 6px; letter-spacing: 0.2em; }
+.fi.epic[data-ch] { cursor: pointer; box-shadow: inset 3px 0 0 var(--seal); }
+@media (max-width: 640px) {
+  #modal:has(.novel-wrap) { padding: 0; }
+  .novel-wrap { width: 100vw; height: 100dvh; max-width: 100vw !important; max-height: 100dvh !important; border-radius: 0 !important; }
+  .nv-cover { padding: 30px 18px 18px; }
+  .nv-cover h1 { font-size: 27px; }
+  .nv-toc { padding: 6px 16px 0; }
+  .nv-vol ol { grid-template-columns: 1fr; padding-left: 6px; }
+  .nv-read { padding: 20px 20px 6px; }
+  .nv-read p { font-size: 16.5px; line-height: 1.95; }
+  .nv-nav { padding: 8px 48px 8px 10px; gap: 4px; }
+  .nv-nav button { padding: 5px 9px; }
+}
 
 /* 关系图 */
 .graph-wrap { width: min(820px, 94vw); }

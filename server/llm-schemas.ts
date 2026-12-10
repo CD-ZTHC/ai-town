@@ -27,10 +27,6 @@ export const SCHEMAS = {
   })),
   reflect: outputSchema('reflection', obj({ insights: z.array(str), mood: str, moodEmoji: str, goal: str })),
   diary: outputSchema('diary', obj({ diary: str })),
-  newspaper: outputSchema('newspaper', obj({
-    headline: str, subhead: str, lead: str, articles: z.array(obj({ title: str, body: str })),
-    gossip: str, quote: obj({ who: str, text: str }), forecast: str,
-  })),
   dayPlan: outputSchema('day_plan', obj({ mood: str, moodEmoji: str, goal: str, schedule: z.array(entry) })),
   replan: outputSchema('replan', obj({ reaction: str, thought: str, schedule: z.array(entry) })),
   convo: outputSchema('conversation', obj({

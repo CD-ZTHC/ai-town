@@ -94,6 +94,8 @@ export class LifeFight {
   life: LifeSystem;
   /** 每种影子怪下次能补刷的游戏分钟 */
   private nextSpawn: Record<string, number> = {};
+  /** 史诗素材：上一次记下影子出没的那一晚 */
+  private shadeNight = -1;
   constructor(life: LifeSystem) { this.life = life; }
   get spec(): LifeSpec { return this.life.spec!; }
   get town() { return this.life.town; }
@@ -193,6 +195,9 @@ export class LifeFight {
       const at = this.spawnSpot(m);
       if (!at) continue;
       this.nextSpawn[type] = town.t + m.respawn;
+      // 史诗的素材：每晚（19:00 到次日清晨算一晚）记一次影子出没
+      const nightNo = Math.floor((town.t - 6 * 60) / 1440);
+      if (this.shadeNight !== nightNo) { this.shadeNight = nightNo; town.epicSys?.note('shade', `入夜，${def.name}在${town.locName(at.loc)}一带出没`, 1); }
       list.push({ id: `m${++town.seq}`, type, name: def.name, x: at.x, y: at.y, region: 'town', dir: 'down', moving: false, hp: m.hp, goal: at.loc, path: [], friendly: false, hidden: false, dwellUntil: town.t + 5, fleeUntil: 0, lastMischief: 0, nextSeek: 0, wild: true });
     }
   }

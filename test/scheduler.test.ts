@@ -24,7 +24,7 @@ test('label → 级别：调度策略只有这一张表', () => {
   assert.equal(classOf('昵称审核'), 'P0');
   assert.equal(classOf('规划一天'), 'P1');
   assert.equal(classOf('叙事导演'), 'P2');
-  assert.equal(classOf('撰写日报'), 'P2');
+  assert.equal(classOf('史诗分卷'), 'P2');
   assert.equal(classOf('插件：天文台'), 'P2');
   assert.equal(classOf('演出旁白'), 'P1', '旁白跟着画面走，晚了没用');
   assert.equal(classOf('区域推演'), 'P2');

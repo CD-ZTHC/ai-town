@@ -229,6 +229,14 @@ export function epicConfigErrors(e: unknown): string[] {
     if (!n(c.everyDays, 1, 60) || !n(c.minDays, 0, 30) || !n(c.weight, 1, 200)) errs.push('epic.chapter 的 everyDays（1~60）/ minDays（0~30）/ weight（1~200）不合法');
     if (c.words != null && !(Array.isArray(c.words) && c.words.length === 2 && n(c.words[0], 300, 6000) && n(c.words[1], c.words[0], 8000))) errs.push('epic.chapter.words 应为 [最少, 最多]（300~8000 字）');
   }
+  if (x.cast != null) {
+    if (!Array.isArray(x.cast) || x.cast.length > 40) errs.push('epic.cast 应为人物卡数组（≤40 张）');
+    else for (const c of x.cast) {
+      if (!c || !isStr(c.name, 12)) { errs.push('epic.cast 的每张卡都要有 name（≤12字）'); break; }
+      if (c.gender != null && !['男', '女'].includes(c.gender)) errs.push(`epic.cast「${c.name}」的 gender 应为 男 / 女`);
+      for (const k of ['call', 'tic', 'role']) if (c[k] != null && !isStr(c[k], 60)) errs.push(`epic.cast「${c.name}」的 ${k} 过长（≤60字）`);
+    }
+  }
   if (x.volumeEveryChapters != null && !(Number.isInteger(x.volumeEveryChapters) && x.volumeEveryChapters >= 2 && x.volumeEveryChapters <= 100)) errs.push('epic.volumeEveryChapters 应为 2~100 的整数');
   return errs;
 }

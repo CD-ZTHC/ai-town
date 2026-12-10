@@ -129,7 +129,7 @@ export function worldsApi(deps: WorldsDeps): Hono<AppEnv> {
     if (!q.ok) throw new HttpError(429, q.message!, { retryAfter: q.retryAfter });
     const b = c.get('body');
     const target = String(b.target || 'world').slice(0, 60);
-    if (!/^(world|persona:[a-z0-9_]{2,32}|log:\d{1,9}|newspaper:\d{1,4})$/.test(target)) throw new HttpError(400, '举报对象不合法');
+    if (!/^(world|persona:[a-z0-9_]{2,32}|log:\d{1,9})$/.test(target)) throw new HttpError(400, '举报对象不合法');
     const reason = sanitize(b.reason, 200);
     if (reason.length < 2) throw new HttpError(400, '说说为什么要举报');
     const db = registry.db;

@@ -256,6 +256,7 @@ export class LifeSystem {
     const n = rec.n || 1;
     if (!R.addItem(p.bag, rec.out, res.tier!, n)) fail('行囊满了');
     p.totals.crafted += n;
+    if (p.totals.crafted === n) this.town.epicSys?.playerNote(p.name, `第一次亲手做出了${this.itemName(rec.out)}`, 1);
     const guided = R.guideAdvance(spec, p, 'craft', rec.out, n);
     if (res.tier === 3) this.feat(p, v.id, `${spec.skills[st.skill]!.emoji} 做出了${this.itemName(rec.out, 3)}`);
     return { ok: true, got: { item: rec.out, tier: res.tier, n }, msg: `${spec.skills[st.skill]!.emoji} 做好了 ${this.itemName(rec.out, res.tier)}`, train, guided, me: this.view(p) };
@@ -385,6 +386,7 @@ export class LifeSystem {
     const q = tiers.reduce((s, x) => s + x, 0) / Math.max(1, tiers.length);
     const coin = Math.round(R.jobCoin(spec, job!, p.favor[npc] || 0) * (1 + Math.max(0, q - 1) * 0.1));
     p.coin += coin; p.totals.jobs++; p.totals.earned += coin;
+    if (p.totals.jobs === 1) this.town.epicSys?.playerNote(p.name, `第一次替${a.name}干活：「${job!.title}」`, 1);
     p.favor[npc] = (p.favor[npc] || 0) + 3;
     p.jobsDone[npc] = day; p.job = null;
     const train = job!.reward.skill ? this.train(p, job!.reward.skill, job!.reward.exp || 20, v.id) : null;
@@ -473,7 +475,11 @@ export class LifeSystem {
     this.push({ uid, avatar: v.id, name: v.name, text: t, kind: 'say' });
     return { ok: true };
   }
-  feat(p: Profile, avatarId: string, text: string): void { this.push({ uid: p.uid, avatar: avatarId, name: p.name, text, kind: 'feat' }); }
+  feat(p: Profile, avatarId: string, text: string): void {
+    this.push({ uid: p.uid, avatar: avatarId, name: p.name, text, kind: 'feat' });
+    // 玩家的经历也写进史诗的素材（升段更重；每人每天有上限，名字过审核）
+    this.town.epicSys?.playerNote(p.name, text, text.includes('升到了') ? 2 : 1);
+  }
   private push(s: Omit<Say, 'id' | 'at'>): void {
     this.says.push({ ...s, id: ++this.sayId, at: this.now() });
     if (this.says.length > SAY_MAX) this.says.shift();

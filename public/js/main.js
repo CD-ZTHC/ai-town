@@ -34,7 +34,6 @@ export const app = {
   disp: {},
   cdisp: {},
   logs: [],
-  newspapers: [],
   board: [],
   llm: null,
   cam: { x: 22.5 * TS, y: 22 * TS, zoom: 1.3, tx: null, ty: null },
@@ -212,7 +211,6 @@ function connect() {
     if (dp) dp.textContent = app.life ? '冒险' : '游戏';
     app.meta = Object.fromEntries(d.agents.map((a) => [a.id, a]));
     app.logs = d.logs;
-    app.newspapers = d.newspapers;
     app.board = d.board;
     app.llm = d.llm;
     app.snap = d.state;
@@ -237,7 +235,6 @@ function connect() {
   es.addEventListener('tick', (e) => { Realtime.onSnapshot(); onSnap(JSON.parse(e.data)); });
   es.addEventListener('log', (e) => UI.onLog(JSON.parse(e.data)));
   es.addEventListener('agent', (e) => UI.onAgentChanged(JSON.parse(e.data).id));
-  es.addEventListener('newspaper', (e) => { const p = JSON.parse(e.data); UI.onNewspaper(p); Immerse.onNewspaper(p); });
   // 管理员在面板里重启服务器：几秒后 EventSource 会自动重连
   es.addEventListener('restart', () => UI.toast('🔄 服务器正在重启，几秒后自动重连…', 6000));
   // 世界被下架、归档或卸载：停止重连，给出说明
