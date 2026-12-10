@@ -77,7 +77,6 @@ export class WorldHost {
     t.on('tick', (s) => this.broadcast('tick', s));
     t.on('log', b('log'));
     t.on('agent', (id) => this.broadcast('agent', { id }));
-    t.on('newspaper', b('newspaper'));
     t.on('world', b('world'));
     t.on('vfx', b('vfx'));
     t.on('combat', b('combat'));

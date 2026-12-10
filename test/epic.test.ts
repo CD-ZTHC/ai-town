@@ -36,7 +36,7 @@ const mock = (table: Record<string, Reply>) => llm.setMock((messages, opts) => {
 const lastUser = (m: ChatMessage[]) => String(m.at(-1)?.content || '');
 const resolveAll = (town: TownT) => { for (const k of Object.keys(town.spec.threats || {})) town.worldFlags[`resolved_${k}`] = true; };
 const hours = (town: TownT, h: number) => { for (let i = 0; i < h; i++) { town.t += 60; town.outlineSys.tick(); town.endings.tick(); } };
-const BODY = '夜色压在临川的江面上。'.repeat(80);
+const BODY = Array.from({ length: 90 }, (_, i) => `第${i}盏灯在临川的江面上晃了一下。`).join('');
 
 test('规格：《夜巡》带大纲、结局与史诗配置，全部通过校验；写坏的结局条件被拒绝', () => {
   const spec = packSpec(NW);
@@ -148,7 +148,7 @@ test('史诗：重要的动态按权重记进史料账本；攒够了就写一�
   assert.equal(ch!.volume, 'fire_lane_act', '卷 = 大纲里进行中的幕');
   assert.deepEqual(ch!.beats, ['lane_first_death']);
   assert.ok(town.outline!.parts[0]!.acts[0]!.beats[0]!.chapters.includes('1:1'));
-  assert.equal(town.epic.synopsis, '临川开始死人了');
+  assert.ok(town.epic.synopsis.includes('槐荫巷有人回了头'), '全书梗概由各章梗概拼出');
   assert.equal(town.epicNotes.filter((n) => n.seq <= town.epic.cursor).length, 0, '用过的素材删掉了');
   assert.equal(town.epicSys.due(), false);
   assert.ok(town.logs.some((l) => l.type === 'epic'));

@@ -82,10 +82,10 @@ export const SETTINGS = {
   API_KEY: { group: 'llm', ...str(500), default: '', apply: 'live', secret: true, label: '密钥' },
   MODEL: { group: 'llm', ...str(200), default: '', apply: 'live', label: '默认模型', help: '模型名写错时会自动匹配最接近的可用模型' },
   MODEL_FAST: { group: 'llm', ...str(200), default: '', apply: 'live', label: '快模型', help: '高频小任务（内心独白、审核）；不填用默认模型' },
-  MODEL_SMART: { group: 'llm', ...str(200), default: '', apply: 'live', label: '强模型', help: '日报、导演、架构师等重要任务；不填用默认模型' },
+  MODEL_SMART: { group: 'llm', ...str(200), default: '', apply: 'live', label: '强模型', help: '史诗、导演、架构师等重要任务；不填用默认模型' },
   LLM_CONCURRENCY: {
     group: 'llm', ...int(1, 64), default: 4, apply: 'live', label: '并发请求数',
-    help: '同时发给模型服务的请求上限，所有世界共用。其中 1 个名额留给交互（旅人聊天、心声、审核等有人在等结果的调用），居民、导演、日报等后台调用最多同时用「设置值 − 1」个：例如设 4 时后台最多 3 个并行，想要后台 2 个并行就设 3（设 1 时不保留）。遇到限流会自动退避并临时降低并发',
+    help: '同时发给模型服务的请求上限，所有世界共用。其中 1 个名额留给交互（旅人聊天、心声、审核等有人在等结果的调用），居民、导演、史诗等后台调用最多同时用「设置值 − 1」个：例如设 4 时后台最多 3 个并行，想要后台 2 个并行就设 3（设 1 时不保留）。遇到限流会自动退避并临时降低并发',
   },
   LLM_TIMEOUT_MS: { group: 'llm', ...int(5000, 600000), default: 150000, apply: 'live', label: '单次请求超时（毫秒）' },
   LLM_DAILY_TOKENS: { group: 'llm', ...int(0, 1e12), default: (get: SettingGetter) => (get('PUBLIC_MODE') ? 3_000_000 : 0), apply: 'live', label: '每日 token 预算', help: '全站共用，0 = 不限；公网模式默认 300 万' },

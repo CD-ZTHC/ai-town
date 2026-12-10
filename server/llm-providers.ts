@@ -28,7 +28,7 @@ export function openaiCompatible({ baseUrl = '', apiKey = '', fetch: f = null }:
       if (!res.ok) throw Object.assign(new Error(data.error?.message || `HTTP ${res.status}`), { upstreamStatus: res.status });
       return (data.data || []).map((m) => m.id);
     },
-    async complete({ model, messages, temperature, maxTokens, json, schema, signal }: CompleteArgs) {
+    async complete({ model, messages, temperature, maxTokens, json, schema, signal, stream }: CompleteArgs) {
       const res = await fetch(`${base}/chat/completions`, {
         method: 'POST',
         signal,
@@ -40,8 +40,10 @@ export function openaiCompatible({ baseUrl = '', apiKey = '', fetch: f = null }:
           max_tokens: maxTokens,
           reasoning_effort: 'low',
           ...(json ? { response_format: responseFormat(schema) } : {}),
+          ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
         }),
       });
+      if (stream && res.ok && /event-stream/.test(res.headers.get('content-type') || '')) return readStream(res);
       const text = await res.text();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let data: any; // 上游返回的 JSON，按 OpenAI 的格式读取
@@ -59,6 +61,31 @@ export function openaiCompatible({ baseUrl = '', apiKey = '', fetch: f = null }:
       };
     },
   };
+}
+
+/** 读 Chat Completions 的流式返回（SSE）：拼出正文，取最后的 usage 与结束原因 */
+async function readStream(res: Response) {
+  let content = '', finishReason: string | undefined, usage = { prompt: 0, completion: 0 }, buf = '';
+  const dec = new TextDecoder();
+  const take = (line: string) => {
+    if (!line.startsWith('data:')) return;
+    const s = line.slice(5).trim();
+    if (!s || s === '[DONE]') return;
+    let d: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- 上游的 chunk
+    try { d = JSON.parse(s); } catch { return; }
+    if (d.error) throw Object.assign(new Error(d.error.message || '上游流式返回出错'), { upstreamStatus: 0 });
+    const ch = d.choices?.[0];
+    if (ch?.delta?.content) content += ch.delta.content;
+    if (ch?.finish_reason) finishReason = ch.finish_reason;
+    if (d.usage) usage = { prompt: d.usage.prompt_tokens || 0, completion: d.usage.completion_tokens || 0 };
+  };
+  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    buf += dec.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+  }
+  take(buf.trim());
+  return { content, usage, finishReason };
 }
 
 /** Chat Completions 的 response_format：有 schema 时用 json_schema（非严格模式，兼容性更好） */

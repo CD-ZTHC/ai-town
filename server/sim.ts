@@ -468,7 +468,7 @@ export class Town extends EventEmitter {
       this.dailyHooks();
       if (god) this.outlineSys.tick();
       this.endings.tick();
-      if (god) this.epicSys.tick();
+      this.epicSys.tick(); // 史诗不算导演：生活世界里也照常续写（只记账、分章，不改动世界）
       this.autoWeather();
       acc.convo += dtReal;
       if (acc.convo > 0.8) { acc.convo = 0; this.checkConversations(); }
@@ -541,10 +541,6 @@ export class Town extends EventEmitter {
         if (a.kind === 'creature') continue;
         (diaryNight && this.writesDiary(a) ? this.writeDiary(a, every) : Promise.resolve()).then(() => this.condenseMemories(a)).catch(() => {});
       }
-    }
-    if (m >= rh.chronicle && this.flags.newsDay !== d) {
-      this.flags.newsDay = d;
-      this.makeNewspaper().catch(() => {});
     }
   }
 

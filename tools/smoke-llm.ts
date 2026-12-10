@@ -35,6 +35,10 @@ if (MOCK) {
   delete process.env.MODS;
   const fx = loadFixtures();
   fx['世界架构师'] = fx['世界架构师']!.filter((r: unknown) => !JSON.stringify(r).includes('lakeside_story'));
+  // 史诗的录制回复不放进共享录制（无头回放不写史诗）：这里给一份分卷计划和一章够长的正文
+  const prose = Array.from({ length: 60 }, (_, i) => `第${i + 1}盏灯漂到湖心时，岸边的人都停下了手里的活，看那一点光慢慢走远。`).join('');
+  fx['史诗分卷'] ||= [{ title: '湖心灯影', focus: ['林晓雨', '苏婉'], beats: ['湖上浮起来历不明的灯', '晓雨向苏婉打听旧事', '两人在码头找到放灯的人'], hook: '灯底刻着一个陌生的名字' }];
+  fx['撰写史诗'] ||= [{ title: '湖心灯影', body: prose, summary: '萤火节前夜，湖上浮起一圈来历不明的灯。', beats: [], cast: [], tropes: ['夜灯'], beatDone: true }];
   llm.setMock(fixtureMock(fx));
 }
 
@@ -89,9 +93,10 @@ const STEPS = {
     await waitFor(() => r.proposal!.status !== 'review', 60_000);
     return { ok: !['failed', 'rejected'].includes(r.proposal!.status), out: `「${r.proposal!.title}」${r.proposal!.ops.length} 个操作 → ${r.proposal!.status}；考据：${r.proposal!.canon?.severity}${r.proposal!.canon?.issues?.length ? `（${r.proposal!.canon.issues.join('；')}）` : ''}` };
   },
-  async newspaper() {
-    const p = await town.makeNewspaper();
-    return { ok: Boolean(p?.headline), out: `头条：${p?.headline}` };
+  async epic() {
+    town.epicSys.note('arc', '🌀 萤火节前夜，镜湖上浮起一圈不知是谁放的灯', 3);
+    const ch = await town.epicSys.write();
+    return { ok: Boolean(ch), out: ch ? `第${ch.n}章「${ch.title}」${ch.body.length} 字` : '没写成' };
   },
 };
 

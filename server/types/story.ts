@@ -182,6 +182,34 @@ export interface EpicConfig {
   narrator?: string;
   chapter?: { everyDays?: number; minDays?: number; weight?: number; words?: [number, number] };
   volumeEveryChapters?: number;
+  /** 人物卡：性别、称呼、口癖固定下来，写进每一章的提示词，写完按它检查 */
+  cast?: CastCard[];
+}
+/** 史诗的人物卡 */
+export interface CastCard {
+  name: string;
+  gender?: string;
+  age?: number;
+  role?: string;
+  /** 别人怎么称呼 TA */
+  call?: string;
+  /** 说话的习惯、口头禅 */
+  tic?: string;
+  /** 叙述里也算作这个人的简称（检查性别用），如「晓雨」 */
+  aliases?: string[];
+  /** 不要写成的称呼 */
+  avoid?: string[];
+}
+/** 一卷的计划：卷名、焦点人物、3~5 个有因果的节点、卷尾钩子 */
+export interface VolumePlan {
+  part: number;
+  k: number;
+  title: string;
+  focus: string[];
+  beats: Array<{ text: string; done: boolean }>;
+  hook: string;
+  /** 这一卷的第一章 */
+  from: number;
 }
 /** 史料账本的一条 */
 export interface EpicNote { seq: number; t: number; day: number; kind: string; text: string; w: number }
@@ -200,6 +228,10 @@ export interface EpicChapter {
   beats: string[];
   t: number;
   ending?: { id: string; title: string; kind: string } | null;
+  /** 本章用到的套路与意象（下几章避开） */
+  tropes?: string[];
+  /** 本章推进的卷计划节点 */
+  beat?: string;
 }
 /** 史诗的进度（存档 epic） */
 export interface EpicState {
@@ -214,6 +246,17 @@ export interface EpicState {
   failures: number;
   /** 正在等待写的大结局 */
   finalePending?: boolean;
+  /** 进行中的卷计划 */
+  plan?: VolumePlan | null;
+  /** 写完的卷：梗概写下后不再改，全书梗概由它们拼出 */
+  volumes?: Array<{ part: number; k: number; title: string; summary: string; hook?: string }>;
+  /** 旧存档留下的模型梗概（改用分卷梗概之前的部分） */
+  recap?: string;
+  /** 已经记进素材的日记（居民 → 日记的日期）与对话 id */
+  seenDiary?: Record<string, number>;
+  seenTalk?: string[];
+  /** 写作中新出现的人物定下的性别 */
+  cards?: Record<string, { gender: string }>;
 }
 /** 结局进度（存档 endState） */
 export interface EndState {

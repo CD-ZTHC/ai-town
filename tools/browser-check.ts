@@ -197,7 +197,13 @@ await step('02b-life-world', async () => {
   if (hidden.length) throw new Error(`生活世界里还看得见：${hidden.join(' ')}`);
   if (!(await evaluate(`document.body.classList.contains('life-world') && document.querySelector('#dock-play span').textContent === '冒险'`))) throw new Error('没有进入生活世界的界面');
 }, { screenshot: false });
-await step('05-news', async () => { await closeModal(); await click('#btn-news'); await waitFor(() => modalHas(4), 8000, '日报'); });
+// 📜 故事：生活世界里也看得见；打开的是这个世界的小说（书名来自世界包），不是导演的故事面板
+await step('05-story', async () => {
+  await closeModal();
+  if (!(await evaluate(`document.querySelector('#btn-story')?.offsetParent !== null`))) throw new Error('看不见 📜 故事 按钮');
+  await click('#btn-story');
+  await waitFor(() => evaluate(`!!document.querySelector('#modal-card .nv-cover h1')?.textContent.includes('《')`), 8000, '故事阅读器');
+});
 await step('08-help', async () => { await closeModal(); await click('#more-menu [data-cmd="help"]'); await waitFor(() => modalHas(), 8000, '说明'); });
 await step('09-weather', async () => {
   await closeModal();

@@ -345,9 +345,6 @@ function renderLines() {
 function chapter(html) {
   st.chapters.push(html);
 }
-export function onNewspaper(p) {
-  if (app.mode === 'immerse') chapter(`<small>📰 ${esc(app.spec?.voice?.chronicle.name || '日报')} · 第 ${p.day ?? ''} 期</small><h2>${esc(p.headline)}</h2>${p.subhead ? `<p>${esc(p.subhead)}</p>` : ''}`);
-}
 function chapters(S) {
   const m = S.t % 1440;
   if (st.lastMinute != null && st.lastMinute < 360 && m >= 360 || st.lastDay != null && S.day !== st.lastDay && m >= 360) {

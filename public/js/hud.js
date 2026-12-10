@@ -19,7 +19,8 @@ export function init(a) {
   $$('#dock [data-mode]').forEach((b) => b.addEventListener('click', () => app.setMode(b.dataset.mode)));
   $('#btn-weather').addEventListener('click', (e) => UI.weatherMenu(e.currentTarget));
   $('#btn-event').addEventListener('click', UI.eventModal);
-  $('#btn-news').addEventListener('click', () => UI.newsModal());
+  $('#btn-story').addEventListener('click', () => UI.novelModal());
+  $('#life-story')?.addEventListener('click', () => UI.novelModal());
   $('#btn-graph').addEventListener('click', UI.graphModal);
   $('#btn-build').addEventListener('click', () => UI.buildModal());
   $('#btn-evolve').addEventListener('click', () => UI.decisionsModal());
@@ -107,7 +108,7 @@ function commands() {
     ['🔭', '观察模式', () => app.setMode('observe')],
     ...(god ? [['🎬', '沉浸模式', () => app.setMode('immerse')]] : []),
     ...(app.perms.canTry ? [['🎮', app.life ? '冒险模式' : '游戏模式', () => app.setMode('play')]] : []),
-    ['📰', app.spec?.voice?.chronicle.name || '日报', () => UI.newsModal()],
+    ['📜', '故事（这个世界写成的小说）', () => UI.novelModal()],
     ...(god ? [
       ['🕸️', '关系网络', UI.graphModal],
       ['🎭', '故事面板', () => UI.storyModal()],

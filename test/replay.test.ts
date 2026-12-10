@@ -67,10 +67,10 @@ test(`回放 ${DAYS} 个游戏日：没有居民卡住、上限生效、世界�
   for (const a of town.agents) assert.ok(a.memories.length <= 400, `${a.name} 记忆超过上限`);
 
   // 录制的回复确实被用上了，而且产生了对应的结果
-  for (const label of ['规划一天', '对话', '内心独白', '写日记', '撰写日报', '叙事导演']) assert.ok(mock.calls[label] > 0, `没有调用过：${label}`);
-  // 每天至少一期日报（剧情高潮时还会出号外）
-  for (let d = 1; d <= DAYS; d++) assert.ok(town.newspapers.some((p) => p.day === d), `第${d}天没有日报`);
-  for (const type of ['plan', 'convo', 'thought', 'diary', 'news', 'arc']) assert.ok(types.has(type), `没有出现过 ${type} 日志`);
+  for (const label of ['规划一天', '对话', '内心独白', '写日记', '叙事导演']) assert.ok(mock.calls[label] > 0, `没有调用过：${label}`);
+  // 日报已经去掉：不再出报纸
+  assert.equal(town.newspapers.length, 0);
+  for (const type of ['plan', 'convo', 'thought', 'diary', 'arc']) assert.ok(types.has(type), `没有出现过 ${type} 日志`);
 
   // 所有世界操作都记进了审计日志，并且从默认规格重放能得到同样的世界
   const journal = fs.readFileSync(path.join(dir, 'ops.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));

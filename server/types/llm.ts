@@ -21,6 +21,8 @@ export interface CompleteArgs {
   json?: boolean;
   schema?: JsonSchemaSpec | null;
   signal?: AbortSignal;
+  /** 流式返回：长输出（史诗章节）一两分钟才写完，不流式时会被上游网关（如 Cloudflare 100 秒）掐断 */
+  stream?: boolean;
 }
 
 export interface CompleteResult {

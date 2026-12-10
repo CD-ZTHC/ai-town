@@ -1,4 +1,4 @@
-// 其他弹窗：访客化身、发布事件、日报、关系网、说明、管理员
+// 其他弹窗：访客化身、发布事件、关系网、说明、管理员
 import { $, $$, app, closeModal, esc, face, guarded, name, openModal, toast, voice } from './core.js';
 import { closeInspector } from './inspector.js';
 const AV_COLORS = ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4db6ac', '#f06292', '#a1887f'];
@@ -78,49 +78,6 @@ export function eventModal() {
       btn.disabled = false; btn.textContent = '发布 ✨';
     }
   };
-}
-
-export async function newsModal(idx) {
-  const papers = app.newspapers;
-  if (!papers.length) {
-    const card = openModal(`<div class="paper"><div class="masthead"><h1>${esc(voice().chronicle.name)}</h1></div><div class="paper-empty">
-      <p>📰 本报每晚 22:45 出版，记录小镇一天里的大事小情。</p><p>今天的新闻还在发生中……</p>
-      ${app.perms.admin ? '<button class="primary" id="np-now">📝 立即出版今日号外</button>' : ''}</div></div>`, 'paper-wrap');
-    if ($('#np-now', card)) $('#np-now', card).onclick = publishNow;
-    return;
-  }
-  const i = idx ?? papers.length - 1;
-  const p = papers[i];
-  const card = openModal(`
-    <div class="paper-tabs">${papers.map((x, j) => `<button data-i="${j}" class="${i === j ? 'on' : ''}">第${x.day}天</button>`).join('')}${app.perms.admin ? '<button id="np-now" style="margin-left:auto">📝 出版号外</button>' : ''}</div>
-    <div class="paper">
-      <div class="masthead"><h1>${esc(voice().chronicle.name)}</h1>
-        <div class="meta"><span>第 ${p.day} 期 · ${esc(p.weekday || '')}</span><span>YUNXI DAILY</span><span>天气：${esc(app.weathers[p.weather]?.name || '')} · 售价 两颗西瓜籽</span></div></div>
-      <div class="headline">${esc(p.headline)}</div>
-      <div class="subhead">${esc(p.subhead || '')}</div>
-      <div class="lead">${esc(p.lead || '')}</div>
-      <div class="cols">${(p.articles || []).slice(0, 3).map((a) => `<article><h3>${esc(a.title)}</h3>${esc(a.body)}</article>`).join('')}</div>
-      <div class="pfoot">
-        <div class="gossip"><b>🗣️ 街头巷尾</b><br>${esc(p.gossip || '')}</div>
-        <div><div class="quote">“${esc(p.quote?.text || '')}”</div><div style="text-align:right">—— ${esc(p.quote?.who || '')}</div>
-        <div style="margin-top:8px"><b>明日预告：</b>${esc(p.forecast || '')}</div></div>
-      </div>
-    </div>`, 'paper-wrap');
-  $$('.paper-tabs button[data-i]', card).forEach((b) => b.addEventListener('click', () => newsModal(Number(b.dataset.i))));
-  if ($('#np-now', card)) $('#np-now', card).onclick = publishNow;
-}
-
-async function publishNow(e) {
-  const b = e.currentTarget;
-  b.disabled = true;
-  b.textContent = '✒️ 主编正在奋笔疾书……';
-  try {
-    await app.api('/api/newspaper', {});
-    newsModal();
-  } catch (err) {
-    b.disabled = false; b.textContent = '📝 重试';
-    toast(`⚠️ 出版失败：${esc(err.message)}`);
-  }
 }
 
 export async function graphModal() {
@@ -228,7 +185,7 @@ export function helpModal() {
   openModal(`<h2>${esc(voice().emoji)} 欢迎来到${esc(voice().name)}</h2>
   <div class="sub">${esc(voice().ui?.welcome || '')}</div>
   <div class="help-modes">
-    ${life ? `<button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程与日记，翻阅日报。</small></button>
+    ${life ? `<button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程与日记，翻开📜故事读这个世界写成的小说。</small></button>
     ${app.perms.canTry ? `<button data-go="play"><b>⚔️ 冒险模式</b><small>以${esc(who)}的身份上岸：采集、制作、打工、送礼，把技能一段段练上去。</small></button>` : ''}` : `<button data-go="observe"><b>🔭 观察模式</b><small>点击居民查看日程、记忆、关系与日记；发布事件、改变天气、翻阅日报。</small></button>
     <button data-go="immerse"><b>🎬 沉浸模式</b><small>隐藏界面，镜头自动去有故事的地方，对白变成字幕。适合挂着慢慢看。</small></button>
     ${app.perms.canTry ? '<button data-go="play"><b>🎮 游戏模式</b><small>以旅人的身份走进小镇，走到居民身边和 TA 聊天——TA 会记住你。</small></button>' : ''}`}
@@ -245,7 +202,7 @@ export function helpModal() {
 
 export function adminModal() {
   openModal(`<h2>🔐 管理</h2>
-  <div class="sub">${app.perms.admin ? '已登录为管理员：可以调速、暂停、立即出版号外和重置小镇。' : '输入管理员令牌后，可以调速、暂停、立即出版号外和重置小镇。'}</div>
+  <div class="sub">${app.perms.admin ? '已登录为管理员：可以调速、暂停和重置小镇。' : '输入管理员令牌后，可以调速、暂停和重置小镇。'}</div>
   <form id="admin-form" class="chatin">${app.perms.admin ? '<span class="quota" style="flex:1">已登录为管理员</span><button class="ghost" type="button" id="admin-out">退出登录</button>' : '<input id="admin-token" type="password" autocomplete="current-password" placeholder="管理员令牌"><button class="send">登录</button>'}</form>
   ${app.perms.admin ? '<div class="row"><button class="ghost" id="help-reset">🔄 重置小镇</button></div>' : ''}`, 'help');
   $('#admin-form')?.addEventListener('submit', async (e) => {

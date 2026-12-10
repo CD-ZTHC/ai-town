@@ -185,11 +185,13 @@ test('存档：档案、节点库存与随机数随世界存档保存，重启�
   assert.equal(R.countOf(q.bag, 'lantern', 3), 1);
 });
 
-test('生活世界关掉上帝视角的后台推演，居民日常照常', () => {
+test('生活世界关掉上帝视角的后台推演，居民日常照常；史诗照常续写', () => {
   const town = make();
   assert.equal(town.life.directorsOff, true, '云溪镇默认关掉导演');
   const calls: string[] = [];
-  for (const k of ['director', 'migration', 'council', 'outlineSys', 'epicSys'] as const) {
+  let epicTicks = 0;
+  town.epicSys.tick = () => { epicTicks++; };
+  for (const k of ['director', 'migration', 'council', 'outlineSys'] as const) {
     const sys = (town as unknown as Record<string, { tick: () => void }>)[k];
     sys.tick = () => { calls.push(k); };
   }
@@ -197,6 +199,7 @@ test('生活世界关掉上帝视角的后台推演，居民日常照常', () =>
   for (let i = 0; i < 50; i++) town.advance(0.5);
   assert.ok(town.t > t0, '时间照常走');
   assert.deepEqual(calls, [], `不该跑：${calls.join(' ')}`);
+  assert.ok(epicTicks > 0, '史诗不算导演，照常检查要不要写');
   // life.json 写 "directors": true 时打开
   assert.equal(LifeSchema.parse({ ...JSON.parse(fs.readFileSync('worlds/yunxi/life.json', 'utf8')), directors: true }).directors, true);
   assert.equal(LifeSchema.parse(JSON.parse(fs.readFileSync('worlds/yunxi/life.json', 'utf8'))).directors, false);

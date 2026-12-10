@@ -34,6 +34,8 @@ export interface ChatOptions {
   provider?: Provider | null;
   cls?: LlmClass | null;
   onTokens?: ((tokens: number) => void) | null;
+  /** 流式返回（长输出用，见 CompleteArgs.stream） */
+  stream?: boolean;
 }
 
 /** 通道里排队的任务 */
@@ -138,7 +140,7 @@ const serverLane = new Lane({
   jsonMode: setting('LLM_JSON_MODE'), schemaMode: setting('LLM_JSON_SCHEMA'),
 });
 lanes.set('server', serverLane);
-// 模型分档：fast 用于高频的小任务（独白、审核），smart 用于低频的重要任务（日报、叙事导演、世界架构师）。
+// 模型分档：fast 用于高频的小任务（独白、审核），smart 用于低频的重要任务（史诗、叙事导演、世界架构师）。
 // 未配置的档位回落到 MODEL，因此只配置 MODEL 时行为与之前完全一致。
 const serverProfile: Profile = {
   lane: serverLane,
@@ -348,7 +350,7 @@ export function failureKind(err: unknown): FailureKind {
 const FATAL = new Set<FailureKind>(['balance', 'auth', 'model', 'address']);
 
 let seq = 0;
-async function rawChat(profile: Profile, messages: ChatMessage[], { maxTokens = 3000, temperature = 0.9, label = 'llm', agent = null, timeoutMs = null, attempts = 3, tier = 'default', json = false, schema = null, model: override = '', provider: providerOverride = null, cls = null, onTokens = null }: ChatOptions, ctx: CallContext = {}): Promise<string> {
+async function rawChat(profile: Profile, messages: ChatMessage[], { maxTokens = 3000, temperature = 0.9, label = 'llm', agent = null, timeoutMs = null, attempts = 3, tier = 'default', json = false, schema = null, model: override = '', provider: providerOverride = null, cls = null, onTokens = null, stream = false }: ChatOptions, ctx: CallContext = {}): Promise<string> {
   const l = profile.lane;
   await ensureModel(profile);
   // override：进化引擎的评审 Agent 可以指定另一个模型（评审模型）
@@ -370,7 +372,7 @@ async function rawChat(profile: Profile, messages: ChatMessage[], { maxTokens = 
       const jsonOn = json && l.jsonMode && profile.jsonMode;
       const schemaOn = Boolean(schema && jsonOn && l.schemaMode && profile.schemaMode);
       try {
-        const { content, usage, finishReason } = await (providerOverride || l.provider).complete({ model, messages, temperature, maxTokens, json: jsonOn, ...(schemaOn ? { schema } : {}), signal: ctrl.signal });
+        const { content, usage, finishReason } = await (providerOverride || l.provider).complete({ model, messages, temperature, maxTokens, json: jsonOn, ...(schemaOn ? { schema } : {}), ...(stream ? { stream: true } : {}), signal: ctrl.signal });
         stats.promptTokens += usage.prompt;
         stats.completionTokens += usage.completion;
         const tokens = usage.prompt + usage.completion;
