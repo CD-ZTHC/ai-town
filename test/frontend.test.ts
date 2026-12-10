@@ -1,6 +1,7 @@
 // 前端的纯函数（不依赖 DOM，在 Node 里直接导入）：拆分前后行为保持一致
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { h2, vnoise, hexToRgb, mix, lerp, clamp01, skyAt, Renderer, TS } from '../public/js/render.js';
 import { esc, fmtTime, sparkline, bodyHTML } from '../public/js/ui.js';
 
@@ -108,4 +109,56 @@ test('看哪张地图：未开放的区域里有正在看的人时不切回主�
   assert.deepEqual(camRange(1000, 300, 2, 200, 0, 60, 60), [140, 760]);
   // 地图比屏幕小：居中在没被挡住的地方
   assert.deepEqual(camRange(400, 300, 2, 200, 0, 60, 60), [150, 150]);
+});
+
+
+test('修炼条件文案：未满显示还差几次，做满只写分数', async () => {
+  const { trainCondLabel, TRAIN_TEXT } = await import('../public/js/life/train.js');
+  assert.equal(TRAIN_TEXT.block, '挡住攻击');
+  assert.equal(trainCondLabel('use', 3, 20), '使出来 3/20 · 还差 17 次');
+  assert.equal(trainCondLabel('block', 20, 20), '挡住攻击 20/20');
+  assert.equal(trainCondLabel('hit', 0, 10), '打中影子 0/10 · 还差 10 次');
+});
+
+test('叙事下线标记：life.narrative === false 才关小说入口（yunxi 默认保持）', () => {
+  const src = fs.readFileSync('public/js/main.js', 'utf8');
+  assert.match(src, /app\.narrativeOff = Boolean\(app\.life && app\.life\.narrative === false\)/);
+  const css = fs.readFileSync('public/life.css', 'utf8');
+  assert.match(css, /body\.narrative-off #btn-story/);
+  assert.match(css, /body\.narrative-off #life-story/);
+  assert.doesNotMatch(css, /body\.narrative-off #festival-chip/, '节日倒计时由世界包去掉，前端不单独藏');
+});
+
+test('快速前往：从地图地点挑，不依赖 app.spec.locations；排除住家、废墟和没开放的区域', async () => {
+  const { gotoPlaces } = await import('../public/js/ui/places.js');
+  const rw = {
+    town: { buildings: [{ id: 'house_lin', kind: 'house' }, { id: 'cafe', kind: 'cafe' }], locations: {
+      cafe: { name: '咖啡馆', indoor: 'cafe', spots: [{ x: 1, y: 1 }] }, house_lin: { name: '林家', indoor: 'house_lin', spots: [{ x: 2, y: 2 }] },
+      park: { name: '公园', rect: { x: 0, y: 0, w: 3, h: 3 }, spots: [] }, old: { name: '旧屋', ruin: true, spots: [{ x: 3, y: 3 }] } } },
+    moonrealm: { locations: { moon_gate: { name: '月之渡口', spots: [{ x: 1, y: 1 }] } } },
+  };
+  const ids = (o) => gotoPlaces(rw, o).map(([id]) => id).sort();
+  assert.deepEqual(ids({}), ['cafe', 'park']);
+  assert.deepEqual(ids({ moonrealm: { open: true } }), ['cafe', 'moon_gate', 'park']);
+  assert.equal(gotoPlaces(rw, { moonrealm: { open: true } }).find(([id]) => id === 'moon_gate')[1].region, 'moonrealm');
+  assert.deepEqual(gotoPlaces(undefined, undefined), []);
+  const src = fs.readFileSync('public/js/ui/modals.js', 'utf8');
+  assert.doesNotMatch(src, /Object\.entries\(app\.spec\.locations\)/);
+});
+
+test('当面交易：只认快照里的 you 区分双方，错误用 error，接口缺失安全降级', async () => {
+  const T = await import('../public/js/life/trade.js').catch(() => null);
+  // trade.js 依赖浏览器里的 ui.js；Node 里导不进就只做源码检查
+  const src = fs.readFileSync('public/js/life/trade.js', 'utf8');
+  assert.doesNotMatch(src, /\.you \?\? [a-z]+\.me|t\.me\b/, '不读 me 当身份标记');
+  assert.doesNotMatch(src, /\.msg\b|\.code\b/, '错误只看 HTTP 状态 + error');
+  if (!T) return;
+  assert.equal(T.tradeSide({ you: 'guest' }), 'guest');
+  assert.equal(T.tradeSide({ me: 'host' }), null);
+  const v = T.tradeView({ id: 't1', state: 'open', you: 'host', host: { uid: 'a', name: '甲' }, guest: { uid: 'b', name: '乙' }, myOffer: { coin: 5, items: [] }, theirOffer: { coin: 0, items: [{ item: 'herb', tier: 0, n: 2 }] }, myReady: false, theirReady: true });
+  assert.equal(v.other.name, '乙'); assert.equal(v.myOffer.coin, 5); assert.equal(v.theirReady, true);
+  assert.equal(T.tradeView({ state: 'invited', you: 'guest', host: { name: '甲' }, guest: {} }).invitedMe, true);
+  assert.ok(T.tradeMissing(404) && T.tradeMissing(501) && !T.tradeMissing(400));
+  const body = T.offerBody('t1', { coin: '7.8', items: { 'herb|0': 5, 'ore|1': 0 } }, [{ item: 'herb', tier: 0, n: 3 }]);
+  assert.deepEqual(body, { tradeId: 't1', coin: 7, items: [{ item: 'herb', tier: 0, n: 3 }] });
 });
