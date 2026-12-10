@@ -121,3 +121,19 @@ test('重复的句子和连续三章同样的开头会被要求改写（最后�
   assert.ok(town.epicSys.check({ body: body('庚').replace(/林晓雨/g, '周姨') }).soft.some((s) => s.includes('不要叫成「周姨」')));
   town.stop();
 });
+
+test('素材：模型写得慢、晚落地的日记和对话，下一次检查时补记（不按日期丢掉），记过的不重复', () => {
+  const town = make();
+  town.epicSys.dailyMaterial(1);
+  assert.equal(town.epicNotes.filter((n) => n.kind === 'talk' || n.kind === 'diary').length, 0);
+  // 第 1 天开始的对话、第 1 天晚上的日记，到第 2 天才写完
+  town.convoLog.push({ id: 'late', a: 'lin', b: 'su', t: 600, where: 'cafe', summary: '晓雨请苏墨帮忙排节目', lines: [{ speaker: 'lin', text: '帮帮我呀' }] } as never);
+  town.byId.lin!.diary.push({ day: 2, text: '今天苏墨答应帮忙了。' } as never);
+  town.t = 1440 + 23 * 60 + 40;
+  town.epicSys.dailyMaterial(2);
+  town.epicSys.dailyMaterial(2);
+  assert.equal(town.epicNotes.filter((n) => n.kind === 'talk').length, 1);
+  assert.equal(town.epicNotes.filter((n) => n.kind === 'diary').length, 1);
+  assert.ok(town.epicNotes.find((n) => n.kind === 'talk')!.text.includes('林晓雨：“帮帮我呀”'));
+  town.stop();
+});

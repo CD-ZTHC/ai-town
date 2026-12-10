@@ -252,6 +252,9 @@ export interface EpicState {
   volumes?: Array<{ part: number; k: number; title: string; summary: string; hook?: string }>;
   /** 旧存档留下的模型梗概（改用分卷梗概之前的部分） */
   recap?: string;
+  /** 已经记进素材的日记（居民 → 日记的日期）与对话 id */
+  seenDiary?: Record<string, number>;
+  seenTalk?: string[];
   /** 写作中新出现的人物定下的性别 */
   cards?: Record<string, { gender: string }>;
 }

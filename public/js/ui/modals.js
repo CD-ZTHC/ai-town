@@ -202,7 +202,7 @@ export function helpModal() {
 
 export function adminModal() {
   openModal(`<h2>🔐 管理</h2>
-  <div class="sub">${app.perms.admin ? '已登录为管理员：可以调速、暂停、立即出版号外和重置小镇。' : '输入管理员令牌后，可以调速、暂停、立即出版号外和重置小镇。'}</div>
+  <div class="sub">${app.perms.admin ? '已登录为管理员：可以调速、暂停和重置小镇。' : '输入管理员令牌后，可以调速、暂停和重置小镇。'}</div>
   <form id="admin-form" class="chatin">${app.perms.admin ? '<span class="quota" style="flex:1">已登录为管理员</span><button class="ghost" type="button" id="admin-out">退出登录</button>' : '<input id="admin-token" type="password" autocomplete="current-password" placeholder="管理员令牌"><button class="send">登录</button>'}</form>
   ${app.perms.admin ? '<div class="row"><button class="ghost" id="help-reset">🔄 重置小镇</button></div>' : ''}`, 'help');
   $('#admin-form')?.addEventListener('submit', async (e) => {

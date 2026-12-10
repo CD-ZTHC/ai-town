@@ -156,15 +156,20 @@ export class EpicSystem {
     const mentions = (name: string) => today.filter((n) => n.text.includes(name)).length;
     const focus = new Set(this.st.plan?.focus || []);
     const score = (name: string) => mentions(name) + (focus.has(name) ? 2 : 0);
-    const writers = town.agents.filter((a) => a.kind !== 'creature' && a.diary.at(-1)?.day === day && score(a.name) > 0)
-      .sort((a, b) => score(b.name) - score(a.name)).slice(0, 4);
-    for (const a of writers) this.note('diary', `${a.name}的日记：${str(a.diary.at(-1)!.text, 160)}`, 0);
+    // 日记和对话都要等模型写完才落地（模型慢时会晚上大半天），所以按「还没记过的」挑，不按日期
+    const st = this.st;
+    const seenDiary = (st.seenDiary ||= {});
+    const writers = town.agents.filter((a) => a.kind !== 'creature' && (a.diary?.at(-1)?.day ?? 0) > (seenDiary[a.id] ?? 0))
+      .sort((a, b) => score(b.name) - score(a.name)).slice(0, 3);
+    for (const a of writers) { seenDiary[a.id] = a.diary.at(-1)!.day; this.note('diary', `${a.name}的日记：${str(a.diary.at(-1)!.text, 160)}`, 0); }
     // 几段对话（日报去掉之后，居民的日常从这里进素材）：焦点人物优先，其次说得多的
-    const start = (day - 1) * 1440, end = day * 1440;
+    const seen = new Set(st.seenTalk || []);
     const nameOf = (id: string) => town.byId[id]?.name || id;
-    const talks = (town.convoLog || []).filter((c) => c.t >= start && c.t < end && c.summary)
+    const talks = (town.convoLog || []).filter((c) => c.summary && !seen.has(c.id) && c.t >= (day - 3) * 1440)
       .map((c) => ({ c, s: (focus.has(nameOf(c.a)) ? 2 : 0) + (focus.has(nameOf(c.b)) ? 2 : 0) + Math.min(3, c.lines.length / 3) }))
       .sort((x, y) => y.s - x.s).slice(0, 3).sort((x, y) => x.c.t - y.c.t);
+    // 没挑上的也算看过（每天只取最好的几段）
+    st.seenTalk = [...(st.seenTalk || []), ...(town.convoLog || []).filter((c) => c.summary && !seen.has(c.id)).map((c) => c.id)].slice(-200);
     for (const { c } of talks) {
       const lines = c.lines.slice(0, 2).map((l) => `${nameOf(l.speaker)}：“${str(l.text, 40)}”`).join(' ');
       this.note('talk', `${nameOf(c.a)}和${nameOf(c.b)}${c.where ? `在${town.locName(c.where)}` : ''}聊天：${str(c.summary, 80)}｜${lines}`, 0);
