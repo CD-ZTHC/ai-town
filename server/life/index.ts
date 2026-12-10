@@ -10,6 +10,8 @@ import { loadLife } from './spec.ts';
 import type { LifeSpec } from './spec.ts';
 import * as R from './rules.ts';
 import type { Profile } from './rules.ts';
+import { LifeError } from './errors.ts';
+import { TradeSystem } from './trade.ts';
 import { LifeFight, fightState, lifeMaxHp, lifeAtk, weaponOf, LIFE_KIT } from './fight.ts';
 
 export interface LifeState {
@@ -29,7 +31,6 @@ const SAY_MAX = 30;
 const STRESS_WIN = 30_000, STRESS_MAX = 5;
 
 type Rect = { x: number; y: number; w: number; h: number; entrance?: { x: number; y: number } };
-class LifeError extends Error { status: number; constructor(msg: string, status = 400) { super(msg); this.status = status; } }
 const fail = (msg: string, status = 400): never => { throw new LifeError(msg, status); };
 
 export class LifeSystem {
@@ -49,12 +50,15 @@ export class LifeSystem {
   now: () => number;
   /** 驱影：战斗技能、影子怪、昏倒（life/fight.ts） */
   fight: LifeFight;
+  /** 当面交易（只在内存里，不进存档） */
+  trade: TradeSystem;
 
   constructor(town: Town, opts: { now?: () => number; spec?: LifeSpec | null } = {}) {
     this.town = town;
     this.now = opts.now || (() => town.now());
     this.spec = opts.spec !== undefined ? opts.spec : loadLife(town.worldId);
     this.fight = new LifeFight(this);
+    this.trade = new TradeSystem(this);
   }
   /** 随机数：跟着存档走（读档后从断点继续） */
   get rng(): Rng {

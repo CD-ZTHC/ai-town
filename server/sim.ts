@@ -158,6 +158,8 @@ export class Town extends EventEmitter {
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
   declare life: LifeSystem;
+  /** 由世界托管（worlds/host.ts）设置：这位账号现在有没有连着的页面（交易掉线判断）；没设置时不判掉线 */
+  declare isViewerOnline?: (uid: string) => boolean;
   declare proposalSystem: ProposalSystem;
   declare council: Council;
   declare mapPressure: MapPressure;
@@ -458,6 +460,7 @@ export class Town extends EventEmitter {
       this.rules.tick();
       this.creatures.tick(dtGame);
       this.life?.fight.tick();
+      this.life?.trade.tick();
       this.threats.tick(dtGame);
       this.combatTick(dtReal);
       this.adventureTick();
