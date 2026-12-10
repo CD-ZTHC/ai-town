@@ -10,7 +10,7 @@ const name = z.string().min(1).max(16);
 const counts = z.record(ID, z.number().int().min(1).max(20));
 const StatGain = z.object({ stamina: z.number().int().min(0).max(20).optional(), craft: z.number().int().min(0).max(5).optional(), eye: z.number().int().min(0).max(5).optional(), hp: z.number().int().min(0).max(20).optional() });
 /** 怪物的一种出招（docs/design/combat-life.md）：kind 决定怎么被克——普攻被防御挡、重击破防御、远程反击接不住 */
-const AttackKind = z.enum(['strike', 'smash', 'bolt']);
+const AttackKind = z.enum(['strike', 'smash', 'bolt', 'spin']);
 /** 战斗技能（kind: combat）：怎么出招、花多少体力、怎么练（借鉴：每段有修炼条件，做到了才涨熟练度） */
 const CombatSkill = z.object({
   /** 出招方式：attack 打人（kind 是攻击类别），stance 架势（举起来等对方出手） */
@@ -28,6 +28,11 @@ const CombatSkill = z.object({
   hold: z.number().int().min(1).max(40).optional(),
   power: z.number().min(0).max(5).default(1),
   stamina: z.number().int().min(0).max(20).default(0),
+  /** 攻击范围形状（旋风 = circle） */
+  shape: z.enum(['single', 'circle', 'line', 'cone']).optional(),
+  radius: z.number().min(0).max(6).optional(),
+  /** 远程叠弹上限（萤火弹第二阶段 = 3） */
+  chargesMax: z.number().int().min(1).max(5).optional(),
   /** 修炼：事件 → 每次给多少熟练度（按段位递减）；每段最多算 n 次 */
   train: z.partialRecord(z.enum(['use', 'hit', 'block', 'counter', 'break', 'drive', 'down']), z.object({ exp: z.number().min(0).max(50), n: z.number().int().min(1).max(200) })),
 });
@@ -35,6 +40,8 @@ const Weapon = z.object({ tool: ID, name, atk: z.number().min(0).max(20), recove
 const Monster = z.object({
   /** 同时最多几只、出现的地点（world.json 的地点 id）、视野（格）、多久补一只（游戏分钟） */
   max: z.number().int().min(1).max(8), haunts: z.array(ID).min(1).max(8), aggro: z.number().min(1).max(10), respawn: z.number().min(1).max(600),
+  /** 刷在哪个区域（默认 town；暗月界副本怪写 moonrealm） */
+  region: ID.optional(),
   hp: z.number().int().min(1).max(500), atk: z.number().min(0).max(50), def: z.number().min(0).max(30).default(0),
   /** 出招：weight 越大越常用；windup 就是预警的拍数（重击 ≥ 5） */
   attacks: z.array(z.object({ id: ID, name, kind: AttackKind, windup: z.number().int().min(1).max(12), recover: z.number().int().min(0).max(12).default(3), range: z.number().min(0.5).max(8), power: z.number().min(0).max(5).default(1), cd: z.number().int().min(0).max(80).default(0), weight: z.number().positive() })).min(1).max(4),
@@ -46,8 +53,19 @@ export const LifeSchema = z.object({
   tiers: z.array(z.object({ name: z.string().min(1).max(2), color: z.string().regex(/^#[0-9a-f]{6}$/i), mul: z.number().min(0.1).max(10) })).length(4),
   ranks: z.array(z.string().min(1).max(6)).min(2).max(20),
   stats: z.object({ stamina: z.object({ name, base: z.number().int().min(10).max(500) }), craft: z.object({ name, base: z.number().int().min(0) }), eye: z.object({ name, base: z.number().int().min(0) }) }),
-  /** 后台导演推演（叙事导演、人员流动、议会、建筑师、大纲、史诗）：生活世界默认关掉，玩家才是故事的主角 */
+  /** 后台导演推演（叙事导演、人员流动、议会、建筑师、大纲）：生活世界默认关掉，玩家才是故事的主角 */
   directors: z.boolean().default(false),
+  /**
+   * 叙事开关（镜川等 MMORPG 世界可整体关掉剩余 LLM 叙事）。
+   * 缺省全部为 true，保持云溪镇现有行为；字段显式 false 才关。
+   */
+  narrative: z.object({
+    scheduleLlm: z.boolean().default(true),
+    diary: z.boolean().default(true),
+    reflect: z.boolean().default(true),
+    epic: z.boolean().default(true),
+    conversations: z.boolean().default(true),
+  }).default({ scheduleLlm: true, diary: true, reflect: true, epic: true, conversations: true }),
   start: z.object({ coin: z.number().int().min(0).max(10000), items: counts.default({}) }),
   skills: z.record(ID, z.object({ name, emoji: z.string().max(8), kind: z.enum(['gather', 'craft', 'combat']), desc: z.string().max(60), rankUp: StatGain.default({}), combat: CombatSkill.optional(),
     /** 这一阶段最高练到第几段（MVP 五品封顶） */ cap: z.number().int().min(1).max(19).optional() })),

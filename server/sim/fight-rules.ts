@@ -55,6 +55,10 @@ export interface Fighter extends UnitRef {
   protect?: UnitRef | null;
   /** 已经说过的关键台词（low 濒死） */
   said?: string[];
+  /** 站不稳量表 0~100：挨打下降，归零则倒地（第二阶段）；开打时 100 */
+  stability?: number;
+  /** 远程叠弹：skillId → 已叠发数（放出后清零） */
+  charges?: Record<string, number>;
 }
 
 export interface Fight {
@@ -121,6 +125,8 @@ export interface Skill {
   /** 生活世界：用一次花多少体力、对应哪个生活技能（练熟练度） */
   stamina?: number;
   life?: string;
+  /** 远程叠弹：最多叠几发再放出（萤火弹第二阶段 = 3） */
+  chargesMax?: number;
 }
 
 // ---------- 猜拳（docs/design/combat-life.md；借鉴：重击破防御、防御挡普攻、反击接近身） ----------
@@ -151,13 +157,43 @@ export const counterDamage = (incoming: number, atk: number, rank: number): numb
 /** 防御挡住近身攻击时，对方被震得站不稳几拍（段位越高越久） */
 export const blockStun = (rank: number): number => 3 + Math.floor(rank / 2);
 
+/** 站不稳量表（第二阶段）：满值、各攻击类别一次命中扣多少、倒地硬直拍数 */
+export const STABILITY_MAX = 100;
+export const STABILITY_HIT: Record<AttackKind, number> = { strike: 18, smash: 45, bolt: 22, spin: 28 };
+export const KNOCKDOWN_BEATS = 8;
+/** 扣稳定性：返回是否触发倒地（归零） */
+export function applyStability(f: Pick<Fighter, 'stability'>, kind: AttackKind, mul = 1): { stability: number; down: boolean } {
+  const cur = f.stability ?? STABILITY_MAX;
+  const next = Math.max(0, cur - Math.round((STABILITY_HIT[kind] || STABILITY_HIT.strike) * mul));
+  f.stability = next <= 0 ? STABILITY_MAX : next; // 倒地后回满，下一轮重新积
+  return { stability: next <= 0 ? 0 : next, down: next <= 0 };
+}
+
+/** 叠弹：在现有发数上 +1，封顶 chargesMax；返回叠完后的发数 */
+export function addCharge(f: Pick<Fighter, 'charges'>, skill: string, max: number): number {
+  if (max <= 1) return 1;
+  const cur = f.charges?.[skill] || 0;
+  const n = Math.min(max, cur + 1);
+  f.charges = { ...(f.charges || {}), [skill]: n };
+  return n;
+}
+export const takeCharges = (f: Pick<Fighter, 'charges'>, skill: string): number => {
+  const n = f.charges?.[skill] || 1;
+  if (f.charges) delete f.charges[skill];
+  return Math.max(1, n);
+};
+
 export const SHAPES = ['single', 'circle', 'line', 'cone'] as const;
 
 /** 内建招式：普攻（所有单位都有）、闪避（化身） */
 export const STRIKE: Skill = { id: 'strike', name: '普攻', emoji: '👊', windup: 1, recover: 3, range: 1.6, shape: 'single', radius: 0, cd: 0, role: 'damage', power: 1 };
-export const DODGE: Skill = { id: 'dodge', name: '闪避', emoji: '💨', windup: 0, recover: 1, range: 0, shape: 'single', radius: 0, cd: 10, role: 'move' };
-export const DODGE_CELLS = 2.5;
-export const DODGE_BEATS = 3;
+export const DODGE: Skill = { id: 'dodge', name: '闪避', emoji: '💨', windup: 0, recover: 1, range: 0, shape: 'single', radius: 0, cd: 8, role: 'move' };
+/** 闪避第二阶段：距离更远、无敌更久、冷却更短；段位由生活技能 brawl 再加成（见 dodgeCells） */
+export const DODGE_CELLS = 3.0;
+export const DODGE_BEATS = 5;
+/** 段位每 2 段多冲 0.25 格，最多 +0.75 */
+export const dodgeCells = (rank = 0): number => DODGE_CELLS + Math.min(0.75, 0.25 * Math.floor(rank / 2));
+export const dodgeBeats = (rank = 0): number => DODGE_BEATS + Math.min(2, Math.floor(rank / 3));
 
 /** 能力 → 招式（没有 combat 块的能力不能在战斗里用） */
 export function abilitySkill(ab: Ability): Skill | null {
@@ -271,7 +307,7 @@ export function unitVec(x: number, y: number): { x: number; y: number } | null {
 /** 弹道（line 招式，§5.2）：每拍飞多少格 */
 export const PROJECTILE_STEP = 2.5;
 /** 弹道：每拍推进一次，沿途每 1/4 格检查一次 */
-export interface Projectile { id: string; by: UnitRef; side: 0 | 1; skill: string; x: number; y: number; dx: number; dy: number; left: number; width: number }
+export interface Projectile { id: string; by: UnitRef; side: 0 | 1; skill: string; x: number; y: number; dx: number; dy: number; left: number; width: number; /** 叠弹发数，命中时乘到伤害 */ charges?: number }
 
 // ---------- 规则 AI ----------
 export interface Situation {
