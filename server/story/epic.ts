@@ -289,7 +289,7 @@ ${picked.map((n) => `[第${n.day}天] ${n.text}`).join('\n') || '（还很平静
     const out = await llm.chatJSON([
       this.town.sys(`你现在是《${this.config().title}》的作者，正在构思下一卷。`),
       { role: 'user', content: this.planPrompt() },
-    ], { label: '史诗分卷', agent: this.config().title, tier: 'smart', maxTokens: 3000, timeoutMs: 180_000, attempts: 2, temperature: 0.8 }).catch((e) => { console.warn('[epic] 分卷：', (e as Error).message); return null; });
+    ], { label: '史诗分卷', agent: this.config().title, tier: 'smart', maxTokens: 3000, timeoutMs: 180_000, attempts: 2, temperature: 0.8, stream: true }).catch((e) => { console.warn('[epic] 分卷：', (e as Error).message); return null; });
     const beats = (Array.isArray(out?.beats) ? out.beats : []).map((b: unknown) => str(b, 60)).filter(Boolean).slice(0, 5);
     if (!out || beats.length < 3 || !str(out.title, 12)) return null;
     const k = (st.volumes || []).filter((v) => v.part === st.part).length + 1;
@@ -385,7 +385,7 @@ ${final && end ? `\n世界已经走到结局「${end.title}」（${end.kind === 
         const out = await llm.chatJSON([
           town.sys(`你现在是《${cfg.title}》的作者，把这个世界里真实发生的事写成小说。`),
           { role: 'user', content: issue ? `${content}\n\n上一次写的有问题：${issue}。请修改后重新输出完整的 JSON。` : content },
-        ], { label: '撰写史诗', agent: cfg.title, tier: 'smart', maxTokens: 10000, timeoutMs: 300_000, attempts: 2, temperature: 0.8 });
+        ], { label: '撰写史诗', agent: cfg.title, tier: 'smart', maxTokens: 10000, timeoutMs: 300_000, attempts: 2, temperature: 0.8, stream: true });
         if (out && typeof out.body === 'string') out.body = unifyQuotes(out.body.trim());
         const { hard, soft } = this.check(out);
         issue = [...hard, ...soft].join('；');

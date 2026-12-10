@@ -137,3 +137,16 @@ test('素材：模型写得慢、晚落地的日记和对话，下一次检查�
   assert.ok(town.epicNotes.find((n) => n.kind === 'talk')!.text.includes('林晓雨：“帮帮我呀”'));
   town.stop();
 });
+
+test('长输出走流式：拼出正文，取 usage 与结束原因', async () => {
+  const { openaiCompatible } = await import('../server/llm-providers.ts');
+  let sent: Record<string, unknown> = {};
+  const sse = ['data: {"choices":[{"delta":{"content":"{\\"body\\":\\"雨"}}]}', 'data: {"choices":[{"delta":{"content":"停了\\"}"},"finish_reason":"stop"}]}', 'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":7}}', 'data: [DONE]', ''].join('\n\n');
+  const fetch = (async (_u: string, init: { body: string }) => { sent = JSON.parse(init.body); return new Response(sse, { headers: { 'content-type': 'text/event-stream' } }); }) as unknown as typeof globalThis.fetch;
+  const p = openaiCompatible({ baseUrl: 'http://x/v1', apiKey: 'k', fetch });
+  const r = await p.complete({ model: 'm', messages: [], json: true, stream: true });
+  assert.equal(sent.stream, true);
+  assert.equal(r.content, '{"body":"雨停了"}');
+  assert.deepEqual(r.usage, { prompt: 5, completion: 7 });
+  assert.equal(r.finishReason, 'stop');
+});
