@@ -8,6 +8,7 @@ import * as UI from './ui.js';
 import * as HUD from './hud.js';
 import { lineHTML, noteHTML } from './ui/transcript.js';
 import * as Life from './life.js';
+import * as Trade from './life/trade.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -47,6 +48,7 @@ export function init(a) {
   app = a;
   Local.init(a);
   Life.init(a);
+  Trade.init(a);
   a.redrawDialog = () => renderDialog();
   // 实时通道上回来的出招失败（docs/design/realtime.md §3）
   Realtime.init(a, { onError: (reason) => { if (now() - st.errT > 1500) { st.errT = now(); UI.toast(`⚔️ ${esc(reason)}`, 1800); } } });
@@ -220,6 +222,7 @@ export function key(e) {
   if (k === 'escape') {
     if (!$('#modal').hidden || !$('#inspector').hidden) return UI.escape();
     if (st.talk) return closeDialog();
+    if (Trade.close()) return;
     if (Life.closePanel()) return;
     return askExit();
   }
@@ -250,20 +253,33 @@ export function free() { st.free = true; }
 
 // ---------- 即时战斗 ----------
 const BEAT_MS = 250;
-/** 生活世界（驱影）：技能栏是生活技能里的战斗技能——1 防御、2 重击、3 反击、4 萤火弹 */
+/** 生活世界（驱影）：技能栏是生活技能里的战斗技能——按 life.json 里 combat 技能自动排（镇芯加旋风等会跟着出现） */
 const lifeCombat = () => { const S = Life.world()?.spec; return S?.combat && S.monsters ? S : null; };
-const LIFE_KIT = { guard: 'guard', smash: 'smash', counter: 'counter', firefly: 'firefly_shot' };
-const kit = () => (lifeCombat() ? Object.values(LIFE_KIT) : app.spec?.combat?.avatarKit || []);
-/** 生活技能 id（萤火弹的招式 id 是能力 firefly_shot） */
-const lifeId = (id) => Object.keys(LIFE_KIT).find((k) => LIFE_KIT[k] === id);
+const LIFE_ORDER = ['guard', 'smash', 'counter', 'windmill', 'firefly'];
+/** 生活技能 id → 出招 id（ability 模式用能力 id，其余用技能 id） */
+function lifeActId(id, sk) {
+  if (sk?.combat?.mode === 'ability') return sk.combat.ability || id;
+  return id;
+}
+function lifeKitEntries() {
+  const L = lifeCombat();
+  if (!L) return [];
+  const rows = Object.entries(L.skills).filter(([, sk]) => sk.kind === 'combat' && sk.combat && sk.combat.mode !== 'passive');
+  rows.sort((a, b) => (LIFE_ORDER.indexOf(a[0]) < 0 ? 99 : LIFE_ORDER.indexOf(a[0])) - (LIFE_ORDER.indexOf(b[0]) < 0 ? 99 : LIFE_ORDER.indexOf(b[0])));
+  return rows.map(([id, sk]) => ({ life: id, act: lifeActId(id, sk), sk }));
+}
+const kit = () => (lifeCombat() ? lifeKitEntries().map((x) => x.act) : app.spec?.combat?.avatarKit || []);
+/** 出招 id → 生活技能 id */
+const lifeId = (act) => lifeKitEntries().find((x) => x.act === act)?.life;
 function skillInfo(id) {
   const L = lifeCombat();
   const W = L && Life.me()?.fight?.weapon && L.combat.weapons[Life.me().fight.weapon];
   if (id === 'strike') return { id, name: W ? `普攻·${W.name}` : '普攻', emoji: W ? { axe: '🪓', sickle: '🔪', rod: '🎣' }[Life.me().fight.weapon] : '👊', key: 'J', cd: 4 };
   if (id === 'dodge') return { id, name: '闪避', emoji: '💨', key: 'K', cd: 11 };
-  const ls = L && L.skills[lifeId(id)];
+  const lid = lifeId(id);
+  const ls = L && lid && L.skills[lid];
   if (ls?.combat) {
-    const rk = Life.me()?.skills?.[lifeId(id)]?.rank || 0;
+    const rk = Life.me()?.skills?.[lid]?.rank || 0;
     return { id, name: ls.name, emoji: ls.emoji, key: String(kit().indexOf(id) + 1), cd: (ls.combat.windup ?? 1) + (ls.combat.cd ?? 0), desc: `${L.ranks[rk]} · ${ls.desc}${ls.combat.stamina ? ` · 体力 ${ls.combat.stamina}` : ''}`, stamina: ls.combat.stamina || 0 };
   }
   const ab = (app.spec?.abilities || []).find((x) => x.id === id);
@@ -324,7 +340,7 @@ function renderFight(v) {
   const ids = ['strike', 'dodge', ...kit()];
   // 没有化身技能的世界：只在打起来的时候显示；生活世界里平时收起来，身边有怪才亮出来
   // 举着反击 / 被击倒：本地也站定
-  Local.setRooted(Boolean(mf?.f.st?.includes('counter') || mf?.f.st?.includes('stun')));
+  Local.setRooted(Boolean(mf?.f.st?.includes('counter') || mf?.f.st?.includes('stun') || mf?.f.st?.includes('root')));
   el.hidden = (!kit().length || (Life.enabled() && !inStance(v))) && !mf;
   if (el.hidden) return;
   const maxHp = mf ? mf.f.maxHp : Life.me()?.fight?.maxHp || 100;
@@ -335,13 +351,16 @@ function renderFight(v) {
     if (!s) return '';
     const left = Math.max(serverCd[id] || 0, ((st.cd[id] || 0) - now()) / 1000);
     const busy = mf?.f.act?.skill === id && mf.f.act.phase === 'windup';
-    return `<button data-skill="${id}" class="${left > 0.05 ? 'cd' : ''}${busy ? ' on' : ''}" title="${esc(s.name)}${s.desc ? `：${esc(s.desc)}` : ''}"><b>${s.emoji}</b><span>${esc(s.name)}</span><kbd>${s.key}</kbd>${left > 0.05 ? `<i>${left.toFixed(1)}</i>` : ''}</button>`;
+    // 叠弹（萤火弹最多 3 层）：蓄力中按同一招再叠一层，按钮右上角显示层数
+    const ch = busy && mf.f.act.chargesMax ? mf.f.act.charges || 0 : mf?.f.charges?.[id] || 0;
+    return `<button data-skill="${id}" class="${left > 0.05 ? 'cd' : ''}${busy ? ' on' : ''}" title="${esc(s.name)}${s.desc ? `：${esc(s.desc)}` : ''}"><b>${s.emoji}</b><span>${esc(s.name)}</span><kbd>${s.key}</kbd>${ch > 0 ? `<em class="pf-ch">×${ch}</em>` : ''}${left > 0.05 ? `<i>${left.toFixed(1)}</i>` : ''}</button>`;
   }).join('');
   if ($('#pf-skills').dataset.h !== html) { $('#pf-skills').innerHTML = html; $('#pf-skills').dataset.h = html; }
   $('#pf-hp-bar').style.width = `${Math.max(0, Math.min(100, (100 * hp) / maxHp))}%`;
   $('#pf-hp-bar').classList.toggle('low', hp < 0.3 * maxHp);
-  const stance = mf?.f.st?.includes('brace') ? ' · 🛡️ 防御中' : mf?.f.st?.includes('counter') ? ' · ⚡ 反击架势' : '';
-  $('#pf-hp-text').textContent = v.down ? (lifeCombat() ? '💫 昏过去了……在诊所醒来' : '💫 倒下了……') : `❤️ ${Math.round(hp)}${maxHp !== 100 ? `/${maxHp}` : ''}${mf && !mf.F.solo ? ' · ⚔️ 战斗中' : ''}${stance}`;
+  const stb = mf?.f.stb != null && mf.f.stb < 100 ? ` · 站稳 ${Math.round(mf.f.stb)}` : '';
+  const stance = mf?.f.st?.includes('brace') ? ' · 🛡️ 防御中' : mf?.f.st?.includes('counter') ? ' · ⚡ 反击架势' : mf?.f.st?.includes('stun') ? ' · 💫 站不稳' : mf?.f.st?.includes('dodge') ? ' · 💨 闪避中' : '';
+  $('#pf-hp-text').textContent = v.down ? (lifeCombat() ? '💫 昏过去了……在诊所醒来' : '💫 倒下了……') : `❤️ ${Math.round(hp)}${maxHp !== 100 ? `/${maxHp}` : ''}${mf && !mf.F.solo ? ' · ⚔️ 战斗中' : ''}${stance}${stb}`;
 }
 export function onAgents() { if (st.talk && !app.meta[st.talk]) closeDialog(); }
 
