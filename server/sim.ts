@@ -158,6 +158,8 @@ export class Town extends EventEmitter {
   declare aiJobs: AiJobs;
   declare avatars: AvatarSystem;
   declare life: LifeSystem;
+  /** 由世界托管（worlds/host.ts）设置：这位账号现在有没有连着的页面（交易掉线判断）；没设置时不判掉线 */
+  declare isViewerOnline?: (uid: string) => boolean;
   declare proposalSystem: ProposalSystem;
   declare council: Council;
   declare mapPressure: MapPressure;
@@ -306,6 +308,17 @@ export class Town extends EventEmitter {
     this.outlineSys.init();
     // 远征的第一段：开局就打开它的区域（之后由征服解锁）
     for (const x of this.expeditions()) this.expState(x);
+    // 世界包声明默认开放的区域（例如镜川的暗月界）：补种友善生物，不发「刚打开」传闻
+    this.seedOpenRegions();
+  }
+
+  /** 对 map.json 里 open:true 且尚未有生物的区域，补种 friends（不写 region_ 标记、不刷传闻） */
+  seedOpenRegions() {
+    for (const r of this.spec.regions || []) {
+      if (r.id === 'town' || !r.open || !this.regionOpen(r.id) || !r.friends?.length) continue;
+      if (this.creatures.list.some((c: { region?: string }) => c.region === r.id)) continue;
+      for (const f of r.friends) if (Object.hasOwn(this.spec.creatures!, f.type)) this.creatures.addFriend({ type: f.type, name: f.name, near: f.near, region: r.id });
+    }
   }
 
   get day() { return Math.floor(this.t / 1440) + 1; }
@@ -447,6 +460,7 @@ export class Town extends EventEmitter {
       this.rules.tick();
       this.creatures.tick(dtGame);
       this.life?.fight.tick();
+      this.life?.trade.tick();
       this.threats.tick(dtGame);
       this.combatTick(dtReal);
       this.adventureTick();
@@ -468,10 +482,11 @@ export class Town extends EventEmitter {
       this.dailyHooks();
       if (god) this.outlineSys.tick();
       this.endings.tick();
-      this.epicSys.tick(); // 史诗不算导演：生活世界里也照常续写（只记账、分章，不改动世界）
+      // 史诗：生活世界默认可写；narrative.epic=false（镜川）时停
+      if (!this.life?.enabled || this.life.narrative.epic) this.epicSys.tick();
       this.autoWeather();
       acc.convo += dtReal;
-      if (acc.convo > 0.8) { acc.convo = 0; this.checkConversations(); }
+      if (acc.convo > 0.8) { acc.convo = 0; if (!this.life?.enabled || this.life.narrative.conversations) this.checkConversations(); }
     }
     // 访客化身按真实时间行走（暂停、调速都不影响玩家操作）
     this.avatars.tick(dtReal);
@@ -536,6 +551,8 @@ export class Town extends EventEmitter {
     if (m >= rh.diary && this.flags.diaryDay !== d) {
       this.flags.diaryDay = d;
       // 写完日记顺便整理记忆：太多时把较早一天的琐事浓缩成一条（不写日记的人也照常整理）
+      // narrative.diary=false 时跳过写日记与整理（镜川叙事下线）
+      if (this.life?.enabled && !this.life.narrative.diary) return;
       const every = rh.diaryEvery, diaryNight = d % every === 0;
       for (const a of this.agents) {
         if (a.kind === 'creature') continue;

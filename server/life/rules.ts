@@ -40,6 +40,9 @@ export type Rand = () => number;
 /** 熟练度：段位越高，每次涨得越少（至少三成） */
 export const gainFor = (base: number, rank: number): number => Math.max(1, Math.round(base * Math.max(0.3, 1 - rank * 0.08)));
 
+/** 距下一段还差多少熟练度（已满段返回 null） */
+export const expToNext = (rank: number, exp: number, maxRank: number): number | null => rank >= maxRank ? null : Math.max(0, EXP_PER_RANK - exp);
+
 /** 加熟练度：满 100 升段（可能连升），到最高段后停在 100 */
 export function addExp(s: SkillState, gain: number, maxRank: number): { state: SkillState; ups: number } {
   let { rank, exp } = s;

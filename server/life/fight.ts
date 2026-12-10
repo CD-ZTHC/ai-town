@@ -24,7 +24,7 @@ export interface FightState {
 }
 export const fightState = (p: Profile): FightState => (p.fight ||= { weapon: 'axe', train: {}, drives: 0, faints: 0 });
 /** 化身技能栏（J 普攻、1~4、K 闪避）：生活世界里固定这几招 */
-export const LIFE_KIT = ['guard', 'smash', 'counter', 'firefly'] as const;
+export const LIFE_KIT = ['guard', 'smash', 'counter', 'firefly', 'windmill'] as const;
 
 // ---------- 规则（纯函数） ----------
 /** 一次修炼事件给多少熟练度：这一段这件事做满 n 次就不再涨（借鉴：每段有修炼条件） */
@@ -62,11 +62,12 @@ export function lifeSkill(spec: LifeSpec, id: string, rank: number, w: ReturnTyp
   const sk = spec.skills[id];
   const c = sk?.combat;
   if (!sk || !c || c.mode === 'passive') return null;
-  const base = { id, name: sk.name, emoji: sk.emoji, windup: c.windup, recover: c.recover, range: c.range, shape: 'single' as const, radius: 0, cd: c.cd, stamina: c.stamina, life: id };
-  if (c.mode === 'stance') return { ...base, range: 0, role: 'guard', stance: c.stance!, hold: c.hold ?? 16 };
-  if (c.mode === 'attack') return { ...base, role: 'damage', kind: c.kind || 'strike', power: c.power * (1 + 0.05 * rank) * (c.kind === 'smash' ? w.def?.smash ?? 1 : 1), range: c.range + (w.def?.range || 0) };
+  const shape = (c.shape || 'single') as Skill['shape'];
+  const base = { id, name: sk.name, emoji: sk.emoji, windup: c.windup, recover: c.recover, range: c.range, shape, radius: c.radius ?? 0, cd: c.cd, stamina: c.stamina, life: id, ...(c.chargesMax ? { chargesMax: c.chargesMax } : {}) };
+  if (c.mode === 'stance') return { ...base, range: 0, shape: 'single', radius: 0, role: 'guard', stance: c.stance!, hold: c.hold ?? 16 };
+  if (c.mode === 'attack') return { ...base, role: 'damage', kind: c.kind || (shape === 'circle' ? 'spin' : 'strike'), power: c.power * (1 + 0.05 * rank) * (c.kind === 'smash' ? w.def?.smash ?? 1 : 1), range: c.range + (w.def?.range || 0) };
   const ab = c.ability ? abilityOf(c.ability) : null;
-  return ab ? { ...ab, kind: ab.shape === 'line' ? 'bolt' : ab.kind, stamina: c.stamina, life: id } : null;
+  return ab ? { ...ab, kind: ab.shape === 'line' ? 'bolt' : ab.kind, stamina: c.stamina, life: id, ...(c.chargesMax ? { chargesMax: c.chargesMax } : {}) } : null;
 }
 /** 普攻按武器调手感：镰快、竿长、斧重 */
 export function weaponStrike(w: ReturnType<typeof weaponOf>): Skill {
@@ -180,39 +181,48 @@ export class LifeFight {
     if (!this.on) return;
     const town = this.town;
     const list = town.creatures.list;
-    const online = town.avatars.list.some((v) => (v.region || 'town') === 'town');
     for (const [type, m] of Object.entries(this.spec.monsters)) {
       const def = town.spec.creatures?.[type];
       if (!def) continue;
-      const night = activeAt(def.behavior.active as [string, string] | undefined, town.minute);
+      const region = m.region || 'town';
+      if (region !== 'town' && !town.regionOpen(region)) {
+        for (const c of list.filter((x) => x.wild && x.type === type && x.hp > 0)) if (!town.engaged('creature', c.id)) c.hp = 0;
+        continue;
+      }
+      const active = activeAt(def.behavior.active as [string, string] | undefined, town.minute);
       const mine = list.filter((c) => c.wild && c.type === type && c.hp > 0);
-      if (!night) {
-        // 天亮了：没在打的散去
+      if (!active) {
+        // 不在活跃时段：没在打的散去
         for (const c of mine) if (!town.engaged('creature', c.id)) c.hp = 0;
         continue;
       }
+      const online = town.avatars.list.some((v) => (v.region || 'town') === region);
       if (!online || mine.length >= m.max || list.length >= 24 || town.t < (this.nextSpawn[type] ?? -Infinity)) continue;
       const at = this.spawnSpot(m);
       if (!at) continue;
       this.nextSpawn[type] = town.t + m.respawn;
-      // 史诗的素材：每晚（19:00 到次日清晨算一晚）记一次影子出没
-      const nightNo = Math.floor((town.t - 6 * 60) / 1440);
-      if (this.shadeNight !== nightNo) { this.shadeNight = nightNo; town.epicSys?.note('shade', `入夜，${def.name}在${town.locName(at.loc)}一带出没`, 1); }
-      list.push({ id: `m${++town.seq}`, type, name: def.name, x: at.x, y: at.y, region: 'town', dir: 'down', moving: false, hp: m.hp, goal: at.loc, path: [], friendly: false, hidden: false, dwellUntil: town.t + 5, fleeUntil: 0, lastMischief: 0, nextSeek: 0, wild: true });
+      // 史诗的素材：每晚记一次夜里影子；白天怪不记
+      const isNightShade = type.startsWith('shade_');
+      if (isNightShade) {
+        const nightNo = Math.floor((town.t - 6 * 60) / 1440);
+        if (this.shadeNight !== nightNo) { this.shadeNight = nightNo; town.epicSys?.note('shade', `入夜，${def.name}在${town.locName(at.loc)}一带出没`, 1); }
+      }
+      list.push({ id: `m${++town.seq}`, type, name: def.name, x: at.x, y: at.y, region, dir: 'down', moving: false, hp: m.hp, goal: at.loc, path: [], friendly: false, hidden: false, dwellUntil: town.t + 5, fleeUntil: 0, lastMischief: 0, nextSeek: 0, wild: true });
     }
   }
-  /** 刷新点：出没地点里离灯远、离化身也不太近（不贴脸刷）的格子 */
+  /** 刷新点：出没地点里离灯远、离化身也不太近（不贴脸刷）的格子；区域由怪物 def.region 决定（默认 town） */
   private spawnSpot(m: MonsterDef): { x: number; y: number; loc: string } | null {
     const town = this.town;
-    const w = town.worldOf('town');
+    const region = m.region || 'town';
+    const w = town.worldOf(region);
     for (let tries = 0; tries < 12; tries++) {
       const loc = m.haunts[Math.floor(this.life.rng() * m.haunts.length)]!;
       const rect = town.findLocation(loc)?.rect as { x: number; y: number; w: number; h: number } | undefined;
-      if (!rect || town.locRegion(loc) !== 'town') continue;
+      if (!rect || town.locRegion(loc) !== region) continue;
       const x = Math.round(rect.x + this.life.rng() * rect.w), y = Math.round(rect.y + this.life.rng() * rect.h);
       if (x < 0 || y < 0 || x >= w.W || y >= w.H || !w.walk[y * w.W + x]) continue;
-      if (town.creatures.nearLight({ x, y, region: 'town' }, 4)) continue;
-      if (town.avatars.list.some((v) => (v.region || 'town') === 'town' && Math.hypot(v.x - x, v.y - y) < 5)) continue;
+      if (town.creatures.nearLight({ x, y, region }, 4)) continue;
+      if (town.avatars.list.some((v) => (v.region || 'town') === region && Math.hypot(v.x - x, v.y - y) < 5)) continue;
       return { x, y, loc };
     }
     return null;

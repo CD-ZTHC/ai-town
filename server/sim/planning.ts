@@ -131,6 +131,17 @@ export class Planning {
     const day = this.day;
     const lastDiary = a.diary[a.diary.length - 1];
     const keepCommits = a.scheduleDay === day ? a.schedule.filter((e) => e.src === 'commit') : [];
+    // 镜川等：life.narrative.scheduleLlm=false 时只用规则兜底日程，不调 LLM
+    if (this.life?.enabled && !this.life.narrative.scheduleLlm) {
+      a.schedule = this.fallbackSchedule(a);
+      for (const c of keepCommits) this.insertEntry(a, c);
+      a.scheduleDay = day;
+      this.ensureExpedition(a);
+      this.noteRun('plan', true);
+      a.curKey = null;
+      this.emit('agent', a.id);
+      return;
+    }
     try {
       const res = await this.think(a, '规划今天', async () => llm.chatJSON([
         this.sys(),

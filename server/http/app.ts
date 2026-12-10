@@ -199,6 +199,7 @@ export function openStream(c: Ctx, host: WorldHost): Response {
   if (total >= config.maxClients) throw new HttpError(503, '小镇访客太多了，请稍后再来');
   if (host.viewersFrom(ip) >= config.maxClientsPerIp) throw new HttpError(429, '同时打开的页面太多了');
   const client = sseClient(ip, () => cleanup());
+  client.vid = c.get('vid') || null; // 只发给某个账号的推送（trade 事件）认这个
   let leave: (() => void) | null = null, ka: ReturnType<typeof setInterval> | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start() {
@@ -234,6 +235,7 @@ export function sseClient(ip: string, onClose: () => void = () => {}) {
   const notify = () => { const w = wake; wake = null; w?.(); };
   const client = {
     ip,
+    vid: null as string | null,
     closed: false,
     /** 当前积压的字节数（队列 + 未发出的 tick） */
     get backlog() { return queued + (tick?.length || 0); },
