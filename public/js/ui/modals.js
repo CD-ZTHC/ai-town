@@ -1,6 +1,7 @@
 // 其他弹窗：访客化身、发布事件、关系网、说明、管理员
 import { $, $$, app, closeModal, esc, face, guarded, name, openModal, toast, voice } from './core.js';
 import { closeInspector } from './inspector.js';
+import { gotoPlaces } from './places.js';
 const AV_COLORS = ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4db6ac', '#f06292', '#a1887f'];
 
 export function avatarModal() {
@@ -28,13 +29,13 @@ export function avatarModal() {
     };
     return;
   }
-  const locs = Object.entries(app.spec.locations).filter(([, l]) => l.public && (!l.region || app.regionsOpen[l.region]?.open));
+  const locs = gotoPlaces(app.regionWorlds, app.regionsOpen, app.spec?.locations || null);
   const card = openModal(`<h2>👣 ${esc(mine.name)}</h2>
     <div class="sub">想去哪里？点一下就会走过去。${mine.region !== 'town' ? '（你现在在异界）' : ''}走到居民身边再和他们聊天，他们会知道是「站在面前的」你。</div>
-    <div class="av-locs">${locs.map(([id, l]) => `<button class="mini" data-go="${id}">${l.region ? '🌗 ' : ''}${esc(l.name)}</button>`).join('')}</div>
+    <div class="av-locs">${locs.length ? '' : '<span class="quota">这里暂时没有能快速前往的地点</span>'}${locs.map(([id, l]) => `<button class="mini" data-go="${id}">${l.region ? '🌗 ' : ''}${esc(l.name)}</button>`).join('')}</div>
     <div class="pact"><button class="mini" id="av-find">🔍 找到我</button><button class="mini" id="av-leave">👋 离开小镇</button></div>`);
   $$('[data-go]', card).forEach((b) => b.addEventListener('click', async () => {
-    try { await app.api('/api/avatar/move', { location: b.dataset.go }); closeModal(); toast(`👣 前往${esc(app.spec.locations[b.dataset.go].name)}`); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
+    try { await app.api('/api/avatar/move', { location: b.dataset.go }); closeModal(); toast(`👣 前往${esc(locs.find(([id]) => id === b.dataset.go)?.[1].name || b.dataset.go)}`); } catch (e) { toast(`⚠️ ${esc(e.message)}`); }
   }));
   $('#av-find', card).onclick = () => {
     const v = app.avatars.find((x) => x.id === app.perms.avatar);

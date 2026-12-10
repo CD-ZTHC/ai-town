@@ -257,7 +257,7 @@ function regionMenu() {
   m = document.createElement('div');
   m.id = 'region-menu';
   m.className = 'region-menu';
-  m.innerHTML = openRegions().map(([k, r]) => `<button data-region="${esc(k)}" class="${k === app.view ? 'on' : ''}">${regionIcon(k, r)} ${esc(r.name || voice().place)}${r.adjacent ? `<small>${{ north: '北边', south: '南边', east: '东边', west: '西边' }[r.adjacent.side] || ''}</small>` : ''}</button>`).join('');
+  m.innerHTML = openRegions().map(([k, r]) => `<button data-region="${esc(k)}" class="${k === app.view ? 'on' : ''}">${regionIcon(k, r)} ${esc(r.name || voice().place)}${r.theme === 'moon' ? '<small>副本</small>' : ''}${r.adjacent ? `<small>${{ north: '北边', south: '南边', east: '东边', west: '西边' }[r.adjacent.side] || ''}</small>` : ''}</button>`).join('');
   const rc = $('#region-chip').getBoundingClientRect();
   Object.assign(m.style, { left: `${rc.left}px`, top: `${rc.bottom + 6}px` });
   document.body.appendChild(m);
