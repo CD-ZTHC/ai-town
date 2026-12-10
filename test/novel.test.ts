@@ -90,7 +90,7 @@ test('卷计划 → 按节点写章 → 最后一个节点收卷，卷梗概固�
       const u = lastUser(m);
       assert.ok(u.includes('不要再用：雨夜、旧信'));
       const last = u.includes('这是本卷最后一个节点');
-      return { title: last ? '开场' : '节目单', body: body(last ? '丙' : '丁', last ? '灯' : '风'), summary: last ? '音乐会开场' : '苏墨写节目单', cast: [], tropes: ['灯'], beatDone: true, ...(last ? { volumeSummary: '萤火节前，晓雨四处张罗音乐会，苏墨帮忙，终于在湖边开了场。' } : {}) };
+      return { title: last ? '开场' : '节目单', body: body(last ? '丙' : '丁', last ? '灯' : '风'), summary: last ? '音乐会开场' : '苏墨写节目单', cast: [], tropes: ['灯'], beatDone: true, ...(last ? { volumeSummary: '第1卷「萤火将至」：萤火节前，晓雨四处张罗音乐会，苏墨帮忙，终于在湖边开了场。', hook: '谁在湖心点了第一盏灯？' } : {}) };
     },
   });
   town.log('arrival', '🧳 又一位渡客上岸');
@@ -99,7 +99,8 @@ test('卷计划 → 按节点写章 → 最后一个节点收卷，卷梗概固�
   const ch3 = await town.epicSys.write();
   assert.equal(ch3!.volume, 'v1');
   assert.equal(town.epic.volumes!.length, 1, '收卷');
-  assert.ok(town.epic.synopsis.includes('第1卷「萤火将至」：萤火节前'), '全书梗概由卷梗概拼出');
+  assert.ok(town.epic.synopsis.includes('第1卷「萤火将至」：萤火节前') && !town.epic.synopsis.includes('：第1卷'), '全书梗概由卷梗概拼出，卷名前缀不重复');
+  assert.equal(town.epic.volumes![0]!.hook, '谁在湖心点了第一盏灯？');
   // 阅读器目录
   const shelf = town.epicSys.shelf();
   assert.equal(shelf.count, 3);

@@ -330,7 +330,7 @@ ${picked.map((n) => `[第${n.day}天] ${n.text}`).join('\n') || '（还很平静
     const planBlock = p && bi >= 0 ? `本卷：第${p.k}卷「${p.title}」，焦点人物：${p.focus.join('、') || '（不限）'}
 本卷的节点：
 ${p.beats.map((b, i) => `${b.done ? '✓' : i === bi ? '→' : '·'} ${i + 1}. ${b.text}`).join('\n')}
-这一章要写的是节点 ${bi + 1}：「${p.beats[bi]!.text}」。用素材里真实发生的事把它推进到位${lastBeat ? `；这是本卷最后一个节点：把这件事了结，结尾留下钩子「${p.hook}」，并写出本卷梗概 volumeSummary` : ''}。
+这一章要写的是节点 ${bi + 1}：「${p.beats[bi]!.text}」。用素材里真实发生的事把它推进到位${lastBeat ? `；这是本卷最后一个节点：把这件事了结，结尾留下钩子${p.hook ? `「${p.hook}」` : '（自己定一个引向下一卷的）'}，并写出本卷梗概 volumeSummary 与钩子 hook` : ''}。
 ` : '';
     const recent = mine.slice(-TROPE_WINDOW);
     const tropes = [...new Set(recent.flatMap((c) => c.tropes || []))].slice(-20);
@@ -359,7 +359,7 @@ ${final && end ? `\n世界已经走到结局「${end.title}」（${end.kind === 
   雨是半夜停的。周慧推开诊所的门，台阶上放着一只竹篮，篮里的草药还挂着水。她蹲下来翻了翻，最底下压着一张纸条，字歪歪扭扭：“谢谢周医生。”
   “又是小乐那孩子。”她嘴上嫌弃，手却把纸条折好，塞进了白大褂口袋。
 不好的写法：周慧这几天很忙，但她心里很温暖，因为镇上的人都很关心她。
-输出 JSON：{"title":"本章标题（≤16字）","body":"正文","summary":"本章梗概（≤150字）","cast":[{"name":"主要人物","gender":"男/女","note":"此刻的处境与心境（≤40字）"}],"tropes":["本章用到的套路或意象（3~5个，每个≤10字，如：雨夜、旧信、欲言又止）"],"beatDone":true,${lastBeat ? '"volumeSummary":"本卷梗概（≤300字）",' : ''}"beats":["本章推进或完成了的大纲节点 id（没有大纲时为空数组）"]}`;
+输出 JSON：{"title":"本章标题（≤16字）","body":"正文","summary":"本章梗概（≤150字）","cast":[{"name":"主要人物","gender":"男/女","note":"此刻的处境与心境（≤40字）"}],"tropes":["本章用到的套路或意象（3~5个，每个≤10字，如：雨夜、旧信、欲言又止）"],"beatDone":true,${lastBeat ? '"volumeSummary":"本卷梗概（≤300字，不要以“第N卷”开头）","hook":"卷尾钩子（≤40字）",' : ''}"beats":["本章推进或完成了的大纲节点 id（没有大纲时为空数组）"]}`;
     return { content, used };
   }
 
@@ -430,8 +430,8 @@ ${final && end ? `\n世界已经走到结局「${end.title}」（${end.kind === 
         if (res.beatDone !== false || inVol >= p.beats.length + PLAN_SLACK) p.beats[bi]!.done = true;
         if (p.beats.every((b) => b.done) || inVol >= p.beats.length + PLAN_SLACK) {
           p.beats.forEach((b) => { b.done = true; });
-          const sum = str(res.volumeSummary, 400) || str(this.chapters.filter((c) => c.part === st.part && c.n >= p.from).map((c) => c.summary).join(' '), 400);
-          (st.volumes ||= []).push({ part: p.part, k: p.k, title: p.title, summary: sum, hook: p.hook });
+          const sum = str(String(res.volumeSummary || '').replace(/^\s*第\s*\d+\s*卷\s*[「《]?[^：:\n]{0,14}[」》]?\s*[：:]\s*/, ''), 400) || str(this.chapters.filter((c) => c.part === st.part && c.n >= p.from).map((c) => c.summary).join(' '), 400);
+          (st.volumes ||= []).push({ part: p.part, k: p.k, title: p.title, summary: sum, hook: str(res.hook, 60) || p.hook });
         }
       }
       st.synopsis = this.synopsisText();
