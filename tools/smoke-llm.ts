@@ -35,6 +35,10 @@ if (MOCK) {
   delete process.env.MODS;
   const fx = loadFixtures();
   fx['世界架构师'] = fx['世界架构师']!.filter((r: unknown) => !JSON.stringify(r).includes('lakeside_story'));
+  // 史诗的录制回复不放进共享录制（无头回放不写史诗）：这里给一份分卷计划和一章够长的正文
+  const prose = Array.from({ length: 60 }, (_, i) => `第${i + 1}盏灯漂到湖心时，岸边的人都停下了手里的活，看那一点光慢慢走远。`).join('');
+  fx['史诗分卷'] ||= [{ title: '湖心灯影', focus: ['林晓雨', '苏婉'], beats: ['湖上浮起来历不明的灯', '晓雨向苏婉打听旧事', '两人在码头找到放灯的人'], hook: '灯底刻着一个陌生的名字' }];
+  fx['撰写史诗'] ||= [{ title: '湖心灯影', body: prose, summary: '萤火节前夜，湖上浮起一圈来历不明的灯。', beats: [], cast: [], tropes: ['夜灯'], beatDone: true }];
   llm.setMock(fixtureMock(fx));
 }
 
