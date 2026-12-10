@@ -50,7 +50,7 @@ async function home(body) {
       ${d.manager && !d.writing ? '<button class="mini adm" id="nv-write">现在写一章</button>' : ''}
     </header>
     ${d.count ? `<section class="nv-toc"><h3>目录</h3>${toc}</section>`
-    : `<div class="nv-empty"><p>镇上的日子才刚开始。</p><p>等这里发生了足够多的事，作者会写下第一章——居民的心事、渡客的经历，都会写进去。</p></div>`}`;
+    : `<div class="nv-empty"><p>镇上的日子才刚开始。</p><p>等这里发生了足够多的事，作者会写下第一章——居民的心事、来客的经历，都会写进去。</p></div>`}`;
   bind(body);
   const w = $('#nv-write', body);
   if (w) w.onclick = async () => {

@@ -138,7 +138,7 @@ const serverLane = new Lane({
   jsonMode: setting('LLM_JSON_MODE'), schemaMode: setting('LLM_JSON_SCHEMA'),
 });
 lanes.set('server', serverLane);
-// 模型分档：fast 用于高频的小任务（独白、审核），smart 用于低频的重要任务（日报、叙事导演、世界架构师）。
+// 模型分档：fast 用于高频的小任务（独白、审核），smart 用于低频的重要任务（史诗、叙事导演、世界架构师）。
 // 未配置的档位回落到 MODEL，因此只配置 MODEL 时行为与之前完全一致。
 const serverProfile: Profile = {
   lane: serverLane,
