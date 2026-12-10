@@ -183,6 +183,13 @@ export class Objects {
       const m = this.monSeen?.[c.id];
       ctx.save(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd6ee';
       ctx.fillText(`💜${c.name}`, c.dx * TS + TS / 2, (m ? m.fy - m.H : c.dy * TS) - 2); ctx.restore();
+    } else if (c.wild && c.name && !c.friendly) {
+      // 白天野外怪 / 夜里影子：头顶名字，方便认种类（暗月界副本里的怪也一样）
+      const m = this.monSeen?.[c.id];
+      ctx.save(); ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e9d8ff';
+      ctx.strokeStyle = 'rgba(20,12,30,.75)'; ctx.lineWidth = 3;
+      const tx = c.dx * TS + TS / 2, ty = (m ? m.fy - m.H : c.dy * TS) - 2;
+      ctx.strokeText(c.name, tx, ty); ctx.fillText(c.name, tx, ty); ctx.restore();
     }
   }
 
@@ -372,13 +379,13 @@ export class Objects {
     const [pose, i] = fightPose || (v.moving ? ['walk', this.time * 12] : work ? [work, this.time * 3] : ['stand', 0]);
     const { y0, draw } = this.figure(ctx, spr, cx, fy, v.dir, pose, i, { seed: v.id });
     ctx.save();
-    if (pose === 'faint') {
-      // 昏倒：整个人放倒在地上（以脚底为轴转 90°），头顶转一圈星星
+    if (pose === 'faint' || pose === 'down') {
+      // 昏倒 / 倒地：整个人放倒在地上（以脚底为轴转 90°）；昏倒才转星星
       ctx.translate(cx, fy); ctx.rotate(v.dir === 'left' ? Math.PI / 2 : -Math.PI / 2); ctx.translate(-cx, -fy + 4);
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = pose === 'down' ? 0.92 : 0.85;
       draw();
       ctx.restore();
-      this.faintStars(ctx, cx + (v.dir === 'left' ? 30 : -30), fy - 10);
+      if (pose === 'faint') this.faintStars(ctx, cx + (v.dir === 'left' ? 30 : -30), fy - 10);
       return;
     }
     if (v.down) ctx.globalAlpha = 0.35 + (Math.sin(this.time * 12) > 0 ? 0.3 : 0);
@@ -405,8 +412,11 @@ export class Objects {
     const note = this.poses?.[key], age = note ? t - note.born : 9;
     const hitAt = this.flashes?.[key];
     const st = f?.st || [];
+    // 站不稳 / 倒地：被重击或旋风打趴（stun），姿势与昏倒区分开
+    if (st.includes('stun') || (note && note.kind === 'down' && age < 1.0)) return ['down', 0];
     if (hitAt != null && t - hitAt < 0.28 && !st.includes('brace') && !st.includes('counter')) return ['hit', 0];
-    if (note && age < 0.4) {
+    if (note && age < 0.55) {
+      if (note.kind === 'spin') return ['spin', age * 10];
       if (note.kind === 'smash') return ['smash', age < 0.12 ? 0 : 1];
       if (note.kind === 'riposte') return ['riposte', age < 0.12 ? 0 : 1];
       if (note.kind === 'blocked') return ['block', 1];
@@ -415,14 +425,14 @@ export class Objects {
       if (note.kind === 'slash') return ['slash', age < 0.1 ? 0 : 1];
     }
     if (f?.act?.phase === 'windup') {
-      if (f.act.skill === 'smash') return ['charge', t * 8];
+      if (f.act.skill === 'smash' || f.act.skill === 'windmill') return ['charge', t * 8];
       if (f.act.skill === 'firefly_shot') return ['throw', 0];
       if (f.act.skill === 'strike') return ['slash', 0];
     }
     if (st.includes('brace')) return ['block', 0];
     if (st.includes('counter')) return ['counter', t * 2];
     if (v.moving) return null;
-    // 身边有影子怪 / 正在打：战斗待机
+    // 身边有影子怪 / 正在打：战斗待机（白天野外怪同样 wild）
     if (f || (S.creatures || []).some((c) => c.wild && Math.hypot(c.dx - v.dx, c.dy - v.dy) < 6)) return ['ready', t * 2];
     return null;
   }

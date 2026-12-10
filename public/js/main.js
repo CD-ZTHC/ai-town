@@ -8,6 +8,7 @@ import * as Modes from './modes.js';
 import * as Immerse from './immerse.js';
 import * as Play from './play.js';
 import * as Life from './life.js';
+import * as Trade from './life/trade.js';
 import { requireLogin } from './ui/auth.js';
 import * as Version from './version.js';
 import * as Adventure from './adventure.js';
@@ -206,6 +207,9 @@ function connect() {
     // 生活世界默认关掉后台推演：导演类入口（沉浸、故事、关系网、建设编年史、决策、发布事件）一并收起
     app.quiet = Boolean(app.life && !app.life.directors);
     document.body.classList.toggle('quiet-world', app.quiet);
+    // 新 MMORPG 世界（life.narrative === false）：彻底关掉小说 / 剧情倒计时等叙事入口；yunxi 不写这个字段，行为不变
+    app.narrativeOff = Boolean(app.life && app.life.narrative === false);
+    document.body.classList.toggle('narrative-off', app.narrativeOff);
     if (app.life) Life.load().catch(() => {});
     const dp = document.querySelector('#dock-play span');
     if (dp) dp.textContent = app.life ? '冒险' : '游戏';
@@ -255,6 +259,8 @@ function connect() {
   // 冒险（docs/design/adventure.md）：升级、经验、掉落、撤退、预告、征服……
   es.addEventListener('adv', (e) => Adventure.onAdv(JSON.parse(e.data)));
   es.addEventListener('populace', (e) => { app.populace = JSON.parse(e.data); });
+  // 当面交易（只推给交易双方）：接口未上线时不会收到
+  es.addEventListener('trade', (e) => { try { Trade.onEvent(JSON.parse(e.data)); } catch {} });
   es.addEventListener('combat', (e) => { const v = JSON.parse(e.data); if ((v.region || 'town') === app.view) renderer.addCombat(v); Play.onCombat?.(v); });
   // 画面里的音效（命中、挥动、低吼……）：只播当前看着的地图里的，按与镜头的距离衰减
   renderer.sfx = (kind, at) => Sfx.play(app.sound, kind, { at, cam: app.cam });
