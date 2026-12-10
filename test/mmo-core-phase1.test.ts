@@ -210,3 +210,38 @@ test('暗月界副本怪：默认开放时有人在暗月界才刷 moon_wisp', (
   assert.ok(moon.length >= 1, '有人进暗月界就刷月影');
   void clock;
 });
+
+// ---------- 拾卷核对后的修正 ----------
+test('init.life.narrative：镜川（叙事五项全关）是布尔 false；云溪镇没有这个字段', () => {
+  const mk = (id: string, pack: ReturnType<typeof loadPack>) => new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-init-')), worldId: id, pack, instantTalk: true, mods: [], seed: 3, now: () => 9_000_000 });
+  const jc = mk('jingchuan', JC).initPayload() as { life: Record<string, unknown> };
+  assert.strictEqual(jc.life.narrative, false);
+  assert.equal(typeof jc.life.narrative, 'boolean');
+  assert.equal(jc.life.directors, false);
+  assert.equal(jc.life.town, '镜川镇', '镇上的名字仍取 life.world.town');
+  const yx = mk('yunxi', loadPack(path.resolve('worlds/yunxi'))).initPayload() as { life: Record<string, unknown> };
+  assert.ok(!('narrative' in yx.life), '云溪镇 init.life 没有 narrative');
+});
+
+test('镜川标题与残留：大厅标题 voice.name=镜川；包里没有萤火节 / 云溪；festival 标签仍在（NPC 喜好引用）', () => {
+  assert.equal(JC.world.voice.name, '镜川');
+  const dir = path.resolve('worlds/jingchuan');
+  const all = ['world.json', 'map.json', 'life.json', 'bible.json'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  assert.ok(!all.includes('萤火节'), '没有萤火节');
+  assert.ok(!all.includes('云溪'), '没有云溪');
+  assert.ok(all.includes('"festival"'), 'festival 标签保留（只改可见文案）');
+  assert.ok(life.npcs.lantern_fest === undefined);
+  const job = Object.values(life.npcs).flatMap((n) => n.jobs).find((j) => j.id === 'lantern_fest');
+  assert.ok(job && !/萤火节/.test(job.title), '打工 id 保留，标题不再提萤火节');
+});
+
+test('镜川首次登记公开：不写 listed:false、分级 cozy 不致死 → public（用 index.ts 的同款参数）', async () => {
+  const { WorldRegistry } = await import('../server/worlds/registry.ts');
+  const { openDb } = await import('../server/accounts/db.ts');
+  const reg = new WorldRegistry(openDb(':memory:'));
+  const p = JC;
+  assert.notEqual(p.world.listed, false);
+  const w = reg.ensureOfficial('jingchuan', { title: p.world.voice.name, summary: p.world.lore.summary.slice(0, 200), packHash: p.hash, rating: p.world.meta.rating, listed: p.world.listed !== false, settings: {} });
+  assert.equal(w.status, 'public');
+  assert.equal(w.title, '镜川');
+});

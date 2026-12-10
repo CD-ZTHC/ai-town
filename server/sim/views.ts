@@ -132,7 +132,8 @@ export class Views {
       worldId: this.worldId,
       // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面
       // directors：后台推演是否开着（关着时前端收起导演类入口：沉浸、故事、关系网、建设、决策、发布事件）
-      life: this.life?.enabled ? { ...this.life.spec!.world, directors: !this.life.directorsOff } : null,
+      // narrative：只有叙事五项都关掉的世界才写这个字段（布尔 false），云溪镇没有它；前端用 app.life.narrative === false 隐藏「📜 故事」
+      life: this.life?.enabled ? { ...this.life.spec!.world, directors: !this.life.directorsOff, ...(this.life.narrativeOff ? { narrative: false } : {}) } : null,
       regionsOpen: this.regionsView(),
       adventure: this.adventureMeta(),
       populace: this.populaceView(),

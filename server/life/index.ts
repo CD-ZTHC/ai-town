@@ -68,6 +68,8 @@ export class LifeSystem {
   get enabled(): boolean { return Boolean(this.spec); }
   /** 生活世界默认关掉上帝视角的后台推演（life.json 里 "directors": true 可以打开） */
   get directorsOff(): boolean { return Boolean(this.spec) && !this.spec!.directors && !(this.town as { opts?: { directors?: boolean } }).opts?.directors; }
+  /** 叙事五项全部关掉（镜川这类世界）：前端据此收起「📜 故事」 */
+  get narrativeOff(): boolean { const n = this.narrative; return !n.scheduleLlm && !n.diary && !n.reflect && !n.epic && !n.conversations; }
   /** 叙事开关：缺省全开（云溪）；镜川等可在 life.json narrative 里关掉 */
   get narrative() {
     const n = this.spec?.narrative;
