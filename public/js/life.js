@@ -64,6 +64,8 @@ export async function load(force = false) {
 }
 export async function refreshMe() { try { const d = await app.api('/api/life'); st.board = d.board || []; if (d.me) { setMe(d.me); renderHud(); renderPanel(); } } catch {} }
 export const board = () => st.board;
+/** 其它接口（如交易）成功响应里带回的 life.view：直接换上并刷新 */
+export function applyMe(m) { if (!m) return; setMe(m); renderHud(); renderPanel(); }
 
 // ---------- 小工具 ----------
 const spec = () => st.world?.spec;

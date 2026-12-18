@@ -1,11 +1,12 @@
-// 🤝 玩家当面交易（docs：/workspace/mmo-trade-protocol-draft.md，镇芯定协议）。
-// 约定：邀请用对方化身 id；更新走独立的 `trade` 事件（只推给两人）；确认前不预扣；同 item+tier 由服务器合并；
-// 快照按接收方生成，`you: "host" | "guest"` 标明自己是哪一方；错误 = HTTP 状态 + body.error（app.api 已经抛出）。
-// 接口还没上线时（404 / 405 / 501）面板只提示「还在准备」，不影响其它玩法。
+// 🤝 玩家当面交易（最终协议：/workspace/mmo-trade-protocol-draft.md，服务端 server/life/trade.ts）。
+// 接口在世界前缀下（页面相对路径 api/life/trade/* → /w/:world/api/life/trade/*）；邀请用对方化身 id；
+// 更新走 SSE 独立的 `trade` 事件（只推给两人；实时通道 WebSocket 不带）；确认前不预扣；同 item+tier 由服务器合并；
+// 快照按接收方生成，`you: "host" | "guest"` 标明自己是哪一方；成功响应的 `me` 是 life.view；错误 = HTTP 状态 + body.error（app.api 已经抛出）。
+// 没有生活系统的世界或旧服务器（404 / 405 / 501）面板只提示「还在准备」，不影响其它玩法。
 import * as UI from '../ui.js';
 import * as Life from '../life.js';
 
-export const TRADE_RANGE = 2.5;
+export const TRADE_RANGE = 3; // 与服务端 TRADE_RANGE 一致（同区域欧氏距离）
 const API = '/api/life/trade';
 const esc = (s) => UI.esc(s);
 const $ = (s, r = document) => r.querySelector(s);
@@ -13,18 +14,17 @@ const $ = (s, r = document) => r.querySelector(s);
 // ---------- 纯函数（Node 里可测） ----------
 /** 自己是哪一方：只认快照里的 `you`（名字定了改这里一处） */
 export const tradeSide = (t) => (t && (t.you === 'host' || t.you === 'guest') ? t.you : null);
-/** 把快照整理成「我 / 对方」视角；myOffer 等缺省时按 uid 从 offers / ready 里取 */
+/** 把快照整理成「我 / 对方」视角；myOffer 等缺省时按 host/guest 从 offers / ready 里取 */
 export function tradeView(t) {
   const side = tradeSide(t);
   if (!t || !side) return null;
-  const meP = t[side] || {}, other = t[side === 'host' ? 'guest' : 'host'] || {};
-  const pick = (o, p) => o ?? (p?.uid != null ? t.offers?.[p.uid] : undefined);
+  const other = t[side === 'host' ? 'guest' : 'host'] || {};
+  const oside = side === 'host' ? 'guest' : 'host';
   const empty = { coin: 0, items: [] };
   return {
     id: t.id, state: t.state, side, other,
-    myOffer: pick(t.myOffer, meP) || empty, theirOffer: pick(t.theirOffer, other) || empty,
-    myReady: Boolean(t.myReady ?? (meP.uid != null ? t.ready?.[meP.uid] : false)),
-    theirReady: Boolean(t.theirReady ?? (other.uid != null ? t.ready?.[other.uid] : false)),
+    myOffer: t.myOffer ?? t.offers?.[side] ?? empty, theirOffer: t.theirOffer ?? t.offers?.[oside] ?? empty,
+    myReady: Boolean(t.myReady ?? t.ready?.[side]), theirReady: Boolean(t.theirReady ?? t.ready?.[oside]),
     invitedMe: t.state === 'invited' && side === 'guest',
     expireAt: t.expireAt || 0, reason: t.reason || null, result: t.result || null,
   };
@@ -37,7 +37,7 @@ export function offerBody(id, draft, bag = []) {
   const items = Object.entries(draft.items || {}).map(([k, n]) => { const [item, t] = k.split('|'); const tier = Number(t); return { item, tier, n: Math.max(0, Math.min(Math.floor(n) || 0, have(item, tier))) }; }).filter((x) => x.n > 0);
   return { tradeId: id, coin: Math.max(0, Math.floor(Number(draft.coin) || 0)), items };
 }
-const CANCEL_TEXT = { declined: '对方拒绝了', cancel: '交易取消了', timeout: '太久没动静，交易取消了', distance: '走远了，交易取消了', offline: '有人掉线了，交易取消了', combat: '打起来了，交易取消了', faint: '有人昏倒了，交易取消了', reconcile: '东西对不上，整单取消，什么都没少' };
+const CANCEL_TEXT = { declined: '对方谢绝了', cancel: '交易取消了', timeout: '太久没动静，交易取消了', distance: '走远了，交易取消了', offline: '有人掉线了，交易取消了', combat: '打起来了，交易取消了', faint: '有人昏倒了，交易取消了', reconcile: '东西对不上，整单取消，什么都没少' };
 export const cancelText = (reason) => CANCEL_TEXT[reason] || '交易取消了';
 
 // ---------- 界面 ----------
@@ -69,8 +69,8 @@ function setTrade(t) {
   const prev = st.trade && tradeView(st.trade);
   st.trade = t && !['done', 'cancelled'].includes(t.state) ? t : null;
   const v = st.trade && tradeView(st.trade);
-  // 新会话或服务器改了我的提案：草稿对齐服务器
-  if (v && (!prev || prev.id !== v.id)) st.draft = draftOf(v.myOffer);
+  // 新会话，或我的提案被服务器改过（合并 / 夹取）：草稿对齐服务器
+  if (v && (!prev || prev.id !== v.id || JSON.stringify(prev.myOffer) !== JSON.stringify(v.myOffer))) st.draft = draftOf(v.myOffer);
   render();
 }
 const draftOf = (o) => ({ coin: o.coin || 0, items: Object.fromEntries((o.items || []).map((x) => [`${x.item}|${x.tier}`, x.n])) });
@@ -98,7 +98,7 @@ function describe(o) { const parts = (o.items || []).map((x) => `${itemName(x.it
 function nearby() {
   const meV = (app.snap?.avatars || []).find((v) => v.id === app.perms?.avatar);
   if (!meV) return [];
-  return (app.snap.avatars || []).filter((v) => v.id !== meV.id && (v.region || 'town') === (meV.region || 'town') && Math.hypot(v.x - meV.x, v.y - meV.y) <= TRADE_RANGE + 0.5);
+  return (app.snap.avatars || []).filter((v) => v.id !== meV.id && (v.region || 'town') === (meV.region || 'town') && Math.hypot(v.x - meV.x, v.y - meV.y) <= TRADE_RANGE);
 }
 
 function render() {
@@ -106,6 +106,7 @@ function render() {
   if (!el) return;
   el.hidden = !st.open;
   $('#life-trade')?.classList.toggle('on', st.open);
+  $('#life-trade')?.classList.toggle('live', Boolean(st.trade));
   if (!st.open) return;
   const v = st.trade && tradeView(st.trade);
   let body;
@@ -153,7 +154,7 @@ async function click(e) {
     else if (v && b.dataset.act === 'offer') r = await call('/offer', offerBody(v.id, st.draft, Life.me()?.bag));
     else if (v && b.dataset.act === 'ready') r = await call('/ready', { tradeId: v.id, ready: !v.myReady });
     else if (v && ['accept', 'decline', 'cancel'].includes(b.dataset.act)) r = await call(`/${b.dataset.act}`, { tradeId: v.id });
-    if (r) { st.avail = true; if ('trade' in r) setTrade(r.trade); }
+    if (r) { st.avail = true; if (r.me) Life.applyMe?.(r.me); if ('trade' in r) setTrade(r.trade); }
   } catch (err) { st.err = err.message; }
   finally { st.busy = false; render(); }
 }
