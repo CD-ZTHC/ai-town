@@ -145,15 +145,18 @@ export class TradeSystem {
     const { s, role } = this.get(uid, id);
     if (s.state !== 'open') return fail('交易还没开始，或已经结束', 409);
     const spec = this.life.spec!;
-    const c = coin == null ? 0 : Number(coin);
-    if (!Number.isInteger(c) || c < 0) return fail('铜钱要填大于等于 0 的整数', 400);
+    // 严格类型：只认数字（不把字符串、布尔、对象悄悄转成数字）；不填当作 0
+    const c = coin == null ? 0 : coin;
+    if (typeof c !== 'number' || !Number.isFinite(c) || !Number.isInteger(c) || c < 0) return fail(`${this.life.spec!.world.coin}要填大于等于 0 的整数`, 400);
     if (!Array.isArray(items ?? [])) return fail('物品列表格式不对', 400);
     const raw: OfferItem[] = [];
     for (const x of (items ?? []) as Array<Record<string, unknown>>) {
-      const item = String(x?.item || ''), tier = Number(x?.tier ?? 0), n = Number(x?.n ?? 1);
+      if (!x || typeof x !== 'object') return fail('物品列表格式不对', 400);
+      const item = x.item, tier = x.tier === undefined ? 0 : x.tier, n = x.n === undefined ? 1 : x.n;
+      if (typeof item !== 'string' || !item) return fail(`没有这种东西：${typeof item === 'string' ? item : ''}`, 400);
       if (!spec.items[item]) return fail(`没有这种东西：${item}`, 400);
-      if (!Number.isInteger(tier) || tier < 0 || tier > 3) return fail('品质不对', 400);
-      if (!Number.isInteger(n) || n < 1 || n > R.STACK_MAX) return fail('数量不对', 400);
+      if (typeof tier !== 'number' || !Number.isFinite(tier) || !Number.isInteger(tier) || tier < 0 || tier > 3) return fail('品质不对', 400);
+      if (typeof n !== 'number' || !Number.isFinite(n) || !Number.isInteger(n) || n < 1 || n > R.STACK_MAX) return fail('数量不对', 400);
       raw.push({ item, tier, n });
     }
     const merged = mergeItems(raw);
@@ -175,7 +178,8 @@ export class TradeSystem {
   ready(uid: string, id: string, ready: unknown) {
     const { s, role } = this.get(uid, id);
     if (s.state !== 'open') return fail('交易还没开始，或已经结束', 409);
-    s[role].ready = Boolean(ready);
+    if (typeof ready !== 'boolean') return fail('确认只能填 true 或 false', 400);
+    s[role].ready = ready;
     this.touch(s);
     if (!(s.host.ready && s.guest.ready)) { this.push(s, 'ready'); return this.ok(uid, s); }
     s.state = 'locked';

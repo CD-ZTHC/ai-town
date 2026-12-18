@@ -49,7 +49,7 @@ const Monster = z.object({
 });
 
 export const LifeSchema = z.object({
-  world: z.object({ name, player: name, coin: name, town: name, intro: z.string().max(200) }),
+  world: z.object({ name, player: name, coin: name, town: name, intro: z.string().max(200), /** 新玩家第一次建档时日志里的到达说法（接在名字后面）；不写时沿用「从镜湖码头上了岸」 */ arrival: z.string().min(1).max(40).optional() }),
   tiers: z.array(z.object({ name: z.string().min(1).max(2), color: z.string().regex(/^#[0-9a-f]{6}$/i), mul: z.number().min(0.1).max(10) })).length(4),
   ranks: z.array(z.string().min(1).max(6)).min(2).max(20),
   stats: z.object({ stamina: z.object({ name, base: z.number().int().min(10).max(500) }), craft: z.object({ name, base: z.number().int().min(0) }), eye: z.object({ name, base: z.number().int().min(0) }) }),

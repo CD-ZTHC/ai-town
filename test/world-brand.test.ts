@@ -52,7 +52,7 @@ test('镜川：/w/jingchuan/ 与 /w/jingchuan/index.html 首屏显示镜川的�
     assert.equal(r.status, 200, p);
     checkSecurity(r);
     const html = await r.text();
-    assert.deepEqual(parts(html), { title: '镜川 · AI Town', favicon: '镜', loadLogo: '镜', h1: '镜川', tagline: '正在整理渡客的行囊……', brandIcon: '镜', brandName: '镜川' }, p);
+    assert.deepEqual(parts(html), { title: '镜川 · AI Town', favicon: '镜', loadLogo: '镜', h1: '镜川', tagline: '风车正在转动，炉火刚刚点亮……', brandIcon: '镜', brandName: '镜川' }, p);
     assert.ok(!html.includes('云溪镇'), `${p} 不应再有云溪镇`);
     assert.ok(!html.includes('正在唤醒居民们的记忆……'), `${p} 不应再有云溪镇的加载文案`);
     assert.match(html, /<canvas id="world">/);
