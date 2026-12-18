@@ -12,6 +12,7 @@ import { identity } from './identity.ts';
 import { withContext } from '../scheduler/context.ts';
 import { get as setting } from '../settings/index.ts';
 import { Assets, etagMatches } from './assets.ts';
+import { brandWorldPage, worldVoice } from './brand.ts';
 import type { Accounts } from '../accounts/index.ts';
 import type { WorldHost, SseClient } from '../worlds/host.ts';
 import type { AppEnv, Ctx, Middleware } from '../types/http.ts';
@@ -66,6 +67,11 @@ export function createApp({ worlds = null, hostFor = null, publicDir, admin = {}
   const app = new Hono<AppEnv>();
   // 前端资源版本（重构方案 §7）：内容哈希、HTML 改写与 import map、构建号
   const assets = new Assets(PUBLIC, { enabled: () => setting('ASSET_VERSIONING'), revision });
+  /** 世界页 index.html 在当前资源版本设置下的内容（HEAD 与 304 响应没有正文，用它来判断品牌替换后的 ETag） */
+  const indexHtml = (reqPath: string): string => {
+    const p = assets.enabled() ? assets.page('index.html', reqPath) : null;
+    return p ? p.body.toString('utf8') : fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+  };
   if (!worlds) {
     worlds = {
       defaultId: () => null,
@@ -157,12 +163,15 @@ export function createApp({ worlds = null, hostFor = null, publicDir, admin = {}
   app.get('/w/:world/', identity({ accounts }), async (c) => {
     const p = await worlds!.page(c, c.req.param('world'));
     if (!p.ok) return new Response(p.html, { status: p.status, headers: { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', ...SECURITY_HEADERS } });
-    return serveStatic(c, PUBLIC, '/index.html', assets);
+    return brandWorldPage(c.req.raw, serveStatic(c, PUBLIC, '/index.html', assets), worldVoice(c.req.param('world')), () => indexHtml(c.req.path));
   });
-  app.all('/w/:world/*', (c) => {
+  app.all('/w/:world/*', async (c) => {
     let rel: string;
     try { rel = decodeURIComponent(c.req.path).replace(/^\/w\/[^/]+/, ''); } catch { return c.json({ error: 'bad path' }, 400); }
-    return serveStatic(c, PUBLIC, rel, assets);
+    const res = serveStatic(c, PUBLIC, rel, assets);
+    // /w/:world/index.html 与 /w/:world/ 是同一个页面，同样按世界换品牌
+    if (rel !== '/index.html' && rel !== '/') return res;
+    return brandWorldPage(c.req.raw, res, worldVoice(c.req.param('world')), () => indexHtml(c.req.path));
   });
   // ---------- 管理面板：只有管理员能拿到页面与脚本；其他人在 /admin/ 看到的是登录页 ----------
   app.get('/admin', (c) => c.redirect(`${c.req.path}/`, 301));
@@ -181,7 +190,11 @@ export function createApp({ worlds = null, hostFor = null, publicDir, admin = {}
   });
   app.all('/js/admin/*', (c) => (c.get('admin') ? serveStatic(c, PUBLIC, null, assets) : new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store', ...SECURITY_HEADERS } })));
 
-  app.get('/', (c) => serveStatic(c, PUBLIC, worlds!.lobby ? '/lobby.html' : '/index.html', assets));
+  // 单世界模式的首页就是世界页面：按默认世界换品牌；有大厅时 / 是大厅页面，不动
+  app.get('/', async (c) => {
+    if (worlds!.lobby) return serveStatic(c, PUBLIC, '/lobby.html', assets);
+    return brandWorldPage(c.req.raw, serveStatic(c, PUBLIC, '/index.html', assets), worldVoice(worlds!.defaultId()), () => indexHtml(c.req.path));
+  });
   app.all('*', (c) => serveStatic(c, PUBLIC, null, assets));
   return app;
 }
