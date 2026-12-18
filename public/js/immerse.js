@@ -1,5 +1,6 @@
 // 🎬 沉浸模式：隐藏界面、导演镜头自动运镜、对白字幕、章节卡、悬浮控制条
 import { TS } from './render.js';
+import { dockRect } from './theme.js';
 import { esc, weekday } from './ui.js';
 import * as HUD from './hud.js';
 
@@ -185,7 +186,7 @@ function candidates() {
   for (const a of awake) if (party.has(a.id) && a.status === 'walking' && !a.inside && regionOf(a) !== 'town') { const p = groupPos([...party].filter((id) => s.agents.find((q) => q.id === id && regionOf(q) === regionOf(a)))); if (p) { out.push({ key: `march:${regionOf(a)}`, score: 40 + (spot.has(a.id) ? 10 : 0), agents: [a.id], follow: a.id, ...p, zoom: fitZoom(p, 1.3, 1.8), label: `🚶 远征的队伍：${app.regionsOpen?.[regionOf(a)]?.name || ''}` }); break; } }
   // 节日灯会（夜晚的镜湖）
   const m = s.t % 1440;
-  const pier = app.regionWorlds.town?.locations?.pier?.rect;
+  const pier = dockRect(app.regionWorlds.town?.locations);
   const lanterns = (app.spec?.calendar.events || []).filter((e) => e.vfx === 'festival_lanterns');
   const fest = lanterns.find((e) => e.day === Math.floor(s.t / 1440) + 1) || (app.forceFestival && lanterns[0]);
   if (fest && (m > 1110 || m < 60) && pier) out.push({ key: 'festival', score: 55, region: 'town', x: (pier.x + pier.w / 2) * TS, y: (pier.y - 2) * TS, zoom: 1.25, label: `${fest.emoji || '🏮'} ${fest.name}` });

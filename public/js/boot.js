@@ -17,6 +17,12 @@
     }
     el.textContent = text;
   }
+  // 世界主题：样式表加载前按地址里的世界 id 挂上 data-theme，加载画面一开始就是对应世界的配色（与 js/theme.js 的 worldTheme 一致）。
+  // 镜川直接确定；其它世界等 init 带回 worldId 与地图生成器后由 main.js 决定。云溪镇与默认世界不挂，样式不变。
+  try {
+    var wm = /\/w\/([a-z][a-z0-9_]{1,23})(?:\/|$)/.exec(location.pathname);
+    if (wm && wm[1] === 'jingchuan') document.documentElement.setAttribute('data-theme', 'jingchuan');
+  } catch (e) { /* 忽略 */ }
   window.addEventListener('error', function (e) {
     var t = e.target;
     if (shown || !t || t.tagName !== 'SCRIPT' || t.type !== 'module') return;

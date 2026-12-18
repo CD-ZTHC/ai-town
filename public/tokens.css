@@ -41,3 +41,31 @@
   --shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
   color-scheme: dark;
 }
+
+/* ---------- 镜川：星夜钴蓝 × 暖金琥珀 × 奇幻羊皮纸 ----------
+   由 js/boot.js（按地址 /w/jingchuan）与 js/main.js（init 的 worldId / 地图生成器）在 <html> 上挂 data-theme="jingchuan"。
+   云溪镇不挂这个属性，上面的默认令牌原样生效。 */
+:root[data-theme="jingchuan"] {
+  /* 星夜：界面外壳换成深夜钴蓝的半透明玻璃，描边带一点暖金 */
+  --bg: #0b1224;
+  --glass: rgba(16, 26, 52, 0.82);
+  --glass-2: rgba(20, 32, 64, 0.94);
+  --card: rgba(240, 214, 150, 0.06);
+  --line: rgba(214, 176, 104, 0.24);
+  --text: #f4efe2;
+  --muted: #b9c1d6;   /* 盖在钴蓝玻璃上 ≥ 7:1 */
+  --accent: #e6b85c;   /* 暖金琥珀：深色外壳上的强调 */
+  --sakura: #9fb8ea;
+  --teal: #6fc6c0;
+  --violet: #a7a3ee;
+  --cobalt: #2b4c7e;   /* 深钴蓝 */
+  --gold: #c9933b;     /* 暖金 */
+  /* 羊皮纸：叙事与生活面板 */
+  --paper: #f1e3c2;
+  --paper-2: #e4d2a8;
+  --paper-ink: #1f2740;
+  --paper-muted: #5f5746;
+  --paper-line: rgba(43, 76, 126, 0.26);
+  --seal: #2b4c7e;     /* 纸面上的名字与强调：深钴蓝（代替云溪的印章红） */
+  --shadow: 0 10px 34px rgba(2, 6, 20, 0.5);
+}

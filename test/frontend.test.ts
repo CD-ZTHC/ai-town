@@ -170,3 +170,112 @@ test('当面交易：只认快照里的 you 区分双方，错误用 error，接
   const body = T.offerBody('t1', { coin: '7.8', items: { 'herb|0': 5, 'ore|1': 0 } }, [{ item: 'herb', tier: 0, n: 3 }]);
   assert.deepEqual(body, { tradeId: 't1', coin: 7, items: [{ item: 'herb', tier: 0, n: 3 }] });
 });
+
+test('世界主题：云溪镇保持默认，镜川与 layout-v1 奇幻世界用星夜钴蓝主题', async () => {
+  const { worldTheme, worldIdFromPath, sceneryKind } = await import('../public/js/theme.js');
+  assert.equal(worldTheme('yunxi'), null);
+  assert.equal(worldTheme('yunxi', { generator: 'layout-v1', biomes: true }), null, '云溪镇即使带参数也不换主题');
+  assert.equal(worldTheme('jingchuan'), 'jingchuan');
+  assert.equal(worldTheme('jingchuan', { generator: 'yunxi-v1' }), 'jingchuan');
+  assert.equal(worldTheme('little-red', { generator: 'layout-v1' }), 'jingchuan');
+  assert.equal(worldTheme('dawn-march', { biomes: true }), 'jingchuan');
+  assert.equal(worldTheme('other', { generator: 'yunxi-v1' }), null);
+  assert.equal(worldTheme(null), null);
+  assert.equal(worldIdFromPath('/w/jingchuan/'), 'jingchuan');
+  assert.equal(worldIdFromPath('/town/w/yunxi/?mode=play'), 'yunxi');
+  assert.equal(worldIdFromPath('/'), null);
+  const tokens = fs.readFileSync('public/tokens.css', 'utf8');
+  const block = /:root\[data-theme="jingchuan"\]\s*\{([^}]*)\}/.exec(tokens);
+  assert.ok(block, 'tokens.css 里有镜川主题');
+  assert.match(block[1], /--cobalt:\s*#2b4c7e/);
+  assert.match(block[1], /--gold:\s*#c9933b/);
+  assert.match(block[1], /--seal:\s*#2b4c7e/);
+  const base = /:root\s*\{([^}]*)\}/.exec(tokens);
+  assert.ok(base);
+  assert.match(base[1], /--seal:\s*#a8402c/, '云溪镇默认仍是印章红');
+  for (const f of ['public/style.css', 'public/life.css', 'public/modes.css']) assert.match(fs.readFileSync(f, 'utf8'), /\[data-theme="jingchuan"\]/, f);
+  assert.match(fs.readFileSync('public/js/boot.js', 'utf8'), /wm\[1\] === 'jingchuan'.*data-theme/, '首屏加载前就按地址挂主题');
+  assert.match(fs.readFileSync('public/js/main.js', 'utf8'), /applyWorldTheme\(app\.worldId, d\.world\)/);
+  // 氛围分类
+  assert.equal(sceneryKind({ id: 'town', generator: 'yunxi-v1' }, 'yunxi'), 'yunxi');
+  assert.equal(sceneryKind({ id: 'town' }, null), 'yunxi');
+  assert.equal(sceneryKind({ id: 'town', generator: 'yunxi-v1' }, 'jingchuan'), 'fantasy');
+  assert.equal(sceneryKind({ id: 'town', generator: 'layout-v1', biomes: [{ id: 'autumn' }] }, 'little-red'), 'fantasy');
+  assert.equal(sceneryKind({ id: 'moonrealm', generator: 'moonrealm-v1' }, 'jingchuan'), 'moon');
+  const atm = fs.readFileSync('public/js/render/atmosphere.js', 'utf8');
+  assert.match(atm, /if \(yunxi && P\.petals\.length < 70/);
+  assert.match(atm, /if \(yunxi && S\.festival && sky\.night\)/);
+  assert.match(fs.readFileSync('public/js/render/objects.js', 'utf8'), /const river = \(this\.scenery \|\| 'yunxi'\) === 'yunxi' &&/);
+});
+
+test('技能快捷键：1~5 对应技能栏第 1~5 格', async () => {
+  const { skillHotkeyIndex } = await import('../public/js/theme.js');
+  assert.deepEqual(['1', '2', '3', '4', '5'].map(skillHotkeyIndex), [0, 1, 2, 3, 4]);
+  for (const k of ['0', '6', 'a', '', 'F5']) assert.equal(skillHotkeyIndex(k), -1, k);
+  const src = fs.readFileSync('public/js/play.js', 'utf8');
+  assert.match(src, /skillHotkeyIndex\(k\)/);
+  assert.doesNotMatch(src, /\[1-4\]/);
+  assert.doesNotMatch(src, /<kbd>4<\/kbd> 放技能/);
+});
+
+test('当面交易：GET 探测 404 才算接口未上线，已结束交易的操作 404 不算', async () => {
+  const { tradeFailure } = await import('../public/js/theme.js');
+  assert.equal(tradeFailure('GET', 404), 'missing');
+  assert.equal(tradeFailure('GET', 501), 'missing');
+  assert.equal(tradeFailure('GET', 405), 'missing');
+  assert.equal(tradeFailure('POST', 404), 'gone');
+  assert.equal(tradeFailure('POST', 501), 'error');
+  assert.equal(tradeFailure('POST', 409), 'error');
+  assert.equal(tradeFailure('GET', 403), 'error');
+  const src = fs.readFileSync('public/js/life/trade.js', 'utf8');
+  assert.match(src, /tradeFailure\(body === undefined \? 'GET' : 'POST', e\.status\)/);
+  assert.doesNotMatch(src, /if \(tradeMissing\(e\.status\)\) \{ st\.avail = false/);
+});
+
+test('地名文案：非云溪世界按当前世界的地点名显示，不写死云溪地名', async () => {
+  const { clinicName, combatHint, faintText, emptyBagHint } = await import('../public/js/theme.js');
+  const spec = { combat: { clinic: 'healer_hall' }, nodes: { herb_patch: { at: 'meadow_edge' }, fishing_spot: { at: 'lake_dock', water: true } } };
+  const locs = { healer_hall: { name: '白塔疗养院' }, meadow_edge: { name: '林缘草地' }, lake_dock: { name: '镜湖栈桥' } };
+  assert.equal(clinicName(spec, locs, 'jingchuan'), '白塔疗养院');
+  assert.match(combatHint(spec, locs, 'jingchuan'), /在白塔疗养院醒来/);
+  assert.equal(faintText(spec, locs, 'jingchuan'), '💫 昏过去了……在白塔疗养院醒来');
+  const bag = emptyBagHint(spec, locs, 'jingchuan');
+  assert.equal(bag, '行囊空空的。去林缘草地采点草药，或者到镜湖栈桥钓鱼吧。');
+  for (const s of [combatHint(spec, locs, 'jingchuan'), faintText(spec, locs, 'jingchuan'), bag, emptyBagHint({}, {}, 'jingchuan'), combatHint({}, {}, 'jingchuan')]) {
+    assert.doesNotMatch(s, /樱花公园|码头|诊所/, s);
+  }
+  assert.equal(clinicName({}, {}, 'jingchuan'), '疗养处', '查不到地点名时的通用兜底');
+  // 云溪镇保持原文
+  assert.equal(combatHint(spec, locs, 'yunxi'), '夜里出门会碰上影子 · 昏过去就在诊所醒来，不掉东西');
+  assert.equal(emptyBagHint(spec, locs, 'yunxi'), '行囊空空的。去樱花公园采点草药，或者到码头钓鱼吧。');
+  assert.equal(faintText(spec, locs, undefined), '💫 昏过去了……在诊所醒来');
+  for (const f of ['public/js/life.js', 'public/js/play.js']) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /樱花公园|在诊所醒来/, f);
+});
+
+test('程序化美术：decor "sign" 会画出悬吊木牌；奇幻细节只用于写了 style 的建筑与带 biomes 的地图', async () => {
+  const { resolveBuilding } = await import('../public/js/art/building.js');
+  const signed = resolveBuilding({ id: 'inn', kind: 'tavern', x: 1, y: 1, style: { decor: ['sign'], material: 'timber' } });
+  assert.ok(signed.decor.has('sign'));
+  assert.equal(signed.fantasy, true);
+  assert.equal(resolveBuilding({ id: 't', kind: 'tavern', x: 1, y: 1 }).fantasy, false, '云溪镇建筑没有 style');
+  const b = fs.readFileSync('public/js/art/building.js', 'utf8');
+  assert.match(b, /if \(R\.decor\.has\('sign'\)\)/);
+  assert.match(fs.readFileSync('public/js/render/terrain.js', 'utf8'), /const bio = this\.world\.biomes && this\.world\.biome \? pal\.id : null;/);
+});
+
+test('镜川重做：新工作地点有动作；码头按 kind 找；交易货币名读数据包', async () => {
+  const { ACTION_POSES } = await import('../public/js/art/catalog.js');
+  const { ACTS } = await import('../public/js/art/acts.js');
+  for (const id of ['blacksmith', 'sanctuary', 'bards_inn', 'alchemy_tower', 'windmill_farm', 'guild_hall', 'general_store', 'mirror_quay']) {
+    const p = (ACTION_POSES.place as Record<string, string>)[id];
+    assert.ok(p && p in ACTS, id + ' 没有对应动作：' + p);
+  }
+  const { dockRect } = await import('../public/js/theme.js');
+  assert.deepEqual(dockRect({ pier: { rect: { x: 1, y: 2, w: 3, h: 4 } } }), { x: 1, y: 2, w: 3, h: 4 });
+  assert.deepEqual(dockRect({ mirror_quay: { kind: 'dock', rect: { x: 5, y: 6, w: 2, h: 2 } } }), { x: 5, y: 6, w: 2, h: 2 });
+  assert.equal(dockRect({ hearth_plaza: { kind: 'plaza', rect: { x: 0 } } }), null);
+  assert.equal(dockRect(undefined), null);
+  assert.match(fs.readFileSync('public/js/life/trade.js', 'utf8'), /coinName\(\)/);
+  assert.doesNotMatch(fs.readFileSync('public/js/life/trade.js', 'utf8'), /tr-coin">铜钱/);
+  assert.match(fs.readFileSync('public/js/art/building.js', 'utf8'), /R\.fantasy && R\.material === 'wood'/);
+});

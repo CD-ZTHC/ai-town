@@ -119,6 +119,9 @@ export const ACTION_POSES = {
     bakery: 'stir', flower_meadow: 'gather', forest_path: 'chop', grandma_garden: 'hoe', village_square: 'talk',
     archive: 'read', earth_shrine: 'pray', hospital: 'mortar', school: 'read', store: 'offer', tea_house: 'pour', watch_office: 'read',
     murk_field: 'chop',
+    // 镜川重做（layout-v1 奇幻边境村落）的工作地点
+    blacksmith: 'craft', sanctuary: 'pray', bards_inn: 'play', alchemy_tower: 'mortar',
+    windmill_farm: 'hoe', guild_hall: 'read', general_store: 'offer', mirror_quay: 'fish',
   },
 };
 /** 查一个动作的姿势；没登记的生活技能按种类兜底（采集类蹲下摘，制作类敲打） */

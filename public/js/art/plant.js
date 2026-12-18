@@ -143,9 +143,20 @@ function drawPine(g, r, sp, k) {
 }
 
 /** 一棵树：{ trunk, canopy }（两张图分开，树冠可以随风摆而树干不动），逻辑尺寸 TREE_W×TREE_H，RES 倍栅格化 */
-export function buildTree(kind, v = 0) {
+/**
+ * variant：奇幻地貌的树木变体（只在带 biomes 的 layout-v1 地图上用）：
+ *   autumn 金秋：叶子换成金黄 / 橙 / 赭红，阔叶树树干换成白桦的灰白树皮与深色横纹
+ *   forest 森林：叶子更深更沉
+ */
+export function buildTree(kind, v = 0, variant = null) {
   const list = TREE_SPECIES[kind] || TREE_SPECIES.oak;
-  const sp = list[Math.floor(v * list.length) % list.length];
+  let sp = list[Math.floor(v * list.length) % list.length];
+  if (variant === 'autumn' && kind !== 'pine') {
+    const warm = ['#e0a52e', '#d98a2b', '#c9682c', '#d9b43c'][Math.floor(v * 4) % 4];
+    sp = { ...sp, leaf: warm, bloom: undefined, fruit: undefined, trunk: kind === 'oak' ? '#d8d2c4' : sp.trunk, birch: kind === 'oak' };
+  } else if (variant === 'forest') {
+    sp = { ...sp, leaf: mixHex(sp.leaf, '#1f4a2c', 0.35) };
+  }
   const r = rng(Math.floor(v * 1e6) + kind.length * 7919);
   const trunk = makeCanvas(TREE_W * RES, TREE_H * RES), canopy = makeCanvas(TREE_W * RES, TREE_H * RES);
   const tg = trunk.getContext('2d'), cg = canopy.getContext('2d');
@@ -157,6 +168,14 @@ export function buildTree(kind, v = 0) {
     drawPine(cg, r, sp, k * sp.size);
   } else {
     drawSegs(tg, segs, sp.trunk);
+    if (sp.birch) {
+      // 白桦树皮：树干上几道深色横纹
+      tg.fillStyle = 'rgba(50,42,38,.7)';
+      for (const s of segs.slice(0, 3)) for (let k = 0.2; k < 0.9; k += 0.22) {
+        const mx = s.x + (s.ex - s.x) * k, my = s.y + (s.ey - s.y) * k, ww = s.w0 * (1 - k * 0.3);
+        tg.fillRect(mx - ww * 0.35, my, ww * (0.35 + r() * 0.3), 1.1);
+      }
+    }
     const puffs = [];
     for (const [x, y, len] of tips) puffs.push(...cluster(r, x, y - 2, (sp.crown === 'droop' ? 10 : 12.5) + len * 0.3));
     const xs = puffs.map((p) => p[0]), ys = puffs.map((p) => p[1]);
