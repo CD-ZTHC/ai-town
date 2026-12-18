@@ -171,3 +171,4 @@ body[data-mode='play']:has(#dialog:not([hidden])) .life-chat, body[data-mode='pl
 .tr-act { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
 .tr-err { color: var(--bad, #c0392b); font-size: 12.5px; margin: 4px 0; }
 .pf-ch { position: absolute; right: 2px; top: 1px; font: 700 10px/1 var(--font); font-style: normal; color: #fff3a0; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+#life-trade.live { box-shadow: inset 0 0 0 2px var(--seal, #c0563b); }

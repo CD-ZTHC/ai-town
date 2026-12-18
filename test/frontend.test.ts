@@ -137,10 +137,12 @@ test('快速前往：从地图地点挑，不依赖 app.spec.locations；排除�
       park: { name: '公园', rect: { x: 0, y: 0, w: 3, h: 3 }, spots: [] }, old: { name: '旧屋', ruin: true, spots: [{ x: 3, y: 3 }] } } },
     moonrealm: { locations: { moon_gate: { name: '月之渡口', spots: [{ x: 1, y: 1 }] } } },
   };
-  const ids = (o) => gotoPlaces(rw, o).map(([id]) => id).sort();
+  const ids = (o?: Record<string, { open?: boolean }>) => gotoPlaces(rw, o).map(([id]) => id).sort();
   assert.deepEqual(ids({}), ['cafe', 'park']);
   assert.deepEqual(ids({ moonrealm: { open: true } }), ['cafe', 'moon_gate', 'park']);
-  assert.equal(gotoPlaces(rw, { moonrealm: { open: true } }).find(([id]) => id === 'moon_gate')[1].region, 'moonrealm');
+  const moon = gotoPlaces(rw, { moonrealm: { open: true } }).find(([id]) => id === 'moon_gate');
+  assert.ok(moon);
+  assert.equal(moon[1].region, 'moonrealm');
   assert.deepEqual(gotoPlaces(undefined, undefined), []);
   const src = fs.readFileSync('public/js/ui/modals.js', 'utf8');
   assert.doesNotMatch(src, /Object\.entries\(app\.spec\.locations\)/);
@@ -156,8 +158,14 @@ test('当面交易：只认快照里的 you 区分双方，错误用 error，接
   assert.equal(T.tradeSide({ you: 'guest' }), 'guest');
   assert.equal(T.tradeSide({ me: 'host' }), null);
   const v = T.tradeView({ id: 't1', state: 'open', you: 'host', host: { uid: 'a', name: '甲' }, guest: { uid: 'b', name: '乙' }, myOffer: { coin: 5, items: [] }, theirOffer: { coin: 0, items: [{ item: 'herb', tier: 0, n: 2 }] }, myReady: false, theirReady: true });
+  assert.ok(v);
   assert.equal(v.other.name, '乙'); assert.equal(v.myOffer.coin, 5); assert.equal(v.theirReady, true);
-  assert.equal(T.tradeView({ state: 'invited', you: 'guest', host: { name: '甲' }, guest: {} }).invitedMe, true);
+  const inv = T.tradeView({ state: 'invited', you: 'guest', host: { name: '甲' }, guest: {} });
+  assert.ok(inv);
+  assert.equal(inv.invitedMe, true);
+  const fb = T.tradeView({ id: 't2', state: 'open', you: 'guest', host: { avatarId: 'v1', name: '甲' }, guest: { avatarId: 'v2', name: '乙' }, offers: { host: { coin: 3, items: [] }, guest: { coin: 0, items: [] } }, ready: { host: true, guest: false } });
+  assert.ok(fb);
+  assert.equal(fb.theirOffer.coin, 3); assert.equal(fb.theirReady, true); assert.equal(fb.myReady, false); assert.equal(T.TRADE_RANGE, 3);
   assert.ok(T.tradeMissing(404) && T.tradeMissing(501) && !T.tradeMissing(400));
   const body = T.offerBody('t1', { coin: '7.8', items: { 'herb|0': 5, 'ore|1': 0 } }, [{ item: 'herb', tier: 0, n: 3 }]);
   assert.deepEqual(body, { tradeId: 't1', coin: 7, items: [{ item: 'herb', tier: 0, n: 3 }] });
