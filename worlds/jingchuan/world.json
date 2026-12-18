@@ -7,13 +7,14 @@
   "storyteller": "voyage"
  },
  "lore": {
-  "summary": "镜川镇是一个依山傍水的小镇：一条溪从北山流下，穿过小镇汇入南边的镜湖。镇中心有喷泉广场和集市，西南是樱花公园，东北是陈家农场。\n你是从镜湖上岸的「渡客」：白天采集、制作、买卖、打工，夜里小心影子；月之渡口那头的暗月界已经敞开，等着有胆量的人去闯。",
+  "summary": "镜川是北境边境的一座奇幻村落：村中央的风车广场围着一口圣泉，西边是铁砧锻炉与星砂炼金塔，东边是风车麦田与牧场，南边的星镜湖映着整片星空。十二年前的星陨之夜，一颗星星坠入北境的白石碑林，湖边的星镜祭坛从此亮起光门，通往湖底之下的星渊回廊。\n你是循着星光来到镜川的「旅人」：白天采集、制作、买卖、打工，去遗迹和林地对付野兽；夜里小心游荡的影子；星渊回廊已经敞开，等着有胆量的人去闯。",
   "pillars": [
-   "镜川镇的温馨底色不可改变",
-   "居民不会死亡，离开小镇也总是可以回来"
+   "镜川是一座靠手艺与冒险过日子的边境村落，居民彼此照应",
+   "居民不会死亡，离开村落也总是可以回来",
+   "星渊回廊的秘密由旅人自己一点点揭开"
   ],
   "canon": [],
-  "breakers": "死亡|死去|去世|毁掉小镇|毁灭小镇|摧毁小镇|屠|血腥|永远离开|再也回不来"
+  "breakers": "死亡|死去|去世|毁掉村落|毁灭村落|摧毁村落|屠|血腥|永远离开|再也回不来"
  },
  "calendar": {
   "weekdays": [
@@ -75,522 +76,154 @@
   }
  },
  "locations": {
-  "cafe": {
-   "name": "星光咖啡馆",
-   "emoji": "☕",
-   "desc": "林晓雨经营的咖啡馆，带露台，07:00-20:00营业，镇上的社交中心",
-   "public": true
-  },
-  "library": {
-   "name": "镜川图书馆",
-   "emoji": "📚",
-   "desc": "苏墨管理的图书馆，安静，可以看书写作查资料",
-   "public": true
-  },
-  "tavern": {
-   "name": "月光酒馆",
-   "emoji": "🍺",
-   "desc": "何月经营的酒馆，傍晚后热闹，有驻唱与美酒",
-   "public": true
-  },
-  "clinic": {
-   "name": "镜川诊所",
-   "emoji": "🏥",
-   "desc": "周慧医生的诊所，看病、体检",
-   "public": true
-  },
-  "workshop": {
-   "name": "铁柱工坊",
-   "emoji": "🔨",
-   "desc": "赵铁柱的木工铁艺工坊，带后院",
-   "public": true
-  },
-  "square": {
-   "name": "中央广场",
-   "emoji": "⛲",
-   "desc": "镇中心，有喷泉、舞台和公告栏，镇民聚集闲聊的地方",
-   "public": true
-  },
-  "market": {
-   "name": "广场集市",
-   "emoji": "🧺",
-   "desc": "广场四周的小摊，买菜买花买杂货",
-   "public": true
-  },
-  "park": {
-   "name": "樱花公园",
-   "emoji": "🌸",
-   "desc": "樱花树、小池塘和长椅，散步、晒太阳、喂鸽子",
-   "public": true
-  },
-  "farm": {
-   "name": "陈家农场",
-   "emoji": "🌾",
-   "desc": "陈大山的农田，种着西瓜和蔬菜",
-   "public": true
-  },
-  "pier": {
-   "name": "镜湖码头",
-   "emoji": "🎣",
-   "desc": "湖边木码头，钓鱼、看日落、发呆",
-   "public": true
-  },
   "moon_gate": {
-   "name": "月之渡口·彼岸",
-   "emoji": "🌗",
-   "desc": "裂隙另一头的渡口，脚下是泛着微光的月砂",
+   "name": "星渊之门",
+   "emoji": "✨",
+   "desc": "光门另一头的入口，脚下是泛着星光的星砂",
    "public": true,
    "region": "moonrealm"
   },
   "moon_plaza": {
-   "name": "暗月广场",
-   "emoji": "🌑",
-   "desc": "月井旁的小广场，影灵们提着灯在这里散步",
+   "name": "星渊广场",
+   "emoji": "🌌",
+   "desc": "星井旁的小广场，头顶是倒悬的星空",
    "public": true,
    "region": "moonrealm"
   },
   "moon_garden": {
-   "name": "月光花园",
-   "emoji": "🌸",
-   "desc": "只在月光下开放的花，一碰就会发光",
+   "name": "星尘花园",
+   "emoji": "💫",
+   "desc": "星尘凝成的花圃，花瓣上挂着亮晶晶的星露",
    "public": true,
    "region": "moonrealm"
   },
   "moon_lookout": {
-   "name": "星坠崖",
-   "emoji": "✨",
-   "desc": "能同时看见两个月亮的崖边，据说是许愿的地方",
+   "name": "倒悬星台",
+   "emoji": "🔭",
+   "desc": "回廊深处的高台，能看见天上的星和湖里的星一模一样",
    "public": true,
    "region": "moonrealm"
   }
  },
- "buildings": [
-  {
-   "id": "home_lin",
-   "name": "林家小屋",
-   "kind": "house",
-   "x": 2,
-   "y": 3,
-   "w": 5,
-   "h": 5,
-   "roof": "#5b6270"
-  },
-  {
-   "id": "home_su",
-   "name": "苏家小屋",
-   "kind": "house",
-   "x": 7,
-   "y": 3,
-   "w": 5,
-   "h": 5,
-   "roof": "#4e5869"
-  },
-  {
-   "id": "home_zhou",
-   "name": "周家小屋",
-   "kind": "house",
-   "x": 2,
-   "y": 9,
-   "w": 5,
-   "h": 5,
-   "roof": "#59655f"
-  },
-  {
-   "id": "home_wang",
-   "name": "王家老宅",
-   "kind": "house",
-   "x": 7,
-   "y": 9,
-   "w": 5,
-   "h": 5,
-   "roof": "#6a5b50"
-  },
-  {
-   "id": "library",
-   "name": "镜川图书馆",
-   "kind": "library",
-   "x": 17,
-   "y": 5,
-   "w": 9,
-   "h": 8,
-   "roof": "#4a5266"
-  },
-  {
-   "id": "home_sun",
-   "name": "孙婆婆家",
-   "kind": "house",
-   "x": 26,
-   "y": 9,
-   "w": 5,
-   "h": 5,
-   "roof": "#6c5c53"
-  },
-  {
-   "id": "cafe",
-   "name": "星光咖啡馆",
-   "kind": "cafe",
-   "x": 34,
-   "y": 6,
-   "w": 7,
-   "h": 7,
-   "roof": "#a4503c"
-  },
-  {
-   "id": "clinic",
-   "name": "镜川诊所",
-   "kind": "clinic",
-   "x": 3,
-   "y": 19,
-   "w": 7,
-   "h": 6,
-   "roof": "#d6d9de"
-  },
-  {
-   "id": "tavern",
-   "name": "月光酒馆",
-   "kind": "tavern",
-   "x": 34,
-   "y": 18,
-   "w": 8,
-   "h": 6,
-   "roof": "#3e4555"
-  },
-  {
-   "id": "workshop",
-   "name": "铁柱工坊",
-   "kind": "workshop",
-   "x": 34,
-   "y": 25,
-   "w": 6,
-   "h": 4,
-   "roof": "#685e55"
-  },
-  {
-   "id": "home_chen",
-   "name": "陈家农舍",
-   "kind": "farmhouse",
-   "x": 52,
-   "y": 19,
-   "w": 5,
-   "h": 5,
-   "roof": "#8a4a35"
-  }
- ],
+ "buildings": [],
  "personas": [
   {
-   "id": "lin",
-   "name": "林晓雨",
-   "age": 28,
-   "role": "星光咖啡馆老板娘",
-   "home": "home_lin",
-   "work": "cafe",
-   "persona": "温柔、热情、有点爱八卦但心地善良，记得每位客人的口味。三年前从大城市辞职回乡开了咖啡馆。说话轻快，喜欢用“呀”“啦”。",
-   "goal": "想在镜湖边办一场露天音乐会，正在四处找人帮忙（需要舞台、灯光、乐手）。",
+   "id": "garrick",
+   "name": "加里克",
+   "age": 45,
+   "role": "铁匠，铁砧锻炉的主人",
+   "home": "home_garrick",
+   "work": "blacksmith",
+   "persona": "北境来的铁匠，手臂上全是烫伤的旧痕。嗓门大，性子直，打铁时不许人说话，打完了却最爱拉人喝一杯。星陨之夜那晚，他在锻炉里捡到一块从天上掉下来的星铁，一直舍不得熔掉。",
+   "goal": "用那块星铁打一把真正配得上旅人的武器，也想弄清楚星铁为什么在夜里会发热。",
    "look": {
-    "skin": "#f7d5bd",
-    "hair": "#4a2c20",
-    "hairStyle": "long",
-    "shirt": "#ee8fa6",
-    "pants": "#5a5a7a",
-    "acc": [
-     "apron"
-    ]
-   },
-   "start": {
-    "abilities": [
-     "warm_coffee"
-    ],
-    "inventory": {}
-   },
-   "relations": {
-    "su": [
-     30,
-     "常客，安静但很有才华，总点一杯美式"
-    ],
-    "he": [
-     55,
-     "最好的闺蜜"
-    ],
-    "wang": [
-     20,
-     "活泼的小弟弟"
-    ],
-    "zhou": [
-     15,
-     "靠谱的医生姐姐"
-    ]
-   },
-   "memories": [
-    "我决定在镜湖边办一场露天音乐会，但还缺舞台和乐手。",
-    "何月以前是流浪歌手，也许她愿意上台唱歌？",
-    "苏墨最近来店里总是心不在焉地盯着窗外。"
-   ]
-  },
-  {
-   "id": "chen",
-   "name": "陈大山",
-   "age": 54,
-   "role": "农场主",
-   "home": "home_chen",
-   "work": "farm",
-   "persona": "憨厚、固执、话少但心软。妻子早逝，女儿在省城工作很少回家。种的西瓜是镇上最甜的。说话朴实，带点方言味。",
-   "goal": "今年雨水少，担心西瓜收成；想修好农场的旧水车。私下很想女儿回来看看。",
-   "look": {
-    "skin": "#d9a07a",
-    "hair": "#6b6b6b",
-    "hairStyle": "short",
-    "build": "stout",
-    "shirt": "#7c9a45",
-    "pants": "#3f5f8a",
-    "acc": [
-     "strawhat",
-     "beard"
-    ]
-   },
-   "start": {
-    "abilities": [
-     "pick_melon"
-    ],
-    "inventory": {
-     "melon": 2,
-     "wood": 3
-    }
-   },
-   "relations": {
-    "sun": [
-     55,
-     "小时候的老师，很敬重她"
-    ],
-    "zhao": [
-     40,
-     "老酒友"
-    ],
-    "wang": [
-     -5,
-     "年轻人整天拿手机拍来拍去，浮躁"
-    ]
-   },
-   "memories": [
-    "已经半个月没下雨了，西瓜藤有些发蔫。",
-    "女儿上周打电话说最近可能回不来。",
-    "农场的旧水车坏了，得找铁柱帮忙修。"
-   ]
-  },
-  {
-   "id": "su",
-   "name": "苏墨",
-   "age": 31,
-   "role": "图书管理员 / 作家",
-   "home": "home_su",
-   "work": "library",
-   "persona": "内向、敏感、观察入微，说话慢条斯理，偶尔冒出一句诗。正在写一部以镜川镇为背景的小说。",
-   "goal": "小说卡在结局写不下去；暗恋林晓雨很久，想找个合适的时机鼓起勇气表白。",
-   "look": {
-    "skin": "#f3d6c0",
-    "hair": "#1d1d26",
-    "hairStyle": "messy",
-    "build": "tall",
-    "shirt": "#5a70aa",
-    "pants": "#3a3a46",
-    "acc": [
-     "glasses"
-    ]
-   },
-   "start": {
-    "abilities": [],
-    "inventory": {}
-   },
-   "relations": {
-    "lin": [
-     60,
-     "暗恋她，但从未说出口"
-    ],
-    "sun": [
-     45,
-     "向她收集小镇的老故事"
-    ],
-    "he": [
-     10,
-     "神秘的酒馆老板，看不透她"
-    ]
-   },
-   "memories": [
-    "我的小说写到湖边那一晚就停住了，不知道主角该不该开口。",
-    "晓雨笑起来的时候，咖啡馆的光都变软了。",
-    "孙婆婆说过，镜湖的传说还有一个没人知道的后半段。"
-   ]
-  },
-  {
-   "id": "zhao",
-   "name": "赵铁柱",
-   "age": 42,
-   "role": "木匠 / 铁匠",
-   "home": "workshop",
-   "work": "workshop",
-   "persona": "豪爽、大嗓门、爱喝酒爱吹牛，手艺一流，讲义气。口头禅“包在我身上！”",
-   "goal": "在工坊后院偷偷造一只热气球，想挑个好天气的晚上飞上天给全镇一个惊喜（还缺一块足够大的布料）。",
-   "look": {
-    "skin": "#c98a5c",
-    "hair": "#2a1a10",
+    "skin": "#c68f6a",
+    "hair": "#2b1d14",
     "hairStyle": "buzz",
     "build": "stout",
-    "shirt": "#c8553d",
-    "pants": "#4b3a2a",
+    "shirt": "#8a3b2a",
+    "pants": "#3b3028",
     "acc": [
      "beard"
-    ]
+    ],
+    "outfit": "vest"
    },
    "start": {
     "abilities": [
      "craft_lantern"
     ],
-    "inventory": {
-     "wood": 8,
-     "lantern": 1
-    }
+    "inventory": {}
    },
    "relations": {
-    "chen": [
+    "talia": [
+     60,
+     "从小一起长大的邻居，总给我送面包"
+    ],
+    "bren": [
      40,
-     "老酒友，答应过帮他修水车"
+     "常来修剑的巡林客"
     ],
-    "he": [
-     35,
-     "酒馆老主顾"
-    ],
-    "zhou": [
-     5,
-     "总被她唠叨少喝酒，有点怕她"
-    ],
-    "wang": [
+    "orion": [
      25,
-     "这小子挺机灵"
+     "总说我的炉火太旺，会把星砂烧坏"
+    ],
+    "mira": [
+     35,
+     "替我进铁料的杂货商"
     ]
    },
    "memories": [
-    "热气球的吊篮已经编好了，就差一块大布做球囊。",
-    "周医生上次警告我再喝下去肝要出问题。",
-    "答应了大山帮他修水车，还没顾上。"
+    "星陨之夜，一块发烫的星铁砸穿了锻炉的屋顶，落在铁砧旁边。",
+    "塔莉亚小时候总蹲在锻炉边看我打铁，一蹲就是一下午。"
    ]
   },
   {
-   "id": "zhou",
-   "name": "周慧",
-   "age": 46,
-   "role": "镜川诊所医生",
-   "home": "home_zhou",
-   "work": "clinic",
-   "persona": "理性、严谨、刀子嘴豆腐心，有点唠叨，总提醒别人注意身体。王小乐是她的外甥。",
-   "goal": "最近发现孙婆婆记性越来越差，担心是阿尔茨海默症早期，想找机会委婉地给她做检查；也想劝铁柱戒酒。",
+   "id": "seraphina",
+   "name": "塞拉菲娜",
+   "age": 32,
+   "role": "圣草医师，圣草治疗所的主人",
+   "home": "home_seraphina",
+   "work": "sanctuary",
+   "persona": "圣草治疗所的医师，说话轻，手上稳。她相信每一种草都有自己的脾气，采药前会先跟草打招呼。星陨之夜后，她在白石碑林边发现了一种只在星光下开花的圣草，一直在研究它的药性。",
+   "goal": "弄明白星光圣草为什么能让昏迷的人醒过来，把它用在每一个受伤的旅人身上。",
    "look": {
-    "skin": "#f2cfb3",
-    "hair": "#2e2b2b",
-    "hairStyle": "bun",
+    "skin": "#f7d5bd",
+    "hair": "#d9b26a",
+    "hairStyle": "braid",
     "build": "tall",
-    "shirt": "#f4f4f8",
-    "pants": "#5b6f8a",
-    "acc": [
-     "glasses",
-     "coat"
-    ]
+    "shirt": "#eef3ea",
+    "pants": "#6f8f7a",
+    "acc": [],
+    "outfit": "robe"
    },
    "start": {
     "abilities": [
      "checkup"
     ],
-    "inventory": {
-     "herb": 5
-    }
-   },
-   "relations": {
-    "wang": [
-     50,
-     "外甥，操心他不务正业"
-    ],
-    "sun": [
-     40,
-     "担心她的健康"
-    ],
-    "zhao": [
-     10,
-     "不听劝的酒鬼病人"
-    ],
-    "lin": [
-     20,
-     "常去她店里买咖啡"
-    ]
-   },
-   "memories": [
-    "孙婆婆上周把我叫成了她女儿的名字。",
-    "小乐说要拍什么“镜湖探秘”，别又去水边乱跑。",
-    "铁柱的体检报告转氨酶偏高。"
-   ]
-  },
-  {
-   "id": "wang",
-   "name": "王小乐",
-   "age": 19,
-   "role": "大学生 / 短视频博主",
-   "home": "home_wang",
-   "work": "square",
-   "persona": "活泼、好奇、话多、自来熟，走到哪拍到哪，说话夹杂网络流行语。暑假回镇住在外婆留下的老宅。",
-   "goal": "想拍一期“镜湖百年宝藏探秘”让镜川镇上热搜；也想帮镇上的人实现点什么。",
-   "look": {
-    "skin": "#f6d7c0",
-    "hair": "#e0913a",
-    "hairStyle": "spiky",
-    "shirt": "#ffd23f",
-    "pants": "#2e5eaa",
-    "acc": [
-     "cap"
-    ]
-   },
-   "start": {
-    "abilities": [],
     "inventory": {}
    },
    "relations": {
-    "zhou": [
+    "bren": [
+     55,
+     "总是带着伤回来的巡林客，嘴上说没事"
+    ],
+    "orion": [
+     45,
+     "一起研究星光圣草的炼金术士"
+    ],
+    "lyra": [
+     40,
+     "受伤的冒险者多半是她先送到我这里"
+    ],
+    "rowan": [
      30,
-     "姨妈，唠叨但疼我"
-    ],
-    "sun": [
-     60,
-     "最爱听她讲故事"
-    ],
-    "zhao": [
-     35,
-     "超酷的手艺人大叔"
-    ],
-    "chen": [
-     5,
-     "陈叔好像不太喜欢我"
+     "湖边的老人，知道很多老药方"
     ]
    },
    "memories": [
-    "孙婆婆说镜湖底下藏着百年前的宝藏！",
-    "我的账号粉丝刚破一万，要趁热度搞个大新闻。",
-    "听说铁柱叔在后院神神秘秘地造什么东西。"
+    "星陨之夜过后的第一个清晨，白石碑林边开出了一片从没见过的白花。",
+    "布伦那次从遗迹回来，胳膊上的伤是星影抓的，普通草药一点用都没有。"
    ]
   },
   {
-   "id": "he",
-   "name": "何月",
-   "age": 37,
-   "role": "月光酒馆老板",
-   "home": "tavern",
-   "work": "tavern",
-   "persona": "神秘、优雅、见多识广，说话带点诗意和调侃。年轻时是流浪歌手，走遍天南海北，十年前在镜川镇停下了脚步。",
-   "goal": "五天前收到一封没有署名的信，只写着“周六晚上，老地方见”。想弄清楚是谁寄的——她怀疑和十年前的一段往事有关。",
+   "id": "lyra",
+   "name": "莱拉",
+   "age": 29,
+   "role": "风笛酒馆老板娘，吟游诗人",
+   "home": "home_lyra",
+   "work": "bards_inn",
+   "persona": "风笛酒馆的老板娘，也是走遍北境的吟游诗人。爱笑，爱听故事，更爱把听到的故事编成歌。她的银风笛是星陨之夜前一位路过的旅人留下的，她一直在找那个人。",
+   "goal": "把星陨之夜和星渊回廊的故事写成一首完整的歌，唱给每一个来镜川的旅人。",
    "look": {
-    "skin": "#f0cab0",
-    "hair": "#7a2338",
+    "skin": "#f3cfb3",
+    "hair": "#7a2e2e",
     "hairStyle": "long",
-    "shirt": "#43305e",
-    "pants": "#2a2238",
+    "shirt": "#5a3a78",
+    "pants": "#2e2640",
     "acc": [
      "earring"
-    ]
+    ],
+    "outfit": "dress"
    },
    "start": {
     "abilities": [
@@ -599,80 +232,271 @@
     "inventory": {}
    },
    "relations": {
-    "lin": [
+    "rowan": [
+     50,
+     "码头的老人，知道星陨之夜的另一半故事"
+    ],
+    "mira": [
      55,
-     "闺蜜"
+     "最好的朋友，什么八卦都先告诉我"
     ],
-    "zhao": [
-     30,
-     "吵吵闹闹的老主顾"
+    "seraphina": [
+     40,
+     "心最软的医师"
     ],
-    "su": [
+    "orion": [
      20,
-     "他的文字很美"
-    ],
-    "sun": [
-     30,
-     "镇上唯一知道我过去的人"
+     "不肯说出他在塔里看见了什么"
     ]
    },
    "memories": [
-    "那封匿名信的字迹，好像在哪见过。",
-    "“老地方”……十年前我初到镜川镇，是在镜湖码头下的船。",
-    "晓雨想请我在她的音乐会上唱歌，我还没答应。"
+    "那位旅人把银风笛放在吧台上，说等他从湖底回来就来取。",
+    "罗文喝醉的时候哼过一段曲子，和银风笛的调子一模一样。"
    ]
   },
   {
-   "id": "sun",
-   "name": "孙秀兰",
-   "age": 72,
-   "role": "退休小学教师（大家叫她孙婆婆）",
-   "home": "home_sun",
-   "work": "park",
-   "persona": "慈祥、幽默、爱讲古老传说，镇上一半的人都是她的学生。记性时好时坏，偶尔会把人名叫错，但讲起往事却清清楚楚。",
-   "goal": "想找个晚上把镜湖传说的“后半段”讲给年轻人听；每天去公园喂鸽子。",
+   "id": "orion",
+   "name": "奥利安",
+   "age": 38,
+   "role": "星砂炼金术士，星砂炼金塔的主人",
+   "home": "home_orion",
+   "work": "alchemy_tower",
+   "persona": "住在白桦秘林边的炼金术士，整天守着星砂炼金塔。话少，眼神专注，说话常带一串别人听不懂的术语。星陨之夜后，他收集了满满一塔的星砂，相信星渊回廊的入口就藏在星砂的排列里。",
+   "goal": "解开星砂排列的规律，证明星渊回廊是星陨之夜留下的一条路，而不是一道封印。",
    "look": {
-    "skin": "#f3d3be",
-    "hair": "#dedede",
-    "hairStyle": "bun",
-    "build": "short",
-    "shirt": "#8a6ab0",
-    "pants": "#5a4a5a",
+    "skin": "#eec39a",
+    "hair": "#46506e",
+    "hairStyle": "messy",
+    "build": "tall",
+    "shirt": "#3c4470",
+    "pants": "#2a2a3a",
     "acc": [
      "glasses"
-    ]
+    ],
+    "outfit": "robe"
    },
    "start": {
     "abilities": [
-     "old_tale",
      "firefly_ward"
     ],
-    "inventory": {
-     "lantern": 3
-    }
+    "inventory": {}
    },
    "relations": {
-    "chen": [
-     55,
-     "当年班上最老实的学生"
-    ],
-    "wang": [
-     60,
-     "像亲孙子一样"
-    ],
-    "zhou": [
+    "seraphina": [
      45,
-     "好心的医生"
+     "愿意听我讲星砂的人"
     ],
-    "he": [
-     35,
-     "知道她的过去，替她保守秘密"
+    "garrick": [
+     25,
+     "炉火太旺，星砂一烤就变色"
+    ],
+    "lyra": [
+     20,
+     "总想从我嘴里套故事"
+    ],
+    "bren": [
+     30,
+     "帮我从遗迹带回过刻着星纹的石片"
     ]
    },
    "memories": [
-    "镜湖传说的后半段：那位少女等到的并不是恋人，而是……（我得好好想想怎么讲）。",
-    "十年前何月下船时，身边还有一个年轻人，后来那人走了。",
-    "今早喂鸽子时，差点忘了回家的路。"
+    "星陨之夜，塔顶的星砂自己排成了一个指向星镜湖的箭头。",
+    "布伦带回的石片上，星纹和塔顶星砂的排列完全一样。"
+   ]
+  },
+  {
+   "id": "talia",
+   "name": "塔莉亚",
+   "age": 27,
+   "role": "风车牧场主",
+   "home": "home_talia",
+   "work": "windmill_farm",
+   "persona": "风车牧场的主人，干起活来比谁都快，笑声能从麦田这头传到那头。爱惜牲口，也爱惜每一粒麦子。她的父亲曾是守着星镜祭坛的人，星陨之夜后就再也没回来。",
+   "goal": "把牧场经营得热热闹闹，也想知道父亲当年在星镜祭坛守着的到底是什么。",
+   "look": {
+    "skin": "#e8b896",
+    "hair": "#8a5a2b",
+    "hairStyle": "ponytail",
+    "shirt": "#d9a441",
+    "pants": "#5a6b3a",
+    "acc": [
+     "strawhat"
+    ],
+    "outfit": "tunic"
+   },
+   "start": {
+    "abilities": [
+     "pick_melon"
+    ],
+    "inventory": {}
+   },
+   "relations": {
+    "garrick": [
+     60,
+     "从小一起长大的邻居，嘴硬心软"
+    ],
+    "mira": [
+     45,
+     "帮我卖麦子的杂货商"
+    ],
+    "rowan": [
+     35,
+     "认识我父亲的老人"
+    ],
+    "bren": [
+     30,
+     "常来牧场借马的巡林客"
+    ]
+   },
+   "memories": [
+    "父亲出门前把牧场的钥匙挂在风车上，说风车停了就说明他回来了。风车一直在转。",
+    "星陨之夜，麦田里的麦穗全都朝着星镜湖的方向倒了下去。"
+   ]
+  },
+  {
+   "id": "bren",
+   "name": "布伦",
+   "age": 34,
+   "role": "边境巡林客，冒险家公会的委托人",
+   "home": "home_bren",
+   "work": "guild_hall",
+   "persona": "北境的巡林客，常年在白桦秘林和巨石阵之间巡逻。沉默，警觉，弓从不离身。他是第一个走进星渊回廊又活着回来的人，回来以后就很少提那里的事。",
+   "goal": "查明白桦秘林里的野兽为什么越来越凶，守住镜川的边境。",
+   "look": {
+    "skin": "#b98c66",
+    "hair": "#3a2a1a",
+    "hairStyle": "short",
+    "build": "tall",
+    "shirt": "#3f5a3a",
+    "pants": "#3a3028",
+    "acc": [],
+    "outfit": "jacket"
+   },
+   "start": {
+    "abilities": [
+     "bell_ring"
+    ],
+    "inventory": {}
+   },
+   "relations": {
+    "seraphina": [
+     55,
+     "每次受伤都是她把我救回来"
+    ],
+    "orion": [
+     30,
+     "托我从遗迹带石片的炼金术士"
+    ],
+    "garrick": [
+     40,
+     "修剑的手艺没得说"
+    ],
+    "talia": [
+     30,
+     "借马给我的牧场主"
+    ]
+   },
+   "memories": [
+    "星渊回廊里的星影不会发出声音，只有靠近时，背上的汗毛会一根根竖起来。",
+    "巨石阵的石面上，最近多了一道新的刻痕，不是人刻的。"
+   ]
+  },
+  {
+   "id": "mira",
+   "name": "米拉",
+   "age": 26,
+   "role": "琥珀杂货商，琥珀杂货铺的主人",
+   "home": "home_mira",
+   "work": "general_store",
+   "persona": "琥珀杂货铺的主人，精明，热情，账算得飞快，却从不让手头紧的旅人空手出门。她脖子上挂着一块包着小虫的琥珀，说是星陨之夜在白桦林里捡到的。",
+   "goal": "把杂货铺开成北境最大的商铺，顺便打听清楚那块琥珀里的小虫为什么会在夜里发光。",
+   "look": {
+    "skin": "#f7d5bd",
+    "hair": "#5a3a22",
+    "hairStyle": "bob",
+    "build": "short",
+    "shirt": "#d98a3a",
+    "pants": "#5a4a3a",
+    "acc": [],
+    "outfit": "dress"
+   },
+   "start": {
+    "abilities": [
+     "warm_tea"
+    ],
+    "inventory": {}
+   },
+   "relations": {
+    "lyra": [
+     55,
+     "最好的朋友，酒馆的消息都从她那里来"
+    ],
+    "talia": [
+     45,
+     "卖给我麦子和羊毛的牧场主"
+    ],
+    "garrick": [
+     35,
+     "托我进铁料的铁匠"
+    ],
+    "rowan": [
+     25,
+     "总赊账买鱼线的老人"
+    ]
+   },
+   "memories": [
+    "那块琥珀是在星陨之夜后的白桦林里捡到的，里面的小虫翅膀上有星纹。",
+    "莱拉说，星渊回廊里的星尘和我这块琥珀的颜色一样。"
+   ]
+  },
+  {
+   "id": "rowan",
+   "name": "罗文",
+   "age": 68,
+   "role": "星镜石码头的守门老渔夫",
+   "home": "home_rowan",
+   "work": "mirror_quay",
+   "persona": "星镜石码头的老渔夫，也是守着星镜祭坛的人。说话慢，爱抽烟斗，看湖面的时间比看人的时间还长。星陨之夜那晚，他在湖面上看到祭坛亮起了第一道光。",
+   "goal": "守好星镜祭坛的光门，等一个能听完星渊回廊故事的旅人。",
+   "look": {
+    "skin": "#d9a88a",
+    "hair": "#c8c8c8",
+    "hairStyle": "short",
+    "build": "stout",
+    "shirt": "#4f6a7a",
+    "pants": "#3a3a46",
+    "acc": [
+     "beard"
+    ],
+    "outfit": "jacket"
+   },
+   "start": {
+    "abilities": [
+     "old_tale"
+    ],
+    "inventory": {}
+   },
+   "relations": {
+    "lyra": [
+     50,
+     "爱听老故事的酒馆老板娘"
+    ],
+    "talia": [
+     35,
+     "老朋友的女儿，我看着她长大"
+    ],
+    "seraphina": [
+     30,
+     "懂老药方的医师"
+    ],
+    "mira": [
+     25,
+     "总催我还鱼线钱的小姑娘"
+    ]
+   },
+   "memories": [
+    "星陨之夜，湖面像镜子一样亮起来，祭坛上的光门就是那一晚打开的。",
+    "塔莉亚的父亲走进光门之前，把一枚星纹石交给了我。"
    ]
   }
  ],
@@ -680,7 +504,7 @@
   "shade_wisp": {
    "name": "影灵",
    "emoji": "👻",
-   "origin": "镜湖彼岸的暗月界",
+   "origin": "星渊回廊",
    "tags": [
     "shadow",
     "otherworld"
@@ -700,10 +524,10 @@
    "behavior": {
     "archetype": "thief",
     "targets": [
-     "farm",
-     "pier",
-     "square",
-     "market"
+     "birch_grove",
+     "woodcutter_camp",
+     "mirror_quay",
+     "hearth_plaza"
     ],
     "fleeFrom": "light",
     "active": [
@@ -713,15 +537,15 @@
    },
    "weakness": [
     "强光",
-    "萤火灯",
+    "星纹灯",
     "歌声"
    ],
-   "lore": "暗月界的光正在熄灭，它们循着萤火而来，爱偷亮晶晶的东西和甜甜的西瓜。"
+   "lore": "星渊回廊里渗出来的影子，夜里循着光亮游荡，爱偷亮晶晶的东西。"
   },
   "shade_hound": {
    "name": "影犬",
    "emoji": "🐺",
-   "origin": "镜湖彼岸的暗月界",
+   "origin": "星渊回廊",
    "tags": [
     "shadow",
     "otherworld"
@@ -742,9 +566,9 @@
    "behavior": {
     "archetype": "chaser",
     "targets": [
-     "square",
-     "park",
-     "pier"
+     "hearth_plaza",
+     "birch_grove",
+     "woodcutter_camp"
     ],
     "fleeFrom": "light",
     "active": [
@@ -754,14 +578,14 @@
    },
    "weakness": [
     "强光",
-    "萤火灯"
+    "星纹灯"
    ],
-   "lore": "守门人的猎犬，会追着落单的人跑，但只要灯光够亮就会呜咽着退开。"
+   "lore": "从星渊回廊跑出来的影子猎犬，会追着落单的旅人，灯光够亮就会退开。"
   },
   "moon_warden": {
-   "name": "暗月守门人",
+   "name": "星渊守门人",
    "emoji": "🌑",
-   "origin": "暗月界",
+   "origin": "星渊回廊",
    "tags": [
     "shadow",
     "otherworld",
@@ -783,7 +607,7 @@
    "behavior": {
     "archetype": "guard",
     "targets": [
-     "pier"
+     "ruin_gate"
     ],
     "active": [
      "00:00",
@@ -793,12 +617,12 @@
    "weakness": [
     "原初之灯"
    ],
-   "lore": "暗月界的守门人。百年前，一位少女带走了暗月界的「原初之灯」，从此那边的天空一年比一年暗。"
+   "lore": "星渊回廊深处的守门人。星陨之夜以后，它一直守着回廊最深处的门。"
   },
   "day_hare": {
-   "name": "影兔",
+   "name": "岩兔",
    "emoji": "🐇",
-   "origin": "镜川林缘",
+   "origin": "北境遗迹",
    "tags": [
     "shadow",
     "wild"
@@ -818,8 +642,8 @@
    "behavior": {
     "archetype": "wander",
     "targets": [
-     "park",
-     "farm"
+     "stone_circle",
+     "birch_grove"
     ],
     "fleeFrom": "light",
     "active": [
@@ -830,12 +654,12 @@
    "weakness": [
     "强光"
    ],
-   "lore": "白天在草丛里乱窜的小影子，被逼急了才会咬人。"
+   "lore": "白天在巨石阵和白桦林边乱窜的野兔，被逼急了才会咬人。"
   },
   "day_fox": {
-   "name": "林狸",
+   "name": "林猞",
    "emoji": "🦊",
-   "origin": "镜川林缘",
+   "origin": "白桦秘林",
    "tags": [
     "shadow",
     "wild"
@@ -855,9 +679,9 @@
    "behavior": {
     "archetype": "chaser",
     "targets": [
-     "park",
-     "square",
-     "pier"
+     "stone_circle",
+     "birch_grove",
+     "woodcutter_camp"
     ],
     "fleeFrom": "light",
     "active": [
@@ -868,12 +692,12 @@
    "weakness": [
     "强光"
    ],
-   "lore": "白天在林缘游荡的影子狸，会扑向落单的渡客。"
+   "lore": "白天在白桦秘林和遗迹间游荡的猞猁，会扑向落单的旅人。"
   },
   "moon_wisp": {
-   "name": "月影",
+   "name": "星影",
    "emoji": "🌙",
-   "origin": "暗月界",
+   "origin": "星渊回廊",
    "tags": [
     "shadow",
     "otherworld"
@@ -903,57 +727,57 @@
    },
    "weakness": [
     "强光",
-    "萤火灯"
+    "星纹灯"
    ],
-   "lore": "暗月界里常驻的影灵，全天在广场与花园巡游，是渡客试炼的第一关。"
+   "lore": "星渊回廊里常驻的影子，全天在星渊广场与星尘花园巡游，是旅人试炼的第一关。"
   }
  },
  "threads": [],
  "items": {
   "lantern": {
-   "name": "萤火灯",
+   "name": "星纹灯",
    "emoji": "🏮",
-   "desc": "竹骨纸面的小灯，夜里照路正好"
+   "desc": "木骨纸面的小灯，灯罩上画着星纹，夜里照路正好"
   },
   "wood": {
    "name": "木材",
    "emoji": "🪵",
-   "desc": "工坊和农场常用的木料"
+   "desc": "锻炉和牧场常用的木料"
   },
   "herb": {
    "name": "草药",
    "emoji": "🌿",
-   "desc": "周医生常备的安神草药"
+   "desc": "圣草治疗所常备的安神草药"
   },
   "melon": {
-   "name": "西瓜",
+   "name": "金瓜",
    "emoji": "🍉",
-   "desc": "陈家农场的西瓜，镇上最甜"
+   "desc": "风车牧场种的金瓜，甜得很"
   },
   "county_record": {
-   "name": "县志残页",
+   "name": "古碑拓片",
    "emoji": "📜",
-   "desc": "泛黄的县志残页，画着湖心的门和一圈灯"
+   "desc": "从白石碑林拓下来的残页，画着湖底的门和一圈星"
   },
   "moonstone": {
-   "name": "月石",
+   "name": "星石",
    "emoji": "🌙",
-   "desc": "影灵留下的微微发光的小石头"
+   "desc": "星影留下的微微发光的小石头"
   },
   "moon_dew": {
-   "name": "月露",
+   "name": "星露",
    "emoji": "💧",
-   "desc": "月光花瓣上接下的露水，喝一口清凉提神"
+   "desc": "星尘花瓣上接下的露水，喝一口清凉提神"
   },
   "moon_lantern": {
-   "name": "双月灯",
+   "name": "双星灯",
    "emoji": "🏮",
-   "desc": "用两块月石扎成的灯，点起来一半金一半紫"
+   "desc": "用两块星石扎成的灯，点起来一半金一半蓝"
   }
  },
  "structures": {
   "light_ward": {
-   "name": "萤火结界",
+   "name": "星灯结界",
    "emoji": "🏮",
    "tags": [
     "light"
@@ -983,7 +807,7 @@
    }
   },
   "moon_float": {
-   "name": "双月灯",
+   "name": "双星灯",
    "emoji": "🏮",
    "tags": [
     "light"
@@ -1009,7 +833,7 @@
    "emoji": "✨",
    "target": "agent",
    "desc": "攒一团萤火丢出去，影子最怕这个",
-   "aiHint": "暗月界的东西靠近时",
+   "aiHint": "星渊回廊的东西靠近时",
    "combat": {
     "windup": 2,
     "recover": 3,
@@ -1082,10 +906,10 @@
   },
   {
    "id": "firefly_ward",
-   "name": "萤火结界",
+   "name": "星灯结界",
    "emoji": "🏮",
    "target": "area",
-   "desc": "点起一圈萤火灯，让周围亮堂起来、让人安心",
+   "desc": "点起一圈星纹灯，让周围亮堂起来、让人安心",
    "aiHint": "夜里、雾天或有人害怕时，在户外使用",
    "cost": {
     "stamina": 15,
@@ -1117,7 +941,7 @@
     },
     {
      "op": "memory",
-     "text": "{self}点起了一圈萤火灯，四周一下子亮了",
+     "text": "{self}点起了一圈星纹灯，四周一下子亮了",
      "target": "nearby",
      "radius": 3,
      "importance": 4
@@ -1126,29 +950,29 @@
    "learn": {
     "teach": true,
     "research": {
-     "location": "library",
+     "location": "alchemy_tower",
      "keywords": [
-      "萤火",
+      "星灯",
       "灯",
       "结界",
       "传说",
-      "镜湖"
+      "星镜湖"
      ]
     }
    }
   },
   {
    "id": "warm_coffee",
-   "name": "暖心咖啡",
-   "emoji": "☕",
+   "name": "暖心麦茶",
+   "emoji": "🍵",
    "target": "agent",
-   "desc": "亲手冲一杯对方爱喝的咖啡",
+   "desc": "亲手泡一杯对方爱喝的热麦茶",
    "aiHint": "朋友疲惫或心情低落时",
    "cost": {
     "stamina": 5
    },
    "cooldown": 60,
-   "requires": "self.loc == 'cafe'",
+   "requires": "self.loc == 'bards_inn'",
    "effects": [
     {
      "op": "stat",
@@ -1164,7 +988,7 @@
     },
     {
      "op": "memory",
-     "text": "{self}给我冲了一杯咖啡，暖暖的",
+     "text": "{self}给我泡了一杯热麦茶，暖暖的",
      "target": "target",
      "importance": 3
     },
@@ -1228,7 +1052,7 @@
   },
   {
    "id": "moon_song",
-   "name": "月光之歌",
+   "name": "星河之歌",
    "emoji": "🎶",
    "target": "area",
    "desc": "轻轻唱一首流浪时学会的歌",
@@ -1266,11 +1090,11 @@
   },
   {
    "id": "craft_lantern",
-   "name": "扎萤火灯",
+   "name": "扎星纹灯",
    "emoji": "🔨",
    "target": "self",
-   "desc": "用木材扎一盏萤火灯",
-   "aiHint": "在工坊、有木材时，为结界或夜路备灯",
+   "desc": "用木材扎一盏星纹灯",
+   "aiHint": "在锻炉、有木材时，为结界或夜路备灯",
    "cost": {
     "stamina": 10,
     "items": {
@@ -1278,7 +1102,7 @@
     }
    },
    "cooldown": 60,
-   "requires": "self.loc == 'workshop'",
+   "requires": "self.loc == 'blacksmith'",
    "effects": [
     {
      "op": "giveItem",
@@ -1301,7 +1125,7 @@
    "name": "讲古",
    "emoji": "📜",
    "target": "agent",
-   "desc": "给对方讲一段镜川镇的老故事",
+   "desc": "给对方讲一段镜川的老故事",
    "aiHint": "和年轻人闲坐、对方好奇过去时",
    "cost": {
     "stamina": 5
@@ -1310,7 +1134,7 @@
    "effects": [
     {
      "op": "memory",
-     "text": "{self}给我讲了一段镜湖的老故事",
+     "text": "{self}给我讲了一段星镜湖的老故事",
      "target": "target",
      "importance": 5
     },
@@ -1330,16 +1154,16 @@
   },
   {
    "id": "pick_melon",
-   "name": "摘西瓜",
-   "emoji": "🍉",
+   "name": "摘金瓜",
+   "emoji": "🎃",
    "target": "self",
-   "desc": "从瓜田里挑一个熟透的西瓜",
-   "aiHint": "在农场、想送人西瓜时",
+   "desc": "从瓜田里挑一个熟透的金瓜",
+   "aiHint": "在风车牧场、想送人金瓜时",
    "cost": {
     "stamina": 8
    },
    "cooldown": 90,
-   "requires": "self.loc == 'farm'",
+   "requires": "self.loc == 'windmill_farm'",
    "effects": [
     {
      "op": "giveItem",
@@ -1350,11 +1174,11 @@
   },
   {
    "id": "gather_dew",
-   "name": "采月露",
+   "name": "采星露",
    "emoji": "🌸",
    "target": "self",
-   "desc": "用月光花的花瓣接一小瓶月露",
-   "aiHint": "在月光花园，想给朋友带点暗月界的礼物时",
+   "desc": "用星尘花的花瓣接一小瓶星露",
+   "aiHint": "在星尘花园，想给朋友带点星渊回廊的礼物时",
    "cost": {
     "stamina": 5
    },
@@ -1379,10 +1203,10 @@
   },
   {
    "id": "share_dew",
-   "name": "赠月露",
+   "name": "赠星露",
    "emoji": "💧",
    "target": "agent",
-   "desc": "把一瓶月露递给身边的人，清凉提神",
+   "desc": "把一瓶星露递给身边的人，清凉提神",
    "aiHint": "朋友累了或受了惊吓时",
    "cost": {
     "items": {
@@ -1415,7 +1239,7 @@
     },
     {
      "op": "memory",
-     "text": "{self}递给我一瓶暗月界的月露，凉丝丝的",
+     "text": "{self}递给我一瓶星渊回廊的星露，凉丝丝的",
      "target": "target",
      "importance": 4
     },
@@ -1433,11 +1257,11 @@
   },
   {
    "id": "pick_moonstone",
-   "name": "拾月石",
-   "emoji": "🌙",
+   "name": "拾星石",
+   "emoji": "💫",
    "target": "self",
-   "desc": "在崖边的月砂里捡一块发光的月石",
-   "aiHint": "在星坠崖，想扎双月灯却缺月石时",
+   "desc": "在星台边的星砂里捡一块发光的星石",
+   "aiHint": "在倒悬星台，想扎双星灯却缺星石时",
    "cost": {
     "stamina": 8
    },
@@ -1462,11 +1286,11 @@
   },
   {
    "id": "star_wish",
-   "name": "星坠许愿",
+   "name": "星台许愿",
    "emoji": "✨",
    "target": "self",
-   "desc": "在崖边对着两个月亮许一个愿",
-   "aiHint": "傍晚以后在星坠崖，心里有放不下的事时",
+   "desc": "在星台上对着倒悬的星空许一个愿",
+   "aiHint": "傍晚以后在倒悬星台，心里有放不下的事时",
    "cost": {
     "stamina": 5
    },
@@ -1481,13 +1305,13 @@
     },
     {
      "op": "memory",
-     "text": "我在星坠崖对着两个月亮许了一个愿",
+     "text": "我在倒悬星台对着满天星斗许了一个愿",
      "target": "self",
      "importance": 6
     },
     {
      "op": "memory",
-     "text": "看见{self}在星坠崖闭着眼睛许愿",
+     "text": "看见{self}在倒悬星台闭着眼睛许愿",
      "target": "nearby",
      "radius": 4,
      "importance": 3
@@ -1502,11 +1326,11 @@
   },
   {
    "id": "craft_moon_lantern",
-   "name": "扎双月灯",
+   "name": "扎双星灯",
    "emoji": "🔨",
    "target": "self",
-   "desc": "跟影灵学着用两块月石扎一盏双月灯",
-   "aiHint": "在暗月广场、有两块月石时，为双月节备灯",
+   "desc": "跟星影学着用两块星石扎一盏双星灯",
+   "aiHint": "在星渊广场、有两块星石时",
    "cost": {
     "stamina": 8,
     "items": {
@@ -1534,11 +1358,11 @@
   },
   {
    "id": "release_moon_lantern",
-   "name": "放双月灯",
+   "name": "放双星灯",
    "emoji": "🌗",
    "target": "area",
-   "desc": "把双月灯放上夜空，两个世界都看得见",
-   "aiHint": "双月节晚上，在码头、渡口或星坠崖",
+   "desc": "把双星灯放上夜空，两个世界都看得见",
+   "aiHint": "夜里，在星镜石码头、星渊之门或倒悬星台",
    "cost": {
     "stamina": 5,
     "items": {
@@ -1546,7 +1370,7 @@
     }
    },
    "cooldown": 60,
-   "requires": "(self.loc == 'pier' || self.loc == 'moon_gate' || self.loc == 'moon_lookout') && hour >= 18",
+   "requires": "(self.loc == 'mirror_quay' || self.loc == 'moon_gate' || self.loc == 'moon_lookout') && hour >= 18",
    "effects": [
     {
      "op": "spawn",
@@ -1569,7 +1393,7 @@
     },
     {
      "op": "memory",
-     "text": "{self}放起一盏双月灯，金色和紫色的光一起飘上了天",
+     "text": "{self}放起一盏双星灯，金色和蓝色的光一起飘上了天",
      "target": "nearby",
      "radius": 4,
      "includeSelf": true,
@@ -1584,7 +1408,7 @@
  "rules": [
   {
    "id": "ward_comfort",
-   "name": "萤火安神",
+   "name": "星灯安神",
    "when": {
     "every": 30
    },
@@ -1624,7 +1448,7 @@
   },
   {
    "id": "learn_moon_garden",
-   "name": "花园里的影灵",
+   "name": "星尘花园的星影",
    "when": {
     "enter": "moon_garden"
    },
@@ -1632,7 +1456,7 @@
    "then": [
     {
      "op": "memory",
-     "text": "月光花园里的影灵教我用花瓣接月露",
+     "text": "星尘花园里的星影教我用花瓣接星露",
      "target": "e",
      "importance": 5
     },
@@ -1650,7 +1474,7 @@
   },
   {
    "id": "learn_moon_lookout",
-   "name": "星坠崖的传说",
+   "name": "倒悬星台的传说",
    "when": {
     "enter": "moon_lookout"
    },
@@ -1658,7 +1482,7 @@
    "then": [
     {
      "op": "memory",
-     "text": "影灵说，星坠崖的月砂里藏着月石，对着双月许的愿会被记住",
+     "text": "星影说，倒悬星台的星砂里藏着星石，对着星空许的愿会被记住",
      "target": "e",
      "importance": 5
     },
@@ -1676,7 +1500,7 @@
   },
   {
    "id": "learn_moon_plaza",
-   "name": "影灵的灯艺",
+   "name": "星影的灯艺",
    "when": {
     "enter": "moon_plaza"
    },
@@ -1684,7 +1508,7 @@
    "then": [
     {
      "op": "memory",
-     "text": "暗月广场的影灵给我看了它们怎么用月石扎灯",
+     "text": "星渊广场的星影给我看了它们怎么用星石扎灯",
      "target": "e",
      "importance": 5
     },
@@ -1702,7 +1526,7 @@
   },
   {
    "id": "moon_garden_calm",
-   "name": "月光花园安神",
+   "name": "星尘花园安神",
    "when": {
     "every": 30
    },
@@ -1725,7 +1549,7 @@
   },
   {
    "id": "moon_dark_chill",
-   "name": "暗月寒意",
+   "name": "星渊寒意",
    "when": {
     "every": 60
    },
@@ -1752,27 +1576,28 @@
  },
  "voice": {
   "name": "镜川",
-  "emoji": "🌸",
-  "place": "小镇",
+  "emoji": "🌬️",
+  "place": "村落",
+  "spawn": "hearth_plaza",
   "resident": "居民",
   "chronicle": {
-   "name": "镜川日报",
-   "kind": "日报",
-   "editor": "主编",
-   "style": "温暖、俏皮，擅长从小事里挖出故事"
+   "name": "镜川告示",
+   "kind": "公告",
+   "editor": "公会书记",
+   "style": "利落、热心，爱把旅人的冒险写成小故事"
   },
   "ui": {
-   "tagline": "正在整理渡客的行囊……",
-   "welcome": "镜湖边的一座小镇。你是从湖上来的渡客：采集、制作、买卖、打工，夜里小心出没的影子，白天林缘也有野兽；月之渡口那头的暗月界已经敞开。",
+   "tagline": "风车正在转动，炉火刚刚点亮……",
+   "welcome": "北境边境的奇幻村落镜川。你是循着星光而来的旅人：采集、制作、买卖、打工，白天去遗迹和林地对付野兽，夜里小心游荡的影子；星镜祭坛那头的星渊回廊已经敞开。",
    "sampleEvents": [
-    "🎆 今晚八点，中央广场将举办一场神秘的烟花表演！",
-    "🍉 陈家农场西瓜大丰收，下午五点在农场免费请全镇吃西瓜！",
-    "🌊 有人在镜湖码头捡到一个漂流瓶，里面是半张藏宝图。",
-    "💌 公告栏上出现一封匿名情书，收信人写着“咖啡馆的她”。",
-    "🎪 流动马戏团明天抵达，今天下午在广场招募帮手。",
-    "⚡ 气象台预警：今晚有雷暴，请大家早点回家。",
-    "🎤 镜湖边的露天音乐会招募表演者，报名处设在星光咖啡馆。",
-    "🐱 孙婆婆的猫走丢了，最后有人在樱花公园见过它。"
+    "🛡️ 冒险家公会贴出新的委托：北境巨石阵附近有野兽出没，招募帮手。",
+    "⚒️ 铁砧锻炉新到一批星铁矿，加里克说要找人帮忙搬料。",
+    "🎣 有人在星镜石码头钓起一条会发光的鱼，罗文说他年轻时也见过。",
+    "🎶 风笛酒馆今晚有莱拉的新曲子，据说唱的是星陨之夜。",
+    "🌾 风车牧场的麦子熟了，塔莉亚在广场招人帮忙收割。",
+    "🧪 星砂炼金塔的烟囱冒出了蓝色的烟，奥利安又在做新的试验。",
+    "🌿 圣草治疗所门口晒满了草药，塞拉菲娜说今年的圣草长得特别好。",
+    "✨ 星镜祭坛的光门夜里亮了一下，罗文守在码头看了一整夜。"
    ]
   }
  },
@@ -1781,16 +1606,16 @@
   "diary": "22:15",
   "diaryEvery": 2,
   "diaryCast": [
-   "lin",
-   "su",
-   "wang",
-   "he"
+   "lyra",
+   "rowan",
+   "orion",
+   "seraphina"
   ],
   "chronicle": "22:45"
  },
  "epic": {
-  "title": "镜川札记",
-  "narrator": "第三人称短篇：写渡客与居民的日常见闻，少用悬念与倒计时",
+  "title": "镜川旅记",
+  "narrator": "第三人称短篇：写旅人与居民的冒险与日常见闻，少用悬念与倒计时",
   "chapter": {
    "everyDays": 48,
    "minDays": 30,
@@ -1802,50 +1627,53 @@
   },
   "cast": [
    {
-    "name": "林晓雨",
+    "name": "莱拉",
     "gender": "女",
-    "age": 28,
-    "role": "星光咖啡馆老板娘",
-    "call": "大家叫她晓雨，小辈叫晓雨姐，客人叫林老板",
-    "tic": "说话轻快，句尾爱带“呀”“啦”",
-    "aliases": [
-     "晓雨"
-    ]
+    "age": 29,
+    "role": "风笛酒馆老板娘、吟游诗人",
+    "call": "大家叫她莱拉，客人叫她老板娘",
+    "tic": "爱笑，说话像在唱歌",
+    "aliases": []
    },
    {
-    "name": "陈大山",
+    "name": "罗文",
     "gender": "男",
-    "age": 54,
-    "role": "农场主",
-    "call": "镇上人叫他老陈，小辈叫陈叔",
-    "tic": "话少，朴实，带点方言味",
-    "aliases": [
-     "老陈"
-    ]
+    "age": 68,
+    "role": "星镜石码头的守门老渔夫",
+    "call": "年轻人叫他罗文爷爷",
+    "tic": "说话慢，爱停下来看湖面",
+    "aliases": []
    },
    {
-    "name": "苏墨",
+    "name": "加里克",
     "gender": "男",
-    "age": 31,
-    "role": "图书管理员、写小说的人",
-    "call": "大家叫他小苏或苏墨",
-    "tic": "慢条斯理，偶尔冒出一句诗"
+    "age": 45,
+    "role": "铁匠",
+    "call": "大家叫他加里克，学徒叫他师父",
+    "tic": "嗓门大，性子直",
+    "aliases": []
    },
    {
-    "name": "赵铁柱",
+    "name": "奥利安",
     "gender": "男",
-    "age": 42,
-    "role": "木匠兼铁匠",
-    "call": "大家叫他铁柱，小辈叫铁柱叔",
-    "tic": "大嗓门，口头禅“包在我身上！”",
-    "aliases": [
-     "铁柱"
-    ]
+    "age": 38,
+    "role": "星砂炼金术士",
+    "call": "大家叫他奥利安",
+    "tic": "话少，常带一串术语",
+    "aliases": []
    }
   ]
  },
  "era": {
-  "tech": "现代乡镇",
-  "forbidden": []
+  "tech": "奇幻中世纪边境村落",
+  "forbidden": [
+   "手机",
+   "电脑",
+   "电视",
+   "汽车",
+   "互联网",
+   "短视频",
+   "直播"
+  ]
  }
 }

@@ -1,10 +1,11 @@
 {
  "world": {
   "name": "镜川",
-  "player": "渡客",
-  "coin": "铜钱",
+  "player": "旅人",
+  "coin": "银币",
   "town": "镜川镇",
-  "intro": "你在镜川码头醒来。行囊空空，口袋里只有几枚铜钱——先去公园采点草药，夜里小心影子；白天林缘也会有野兽出没。暗月界的渡口已经打开。"
+  "arrival": "循着星光来到了风车广场",
+  "intro": "你循着星光来到镜川的风车广场。行囊空空，口袋里只有几枚银币——先去白桦秘林采点草药；白天北境遗迹和林地有野兽出没，夜里小心游荡的影子。星镜祭坛那头的星渊回廊已经打开。"
  },
  "tiers": [
   {
@@ -83,7 +84,7 @@
    "name": "钓鱼",
    "emoji": "🎣",
    "kind": "gather",
-   "desc": "在码头下竿，夜里更容易遇到镜鲤",
+   "desc": "在码头下竿，夜里更容易遇到星镜鲤",
    "rankUp": {
     "eye": 1
    }
@@ -92,7 +93,7 @@
    "name": "烹饪",
    "emoji": "🍳",
    "kind": "craft",
-   "desc": "在咖啡馆门口的灶台上做吃的",
+   "desc": "在风笛酒馆门口的灶台上做吃的",
    "rankUp": {
     "craft": 1
    }
@@ -101,7 +102,7 @@
    "name": "编织",
    "emoji": "🧶",
    "kind": "craft",
-   "desc": "在孙婆婆的织机上纺麻、缝香囊",
+   "desc": "在杂货铺旁的织机上纺麻、缝香囊",
    "rankUp": {
     "craft": 1
    }
@@ -110,7 +111,7 @@
    "name": "木工",
    "emoji": "🪚",
    "kind": "craft",
-   "desc": "在铁柱工坊的木工台上做碗、凳子和灯笼",
+   "desc": "在铁砧锻炉旁的木工台上做碗、凳子和灯笼",
    "rankUp": {
     "craft": 1,
     "stamina": 2
@@ -344,7 +345,7 @@
    ]
   },
   "mirror_carp": {
-   "name": "镜鲤",
+   "name": "星镜鲤",
    "emoji": "🎏",
    "price": 40,
    "tags": [
@@ -426,7 +427,7 @@
    "eat": 30
   },
   "carp_soup": {
-   "name": "镜鲤羹",
+   "name": "星镜鲤羹",
    "emoji": "🍲",
    "price": 90,
    "tags": [
@@ -482,13 +483,12 @@
    ]
   },
   "lantern": {
-   "name": "竹骨灯笼",
+   "name": "星纹灯笼",
    "emoji": "🏮",
    "price": 48,
    "tags": [
     "wood",
-    "gift",
-    "festival"
+    "gift"
    ]
   },
   "herb_fish_stew": {
@@ -523,7 +523,7 @@
    ]
   },
   "ferry_cloak": {
-   "name": "渡客斗篷",
+   "name": "旅人斗篷",
    "emoji": "🧥",
    "price": 240,
    "tags": [
@@ -541,17 +541,16 @@
    ]
   },
   "river_lamp": {
-   "name": "莲瓣河灯",
+   "name": "星瓣河灯",
    "emoji": "🪷",
    "price": 300,
    "tags": [
     "wood",
-    "gift",
-    "festival"
+    "gift"
    ]
   },
   "shade_crystal": {
-   "name": "影晶",
+   "name": "星晶",
    "emoji": "💠",
    "price": 12,
    "tags": [
@@ -559,12 +558,11 @@
    ]
   },
   "shade_charm": {
-   "name": "影晶灯坠",
+   "name": "星晶灯坠",
    "emoji": "🔮",
    "price": 64,
    "tags": [
-    "gift",
-    "festival"
+    "gift"
    ]
   }
  },
@@ -572,7 +570,7 @@
   "herb_patch": {
    "name": "草药丛",
    "skill": "forage",
-   "at": "park",
+   "at": "birch_grove",
    "count": 4,
    "stock": 3,
    "regen": 45,
@@ -591,7 +589,7 @@
   "flower_bed": {
    "name": "野花丛",
    "skill": "forage",
-   "at": "park",
+   "at": "stone_circle",
    "count": 3,
    "stock": 3,
    "regen": 40,
@@ -610,7 +608,7 @@
   "ramie_field": {
    "name": "苎麻地",
    "skill": "forage",
-   "at": "farm",
+   "at": "windmill_farm",
    "count": 4,
    "stock": 4,
    "regen": 50,
@@ -625,7 +623,7 @@
   "deadwood": {
    "name": "倒木",
    "skill": "lumber",
-   "at": "park",
+   "at": "woodcutter_camp",
    "count": 3,
    "stock": 3,
    "regen": 60,
@@ -640,8 +638,8 @@
   "fishing_spot": {
    "name": "钓点",
    "skill": "fishing",
-   "at": "pier",
-   "count": 3,
+   "at": "mirror_quay",
+   "count": 1,
    "stock": 5,
    "regen": 40,
    "stamina": 3,
@@ -669,19 +667,19 @@
   "stove": {
    "name": "灶台",
    "skill": "cooking",
-   "at": "cafe",
+   "at": "bards_inn",
    "emoji": "🔥"
   },
   "loom": {
    "name": "织机",
    "skill": "weaving",
-   "at": "home_sun",
+   "at": "general_store",
    "emoji": "🧶"
   },
   "bench": {
    "name": "木工台",
    "skill": "carpentry",
-   "at": "workshop",
+   "at": "blacksmith",
    "emoji": "🪚"
   }
  },
@@ -874,138 +872,7 @@
   }
  ],
  "npcs": {
-  "lin": {
-   "sells": [
-    "salt",
-    "flour",
-    "herb_tea"
-   ],
-   "buys": [
-    "grilled_fish",
-    "flower_cake",
-    "fish_soup",
-    "carp_soup",
-    "herb_tea",
-    "wildflower",
-    "herb_fish_stew",
-    "jingchuan_feast"
-   ],
-   "likes": [
-    "sweet",
-    "flower"
-   ],
-   "dislikes": [
-    "wood"
-   ],
-   "greet": [
-    "欢迎光临——要喝点什么吗？",
-    "又来啦？今天的豆子烘得刚好。",
-    "你来得正好，我刚想找人尝尝新点心。",
-    "老朋友！坐，这杯算我的。"
-   ],
-   "rumors": [
-    "码头那边早上鲫鱼多，晚上……听说有人见过镜子一样的鲤鱼。",
-    "灶台就在店门口，想做饭自己来，盐和面粉我这儿有卖。",
-    "孙婆婆的织机好久没人陪她用了。"
-   ],
-   "jobs": [
-    {
-     "id": "tea_order",
-     "title": "帮店里备草药茶",
-     "need": {
-      "herb_tea": 2
-     },
-     "hours": [
-      7,
-      20
-     ],
-     "reward": {
-      "coin": 36,
-      "skill": "cooking",
-      "exp": 25
-     }
-    },
-    {
-     "id": "fish_order",
-     "title": "午市要两份盐烤鲫鱼",
-     "need": {
-      "grilled_fish": 2
-     },
-     "hours": [
-      7,
-      20
-     ],
-     "reward": {
-      "coin": 50,
-      "skill": "cooking",
-      "exp": 30
-     }
-    }
-   ]
-  },
-  "chen": {
-   "sells": [
-    "salt"
-   ],
-   "buys": [
-    "ramie",
-    "herb",
-    "wood",
-    "linen"
-   ],
-   "likes": [
-    "food"
-   ],
-   "dislikes": [
-    "flower"
-   ],
-   "greet": [
-    "哟，城里来的？地里忙，有话快说。",
-    "来帮忙的？苎麻随便割，割完记得给我留几根。",
-    "你这手越来越利索了。",
-    "好兄弟！家里刚摘了瓜，回头给你留一个。"
-   ],
-   "rumors": [
-    "东边苎麻地一茬接一茬，割不完的。",
-    "铁柱那小子最近缺木料，倒木他收。",
-    "下雨天鱼爱咬钩，我年轻时候常去码头。"
-   ],
-   "jobs": [
-    {
-     "id": "ramie_help",
-     "title": "帮忙收苎麻",
-     "need": {
-      "ramie": 6
-     },
-     "hours": [
-      6,
-      18
-     ],
-     "reward": {
-      "coin": 30,
-      "skill": "forage",
-      "exp": 30
-     }
-    },
-    {
-     "id": "fence_wood",
-     "title": "修篱笆要木料",
-     "need": {
-      "wood": 4
-     },
-     "hours": [
-      6,
-      18
-     ],
-     "reward": {
-      "coin": 34,
-      "skill": "lumber",
-      "exp": 30
-     }
-    }
-   ]
-  },
-  "zhao": {
+  "garrick": {
    "sells": [
     "tung_oil"
    ],
@@ -1018,28 +885,22 @@
     "river_lamp",
     "shade_charm"
    ],
-   "likes": [
-    "wood",
-    "food"
-   ],
-   "dislikes": [
-    "flower"
-   ],
    "greet": [
-    "……要啥？",
-    "木工台你随便用，别把凿子弄丢就行。",
-    "上回那个板凳做得不赖。",
-    "来了啊，徒弟。今天教你一手。"
+    "要打点什么？炉子正旺。",
+    "木工台就在锻炉旁边，随便用，别把凿子弄丢。",
+    "你打的东西越来越像样了，星铁都没你这么听话。",
+    "来了啊，伙计。今天教你一招星陨之夜以后我才琢磨出来的手艺。"
    ],
    "rumors": [
+    "星陨之夜有块星铁砸穿了锻炉的屋顶，我一直没舍得熔。",
     "木材要干透再上桐油，不然会裂。",
-    "夜里出门带盏灯笼，影子就不敢靠近。",
-    "公园里的倒木是老樱树掉下来的枝，劈了正好用。"
+    "夜里出门带盏星纹灯笼，影子就不敢靠近。",
+    "伐木营地的倒木是白桦老树掉下来的，劈了正好用。"
    ],
    "jobs": [
     {
      "id": "bowl_order",
-     "title": "镇上要一批木碗",
+     "title": "酒馆要一批木碗",
      "need": {
       "bowl": 2
      },
@@ -1055,7 +916,7 @@
     },
     {
      "id": "wood_stock",
-     "title": "补工坊的木料",
+     "title": "补锻炉的柴火木料",
      "need": {
       "wood": 5
      },
@@ -1071,7 +932,7 @@
     }
    ]
   },
-  "zhou": {
+  "seraphina": {
    "sells": [
     "herb_tea"
    ],
@@ -1080,29 +941,22 @@
     "herb_tea",
     "fish_soup"
    ],
-   "likes": [
-    "herb",
-    "drink"
-   ],
-   "dislikes": [
-    "rare"
-   ],
    "greet": [
-    "哪里不舒服吗？",
-    "采草药要认准叶子背面的白毛。",
-    "你采来的草药品相很好。",
-    "你来了我就安心——帮我看会儿诊所吧。"
+    "哪里不舒服吗？先坐下。",
+    "采草药要认准叶子背面的白毛，圣草就是这样。",
+    "你采来的草药品相很好，像是星光底下长出来的。",
+    "你来了我就安心——帮我看会儿治疗所吧。"
    ],
    "rumors": [
-    "天黑以后公园和码头会冒出影灵，举起手里的家伙挡一下，它就被震开了。",
+    "星陨之夜后，白石碑林边开出了一种只在星光下开花的圣草。",
+    "天黑以后白桦秘林和码头会冒出影子，举起手里的家伙挡一下，它就被震开了。",
     "累了就喝点草药茶，体力恢复得快。",
-    "公园东边那片草药丛长得最好。",
-    "镜鲤羹对身体最补，可惜难得。"
+    "布伦从星渊回廊回来那次，伤是星影抓的，普通草药不管用。"
    ],
    "jobs": [
     {
      "id": "herb_restock",
-     "title": "补诊所的草药",
+     "title": "补治疗所的草药",
      "need": {
       "herb": 5
      },
@@ -1134,7 +988,7 @@
     },
     {
      "id": "shade_drive",
-     "title": "夜里帮诊所驱影",
+     "title": "夜里帮治疗所驱散影子",
      "need": {
       "shade_crystal": 3
      },
@@ -1151,40 +1005,71 @@
     }
    ]
   },
-  "he": {
+  "lyra": {
    "sells": [
-    "salt"
+    "salt",
+    "flour",
+    "herb_tea"
    ],
    "buys": [
+    "grilled_fish",
+    "flower_cake",
+    "fish_soup",
+    "carp_soup",
+    "herb_tea",
+    "wildflower",
+    "herb_fish_stew",
+    "jingchuan_feast",
     "shade_crystal",
     "crucian",
     "whitebait",
-    "mirror_carp",
-    "grilled_fish",
-    "fish_soup",
-    "carp_soup",
-    "herb_fish_stew"
-   ],
-   "likes": [
-    "fish",
-    "rare"
-   ],
-   "dislikes": [
-    "herb"
+    "mirror_carp"
    ],
    "greet": [
-    "坐吧，喝一杯？",
-    "今天码头收获怎么样？",
-    "老位置给你留着。",
-    "你呀，是这酒馆最好的客人。"
+    "欢迎来到风笛酒馆——要听一段曲子吗？",
+    "又来啦？今天的炉火烧得正好，灶台在门口。",
+    "你来得正好，我正缺一段新故事写进歌里。",
+    "老朋友！坐，这杯算我的，我给你唱星陨之夜。"
    ],
    "rumors": [
-    "影犬扑过来之前会压低身子——那一下别硬挡，回刺或者往旁边一滚。",
-    "夜里十点以后码头最安静，镜鲤就爱那个时候出来。",
-    "酒馆收鱼，越新鲜价钱越好。",
-    "听说镜湖底下有门……喝多了的人都这么说。"
+    "星陨之夜前，有位旅人把银风笛留在吧台上，说从湖底回来就来取。",
+    "灶台就在酒馆门口，想做饭自己来，盐和面粉我这儿有卖。",
+    "码头那边早上鲫鱼多，晚上……听说有人见过镜子一样的星镜鲤。",
+    "罗文喝醉时哼的曲子，和那支银风笛的调子一模一样。"
    ],
    "jobs": [
+    {
+     "id": "tea_order",
+     "title": "帮酒馆备草药茶",
+     "need": {
+      "herb_tea": 2
+     },
+     "hours": [
+      7,
+      20
+     ],
+     "reward": {
+      "coin": 36,
+      "skill": "cooking",
+      "exp": 25
+     }
+    },
+    {
+     "id": "fish_order",
+     "title": "午市要两份盐烤鲫鱼",
+     "need": {
+      "grilled_fish": 2
+     },
+     "hours": [
+      7,
+      20
+     ],
+     "reward": {
+      "coin": 50,
+      "skill": "cooking",
+      "exp": 30
+     }
+    },
     {
      "id": "night_fish",
      "title": "晚市要新鲜鲫鱼",
@@ -1219,103 +1104,32 @@
     }
    ]
   },
-  "sun": {
-   "sells": [
-    "thread"
-   ],
-   "buys": [
-    "linen",
-    "sachet",
-    "scarf",
-    "wildflower",
-    "dyed_linen",
-    "ferry_cloak"
-   ],
-   "likes": [
-    "cloth",
-    "flower",
-    "sweet"
-   ],
-   "dislikes": [
-    "fish"
-   ],
-   "greet": [
-    "哎呀，孩子，过来坐。",
-    "织机就在我家门口，想学就来。",
-    "你织的布越来越匀了。",
-    "我的好孩子，婆婆最喜欢你了。"
-   ],
-   "rumors": [
-    "苎麻要三根并一股才结实。",
-    "香囊里放野花，挂在床头睡得香。",
-    "我年轻时教过的学生，现在都在外头了……"
-   ],
-   "jobs": [
-    {
-     "id": "linen_order",
-     "title": "给学堂缝桌布",
-     "need": {
-      "linen": 2
-     },
-     "hours": [
-      7,
-      19
-     ],
-     "reward": {
-      "coin": 38,
-      "skill": "weaving",
-      "exp": 30
-     }
-    },
-    {
-     "id": "flower_pick",
-     "title": "帮婆婆采点野花",
-     "need": {
-      "wildflower": 4
-     },
-     "hours": [
-      7,
-      19
-     ],
-     "reward": {
-      "coin": 24,
-      "skill": "forage",
-      "exp": 25
-     }
-    }
-   ]
-  },
-  "su": {
+  "orion": {
    "sells": [],
    "buys": [
     "lantern",
     "sachet",
     "river_lamp",
     "food_box",
-    "shade_charm"
-   ],
-   "likes": [
-    "gift",
-    "festival"
-   ],
-   "dislikes": [
-    "fish"
+    "shade_charm",
+    "shade_crystal"
    ],
    "greet": [
-    "嘘——图书馆里小声点。",
-    "你又来借书？",
-    "上次你说的故事，我写进稿子里了。",
-    "你是我小说里的主角原型，知道吗？"
+    "嘘——星砂正在沉淀，小声点。",
+    "你也对星砂感兴趣？",
+    "上次你带来的石片，我已经对上了星纹。",
+    "你是我见过最有耐心的旅人，星渊回廊的事，我可以告诉你一点。"
    ],
    "rumors": [
-    "县志里说，镜川的水能照见人梦里的样子。",
-    "渡客——我们管从镜湖上岸的人叫渡客。",
-    "有些夜里，镜湖上会浮起一圈灯。"
+    "星陨之夜，塔顶的星砂自己排成了指向星镜湖的箭头。",
+    "旅人——镜川的人这样称呼循着星光来的外来者。",
+    "布伦从巨石阵带回的石片，星纹和塔顶的星砂一模一样。",
+    "有些夜里，星镜湖上会浮起一圈星光。"
    ],
    "jobs": [
     {
      "id": "lantern_fest",
-     "title": "夜路要一盏灯笼",
+     "title": "夜里观星要一盏灯笼",
      "need": {
       "lantern": 1
      },
@@ -1331,7 +1145,7 @@
     },
     {
      "id": "sachet_cover",
-     "title": "新书要两只香囊作样",
+     "title": "给星砂瓶配两只香囊防潮",
      "need": {
       "sachet": 2
      },
@@ -1347,7 +1161,7 @@
     },
     {
      "id": "food_box_gift",
-     "title": "给县志编委送食盒",
+     "title": "给守塔人送一只食盒",
      "need": {
       "food_box": 1
      },
@@ -1363,7 +1177,7 @@
     },
     {
      "id": "river_lamp_draft",
-     "title": "河灯夜要一盏样灯",
+     "title": "星镜湖夜要一盏样灯",
      "need": {
       "river_lamp": 1
      },
@@ -1379,37 +1193,68 @@
     }
    ]
   },
-  "wang": {
-   "sells": [],
+  "talia": {
+   "sells": [
+    "salt"
+   ],
    "buys": [
+    "ramie",
+    "herb",
+    "wood",
+    "linen",
     "carp_soup",
     "mirror_carp",
     "jingchuan_feast",
     "ferry_cloak"
    ],
-   "likes": [
-    "rare",
-    "sweet"
-   ],
-   "dislikes": [
-    "wood"
-   ],
    "greet": [
-    "家人们！这有个渡客！",
-    "要不要上我的视频？",
-    "你钓到镜鲤一定要叫我拍！",
-    "我的头号粉丝来啦！"
+    "哟，外来的旅人？牧场里忙，有话快说。",
+    "来帮忙的？苎麻随便割，割完记得给羊留几口。",
+    "你这手越来越利索了。",
+    "好朋友！风车今天转得欢，回头请你吃刚烤的面包。"
    ],
    "rumors": [
-    "镜鲤要是拍到了，我能涨十万粉。",
-    "广场上每天都有人在摆摊——以后你也能。",
-    "听说外地的渡客越来越多了。",
-    "下游有个夜里放河灯的镇子，我一直想去拍。"
+    "牧场的苎麻一茬接一茬，割不完的。",
+    "我父亲出门前把钥匙挂在风车上，说风车停了就是他回来了——风车一直在转。",
+    "星陨之夜，麦田里的麦穗全都朝着星镜湖倒了下去。",
+    "下雨天鱼爱咬钩，罗文爷爷常这么说。"
    ],
    "jobs": [
     {
+     "id": "ramie_help",
+     "title": "帮忙收苎麻",
+     "need": {
+      "ramie": 6
+     },
+     "hours": [
+      6,
+      18
+     ],
+     "reward": {
+      "coin": 30,
+      "skill": "forage",
+      "exp": 30
+     }
+    },
+    {
+     "id": "fence_wood",
+     "title": "修牧场篱笆要木料",
+     "need": {
+      "wood": 4
+     },
+     "hours": [
+      6,
+      18
+     ],
+     "reward": {
+      "coin": 34,
+      "skill": "lumber",
+      "exp": 30
+     }
+    },
+    {
      "id": "vlog_cake",
-     "title": "直播间试吃野花糕",
+     "title": "牧场午茶要三块野花糕",
      "need": {
       "flower_cake": 3
      },
@@ -1425,7 +1270,7 @@
     },
     {
      "id": "vlog_stew",
-     "title": "探店要一锅鲫鱼煲",
+     "title": "收麦的伙计要两锅鲫鱼煲",
      "need": {
       "herb_fish_stew": 2
      },
@@ -1441,7 +1286,7 @@
     },
     {
      "id": "vlog_cloak",
-     "title": "出镜要一件好斗篷",
+     "title": "冬天巡夜要一件好斗篷",
      "need": {
       "ferry_cloak": 1
      },
@@ -1457,7 +1302,7 @@
     },
     {
      "id": "vlog_feast",
-     "title": "拍一期镜川宴",
+     "title": "丰收夜要一桌镜川宴",
      "need": {
       "jingchuan_feast": 1
      },
@@ -1472,11 +1317,165 @@
      }
     }
    ]
+  },
+  "bren": {
+   "sells": [],
+   "buys": [
+    "wood",
+    "shade_crystal",
+    "herb"
+   ],
+   "greet": [
+    "边境不太平，没事别往巨石阵那边走。",
+    "你也是来公会接委托的？",
+    "身手不错，遗迹里的野兽怕你了。",
+    "同伴，北境的路我放心交给你一段。"
+   ],
+   "rumors": [
+    "星渊回廊里的星影没有声音，靠近时背上的汗毛会竖起来。",
+    "巨石阵的石面上最近多了一道新刻痕，不是人刻的。",
+    "白天岩兔和林猞会在遗迹和白桦林边出没，别落单。",
+    "公会的委托板上，最近讨伐野兽的单子越来越多。"
+   ],
+   "jobs": [
+    {
+     "id": "bren_wood",
+     "title": "公会修箭架要木料",
+     "need": {
+      "wood": 4
+     },
+     "hours": [
+      7,
+      19
+     ],
+     "reward": {
+      "coin": 34,
+      "skill": "lumber",
+      "exp": 30
+     }
+    },
+    {
+     "id": "bren_crystal",
+     "title": "交三枚星晶换赏金",
+     "need": {
+      "shade_crystal": 3
+     },
+     "hours": [
+      7,
+      22
+     ],
+     "reward": {
+      "coin": 60,
+      "skill": "brawl",
+      "exp": 30
+     }
+    }
+   ]
+  },
+  "mira": {
+   "sells": [
+    "thread",
+    "salt",
+    "flour"
+   ],
+   "buys": [
+    "linen",
+    "sachet",
+    "scarf",
+    "wildflower",
+    "dyed_linen",
+    "ferry_cloak"
+   ],
+   "greet": [
+    "欢迎光临琥珀杂货铺！看看要点什么？",
+    "织机就在铺子旁边，想学编织就来。",
+    "你挑东西的眼光越来越好了。",
+    "我的老主顾来啦，今天给你留了好料子。"
+   ],
+   "rumors": [
+    "苎麻要三根并一股才结实。",
+    "香囊里放野花，挂在床头睡得香。",
+    "我这块琥珀是星陨之夜后在白桦林捡到的，里面的小虫夜里会发光。",
+    "莱拉说，星渊回廊里的星尘和我这块琥珀的颜色一样。"
+   ],
+   "jobs": [
+    {
+     "id": "linen_order",
+     "title": "给公会缝桌布",
+     "need": {
+      "linen": 2
+     },
+     "hours": [
+      7,
+      19
+     ],
+     "reward": {
+      "coin": 38,
+      "skill": "weaving",
+      "exp": 30
+     }
+    },
+    {
+     "id": "flower_pick",
+     "title": "帮铺子采点野花做香囊",
+     "need": {
+      "wildflower": 4
+     },
+     "hours": [
+      7,
+      19
+     ],
+     "reward": {
+      "coin": 24,
+      "skill": "forage",
+      "exp": 25
+     }
+    }
+   ]
+  },
+  "rowan": {
+   "sells": [],
+   "buys": [
+    "crucian",
+    "whitebait",
+    "mirror_carp",
+    "wood"
+   ],
+   "greet": [
+    "……湖面上今天很静。",
+    "要钓鱼？码头边上水深，小心脚下。",
+    "你抛竿的样子，有点像当年的老朋友。",
+    "坐吧，旅人。星渊回廊的故事，我讲给你听。"
+   ],
+   "rumors": [
+    "星陨之夜，湖面像镜子一样亮起来，星镜祭坛的光门就是那晚打开的。",
+    "塔莉亚的父亲走进光门前，把一枚星纹石交给了我。",
+    "星渊回廊就在湖底之下，星陨之夜落下的星星都沉在那里。",
+    "夜里十点以后码头最安静，星镜鲤就爱那个时候出来。"
+   ],
+   "jobs": [
+    {
+     "id": "rowan_fish",
+     "title": "码头要几条新鲜鲫鱼",
+     "need": {
+      "crucian": 3
+     },
+     "hours": [
+      6,
+      18
+     ],
+     "reward": {
+      "coin": 32,
+      "skill": "fishing",
+      "exp": 30
+     }
+    }
+   ]
   }
  },
  "tools": {
   "forage": {
-   "npc": "zhao",
+   "npc": "garrick",
    "levels": [
     {
      "name": "铜镰",
@@ -1493,7 +1492,7 @@
      "boost": 2
     },
     {
-     "name": "镜纹镰",
+     "name": "星纹镰",
      "emoji": "🔪",
      "cost": 700,
      "rank": 7,
@@ -1502,7 +1501,7 @@
    ]
   },
   "lumber": {
-   "npc": "zhao",
+   "npc": "garrick",
    "levels": [
     {
      "name": "铁斧",
@@ -1519,7 +1518,7 @@
      "boost": 2
     },
     {
-     "name": "镜纹斧",
+     "name": "星纹斧",
      "emoji": "🪓",
      "cost": 720,
      "rank": 7,
@@ -1528,7 +1527,7 @@
    ]
   },
   "fishing": {
-   "npc": "he",
+   "npc": "rowan",
    "levels": [
     {
      "name": "竹竿",
@@ -1545,7 +1544,7 @@
      "boost": 2
     },
     {
-     "name": "镜湖长竿",
+     "name": "星镜长竿",
      "emoji": "🎣",
      "cost": 760,
      "rank": 7,
@@ -1555,7 +1554,7 @@
   }
  },
  "dyes": {
-  "npc": "sun",
+  "npc": "mira",
   "list": [
    {
     "id": "madder",
@@ -1599,9 +1598,10 @@
   "shade_wisp": {
    "max": 4,
    "haunts": [
-    "park",
-    "pier",
-    "square"
+    "birch_grove",
+    "woodcutter_camp",
+    "mirror_quay",
+    "hearth_plaza"
    ],
    "aggro": 4,
    "respawn": 20,
@@ -1641,8 +1641,9 @@
   "shade_hound": {
    "max": 2,
    "haunts": [
-    "park",
-    "square"
+    "birch_grove",
+    "woodcutter_camp",
+    "hearth_plaza"
    ],
    "aggro": 6,
    "respawn": 40,
@@ -1686,8 +1687,8 @@
   "day_hare": {
    "max": 3,
    "haunts": [
-    "park",
-    "farm"
+    "stone_circle",
+    "birch_grove"
    ],
    "aggro": 3,
    "respawn": 25,
@@ -1717,9 +1718,9 @@
   "day_fox": {
    "max": 2,
    "haunts": [
-    "park",
-    "square",
-    "pier"
+    "stone_circle",
+    "birch_grove",
+    "woodcutter_camp"
    ],
    "aggro": 5,
    "respawn": 35,
@@ -1744,7 +1745,7 @@
      "kind": "smash",
      "windup": 5,
      "recover": 5,
-     "range": 2.0,
+     "range": 2,
      "power": 1.6,
      "cd": 12,
      "weight": 1
@@ -1791,7 +1792,7 @@
      "windup": 5,
      "recover": 4,
      "range": 5,
-     "power": 1.0,
+     "power": 1,
      "cd": 10,
      "weight": 2
     }
@@ -1809,8 +1810,8 @@
   }
  },
  "combat": {
-  "clinic": "clinic",
-  "nurse": "zhou",
+  "clinic": "sanctuary",
+  "nurse": "seraphina",
   "wakeMs": 20000,
   "fee": 4,
   "hpBase": 60,
@@ -1839,7 +1840,7 @@
  "guide": [
   {
    "id": "pick_herb",
-   "text": "去樱花公园找草药丛，采两株草药",
+   "text": "去白桦秘林的星桦林地找草药丛，采两株草药",
    "hint": "靠近草药丛按 E 或点它",
    "on": "gather",
    "item": "herb",
@@ -1847,7 +1848,7 @@
   },
   {
    "id": "brew_tea",
-   "text": "到咖啡馆门口的灶台，用草药煮一壶草药茶",
+   "text": "到风笛酒馆门口的灶台，用草药煮一壶草药茶",
    "hint": "站到灶台旁，选「草药茶」",
    "on": "craft",
    "item": "herb_tea",
@@ -1855,7 +1856,7 @@
   },
   {
    "id": "sell_tea",
-   "text": "把草药茶卖给咖啡馆的林晓雨或诊所的周慧",
+   "text": "把草药茶卖给风笛酒馆的莱拉或治疗所的塞拉菲娜",
    "hint": "走到店主面前，选「买卖」",
    "on": "sell",
    "item": "herb_tea",

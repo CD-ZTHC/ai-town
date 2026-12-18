@@ -2,13 +2,420 @@
  "regions": [
   {
    "id": "town",
-   "generator": "yunxi-v1",
-   "seed": 20260924,
+   "generator": "layout-v1",
+   "name": "镜川",
+   "seed": 20261218,
    "size": [
-    64,
-    44
+    72,
+    46
    ],
-   "name": "镜川镇"
+   "biome": "meadow",
+   "gate": "ruin_gate",
+   "areas": [
+    {
+     "id": "market",
+     "name": "圣泉集市广场",
+     "biome": "old_town",
+     "size": "large",
+     "places": [
+      {
+       "id": "hearth_plaza",
+       "kind": "plaza",
+       "name": "风车广场",
+       "emoji": "⛲",
+       "desc": "镜川的中心广场，圣泉在石盆里轻轻冒着泡，旅人从这里出发"
+      },
+      {
+       "id": "guild_hall",
+       "kind": "hall",
+       "name": "冒险家公会",
+       "emoji": "🛡️",
+       "desc": "挂满委托告示的石砌大厅，边境巡林客布伦常在这里交接差事",
+       "style": {
+        "roof": "#3f5a8a",
+        "wall": "#c9c3b6",
+        "roofShape": "spire",
+        "material": "stone",
+        "decor": [
+         "banner"
+        ]
+       }
+      },
+      {
+       "id": "general_store",
+       "kind": "shop",
+       "name": "琥珀杂货铺",
+       "emoji": "🧺",
+       "desc": "米拉的杂货铺，门口的遮阳篷下摆着盐、面粉和棉线",
+       "style": {
+        "roof": "#b5763a",
+        "wall": "#e6c98f",
+        "roofShape": "gable",
+        "material": "wood",
+        "decor": [
+         "awning",
+         "sign"
+        ],
+        "sign": "杂货"
+       }
+      },
+      {
+       "id": "bards_inn",
+       "kind": "tavern",
+       "name": "风笛酒馆",
+       "emoji": "🎶",
+       "desc": "莱拉的酒馆，壁炉边总有人吹风笛，墙上挂着一排旧风笛",
+       "style": {
+        "roof": "#7a3f3a",
+        "wall": "#e8d2a8",
+        "roofShape": "gable",
+        "material": "wood",
+        "decor": [
+         "lantern",
+         "sign"
+        ],
+        "sign": "酒馆"
+       }
+      }
+     ]
+    },
+    {
+     "id": "forge",
+     "name": "熔炉与白塔区",
+     "biome": "castle",
+     "size": "medium",
+     "places": [
+      {
+       "id": "blacksmith",
+       "kind": "workshop",
+       "name": "铁砧锻炉",
+       "emoji": "⚒️",
+       "desc": "加里克的锻炉，炉火从早烧到晚，墙上挂着镰、斧和钓钩",
+       "style": {
+        "roof": "#4a4a52",
+        "wall": "#b8b0a4",
+        "roofShape": "gable",
+        "material": "stone",
+        "decor": [
+         "chimney",
+         "banner"
+        ]
+       }
+      },
+      {
+       "id": "alchemy_tower",
+       "kind": "tower",
+       "name": "星砂炼金塔",
+       "emoji": "🧪",
+       "desc": "奥利安的高塔，塔顶的灯夜里亮着淡蓝色，窗边堆着星砂瓶",
+       "style": {
+        "roof": "#4b4f8a",
+        "wall": "#d6d2e0",
+        "roofShape": "spire",
+        "material": "stone",
+        "decor": [
+         "lantern"
+        ]
+       }
+      },
+      {
+       "id": "sanctuary",
+       "kind": "temple",
+       "name": "圣草治疗所",
+       "emoji": "🌿",
+       "desc": "塞拉菲娜照料伤者的白顶治疗所，门前种满了圣草",
+       "style": {
+        "roof": "#8fb8a0",
+        "wall": "#f1ecdf",
+        "roofShape": "dome",
+        "material": "plaster",
+        "decor": [
+         "flowers"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "farmland",
+     "name": "风车麦田与牧场",
+     "biome": "autumn",
+     "size": "large",
+     "places": [
+      {
+       "id": "windmill_farm",
+       "kind": "farm",
+       "name": "风车牧场",
+       "emoji": "🐑",
+       "desc": "塔莉亚的牧场，大风车慢慢转着，苎麻和牧草一垄一垄铺开"
+      },
+      {
+       "id": "bakery_mill",
+       "kind": "mill",
+       "name": "风车磨坊",
+       "emoji": "🌾",
+       "desc": "磨坊的石磨把麦子磨成面粉，屋顶是厚厚的茅草",
+       "style": {
+        "roof": "#c9a45a",
+        "wall": "#efe0b8",
+        "roofShape": "thatch",
+        "material": "wood",
+        "decor": [
+         "chimney"
+        ]
+       }
+      },
+      {
+       "id": "home_talia",
+       "kind": "farmhouse",
+       "name": "塔莉亚家",
+       "emoji": "🏠",
+       "desc": "牧场主塔莉亚的农舍，窗台晒着一把把干草药",
+       "public": false,
+       "style": {
+        "roof": "#a8683a",
+        "wall": "#eedcb8",
+        "roofShape": "thatch",
+        "material": "wood",
+        "decor": [
+         "chimney",
+         "flowers"
+        ]
+       }
+      },
+      {
+       "id": "home_garrick",
+       "kind": "house",
+       "name": "加里克家",
+       "emoji": "🏠",
+       "desc": "铁匠加里克的家，院子里立着一块磨刀石",
+       "public": false,
+       "style": {
+        "roof": "#5a4a42",
+        "wall": "#d8ccb8",
+        "roofShape": "gable",
+        "material": "stone",
+        "decor": [
+         "chimney"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "birchwood",
+     "name": "白桦秘林",
+     "biome": "forest",
+     "size": "medium",
+     "places": [
+      {
+       "id": "birch_grove",
+       "kind": "grove",
+       "name": "星桦林地",
+       "emoji": "🌳",
+       "desc": "白桦树皮上有星星一样的斑点，林下长着草药和野花"
+      },
+      {
+       "id": "woodcutter_camp",
+       "kind": "camp",
+       "name": "伐木营地",
+       "emoji": "🪓",
+       "desc": "伐木人留下的营地，倒木堆在一边，夜里常有影子出没"
+      },
+      {
+       "id": "home_orion",
+       "kind": "cabin",
+       "name": "奥利安小屋",
+       "emoji": "🏠",
+       "desc": "炼金术士奥利安的林中小屋，门口晾着星砂",
+       "public": false,
+       "style": {
+        "roof": "#3f4a7a",
+        "wall": "#cfc6b0",
+        "roofShape": "spire",
+        "material": "wood",
+        "decor": [
+         "lantern"
+        ]
+       }
+      },
+      {
+       "id": "home_mira",
+       "kind": "cottage",
+       "name": "米拉小屋",
+       "emoji": "🏠",
+       "desc": "杂货商米拉的小屋，门前挂着一串琥珀",
+       "public": false,
+       "style": {
+        "roof": "#b5653a",
+        "wall": "#f1e2c2",
+        "roofShape": "gable",
+        "material": "wood",
+        "decor": [
+         "flowers"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "north_ruins",
+     "name": "北境古遗迹与石阵",
+     "biome": "ruins",
+     "size": "medium",
+     "places": [
+      {
+       "id": "stone_circle",
+       "kind": "clearing",
+       "name": "巨石阵",
+       "emoji": "🗿",
+       "desc": "一圈刻着星纹的巨石，星陨之夜后石面上的纹路又亮了起来"
+      },
+      {
+       "id": "watchtower",
+       "kind": "tower",
+       "name": "边境瞭望塔",
+       "emoji": "🗼",
+       "desc": "北境的瞭望塔，塔顶的旗帜指向星渊回廊的方向",
+       "style": {
+        "roof": "#6a5a4a",
+        "wall": "#c8bfae",
+        "roofShape": "spire",
+        "material": "stone",
+        "decor": [
+         "banner"
+        ]
+       }
+      },
+      {
+       "id": "home_bren",
+       "kind": "cabin",
+       "name": "布伦小屋",
+       "emoji": "🏠",
+       "desc": "巡林客布伦的小屋，墙上挂着弓和旧地图",
+       "public": false,
+       "style": {
+        "roof": "#5a5a4a",
+        "wall": "#d0c4a8",
+        "roofShape": "gable",
+        "material": "wood"
+       }
+      },
+      {
+       "id": "home_seraphina",
+       "kind": "cottage",
+       "name": "塞拉菲娜家",
+       "emoji": "🏠",
+       "desc": "医师塞拉菲娜的小屋，院子里种着圣草",
+       "public": false,
+       "style": {
+        "roof": "#8aa890",
+        "wall": "#f1ecdf",
+        "roofShape": "gable",
+        "material": "plaster",
+        "decor": [
+         "flowers"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "mirror_lake",
+     "name": "星镜湖与古石码头",
+     "biome": "lake",
+     "size": "large",
+     "places": [
+      {
+       "id": "mirror_quay",
+       "kind": "dock",
+       "name": "星镜石码头",
+       "emoji": "🎣",
+       "desc": "伸进星镜湖的古石码头，罗文在这里守着渡船，也教旅人钓鱼"
+      },
+      {
+       "id": "ruin_gate",
+       "kind": "shrine",
+       "name": "星镜祭坛",
+       "emoji": "✨",
+       "desc": "湖边的古老祭坛，祭坛上的光门通往星渊回廊"
+      },
+      {
+       "id": "home_rowan",
+       "kind": "cabin",
+       "name": "罗文小屋",
+       "emoji": "🏠",
+       "desc": "老渔夫罗文的湖边小屋，门口晒着渔网",
+       "public": false,
+       "style": {
+        "roof": "#4f6a7a",
+        "wall": "#d8d0bc",
+        "roofShape": "gable",
+        "material": "wood"
+       }
+      },
+      {
+       "id": "home_lyra",
+       "kind": "cottage",
+       "name": "莱拉小屋",
+       "emoji": "🏠",
+       "desc": "酒馆老板娘莱拉的小屋，窗边摆着一支银风笛",
+       "public": false,
+       "style": {
+        "roof": "#7a3f5a",
+        "wall": "#efe0d0",
+        "roofShape": "gable",
+        "material": "wood",
+        "decor": [
+         "flowers"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "links": [
+    {
+     "from": "market",
+     "to": "forge",
+     "via": "path"
+    },
+    {
+     "from": "market",
+     "to": "farmland",
+     "via": "path"
+    },
+    {
+     "from": "market",
+     "to": "birchwood",
+     "via": "path"
+    },
+    {
+     "from": "forge",
+     "to": "north_ruins",
+     "via": "path"
+    },
+    {
+     "from": "farmland",
+     "to": "mirror_lake",
+     "via": "path"
+    },
+    {
+     "from": "birchwood",
+     "to": "north_ruins",
+     "via": "trail"
+    },
+    {
+     "from": "birchwood",
+     "to": "mirror_lake",
+     "via": "trail"
+    },
+    {
+     "from": "north_ruins",
+     "to": "mirror_lake",
+     "via": "trail"
+    }
+   ]
   },
   {
    "id": "moonrealm",
@@ -17,30 +424,30 @@
     36,
     26
    ],
-   "name": "暗月界",
-   "gateName": "月之渡口",
-   "openText": "🌗 月之渡口那头的「暗月界」已经敞开，渡客可以进去试探",
-   "firstVisit": "天是深紫色的，到处是会发光的花——这里是镜川的第一个副本区",
-   "belief": "渡口那头的暗月界很美，可以过去逛逛",
+   "name": "星渊回廊",
+   "gateName": "星镜祭坛的光门",
+   "openText": "✨ 星镜祭坛上的光门亮了，通往湖底之下的「星渊回廊」",
+   "firstVisit": "头顶是倒悬的星空，脚下是流动的星光——这里是星渊回廊，星陨之夜落下来的星星都沉在这里",
+   "belief": "星镜祭坛那头的星渊回廊已经敞开，勇敢的旅人可以进去看看",
    "rumors": [
-    "听说月之渡口那头的暗月界能去了：月光花园的花一碰就会发光，影灵们晚上提着灯在广场散步",
-    "听说暗月界有个星坠崖，站在崖边能同时看见两个月亮，对着双月许愿特别灵",
-    "听说暗月界的月井水凉丝丝的，月光花采回来能泡茶，影灵们还挺欢迎客人的"
+    "听说星镜祭坛的光门后面是星渊回廊：星陨之夜落下的星星都沉在那里，星尘一碰就会亮",
+    "听说星渊回廊深处有一座倒悬的星台，站在那里能看见天上的星星和湖里的星星一模一样",
+    "听说星渊回廊里游荡着星影，它们怕强光，被击散后会留下发亮的星晶"
    ],
    "friends": [
     {
      "type": "shade_wisp",
-     "name": "月月",
+     "name": "星星",
+     "near": "moon_plaza"
+    },
+    {
+     "type": "shade_wisp",
+     "name": "渊渊",
      "near": "moon_plaza"
     },
     {
      "type": "shade_wisp",
      "name": "萤萤",
-     "near": "moon_plaza"
-    },
-    {
-     "type": "shade_wisp",
-     "name": "朦朦",
      "near": "moon_plaza"
     }
    ],

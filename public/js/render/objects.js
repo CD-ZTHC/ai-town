@@ -16,7 +16,8 @@ export class Objects {
       const tt = this.tileAt(x, y);
       if (tt !== T.WATER && tt !== T.DEEP) continue;
       const X = x * TS, Y = y * TS;
-      const river = x >= 44 && x <= 49 && y < 32;
+      // 云溪镇北面河流的坐标：只有云溪地图按河流画顺流的波纹
+      const river = (this.scenery || 'yunxi') === 'yunxi' && x >= 44 && x <= 49 && y < 32;
       for (let i = 0; i < 2; i++) {
         const ph = h2(x, y, i) * 6.28;
         const a = (Math.sin(t * 1.6 + ph) + 1) / 2;
@@ -27,6 +28,15 @@ export class Objects {
         if (river) ctx.fillRect(lx, Y + drift, 2, 6);
         else ctx.fillRect(lx + drift, ly, 7, 2);
       }
+      // 奇幻地图的水面：细小的星光 / 天光反光，慢慢明灭
+      if (this.scenery === 'fantasy' && h2(x, y, 77) > 0.45) {
+        const tw = (Math.sin(t * 2.2 + h2(x, y, 78) * 6.28) + 1) / 2;
+        if (tw > 0.55) {
+          const sx = X + 6 + h2(x, y, 79) * 20, sy = Y + 6 + h2(x, y, 80) * 20, k = (tw - 0.55) / 0.45;
+          ctx.fillStyle = 'rgba(255,246,214,' + 0.75 * k + ')';
+          ctx.fillRect(sx - 2.5 * k, sy, 5 * k + 1, 1); ctx.fillRect(sx, sy - 2.5 * k, 1, 5 * k + 1);
+        }
+      }
     }
   }
 
@@ -35,7 +45,10 @@ export class Objects {
     const wind = S.weather === 'storm' ? 3.2 : S.weather === 'rain' ? 1.8 : 1;
     switch (o.type) {
       case 'tree': {
-        const set = this.trees[o.kind] || this.trees.oak;
+        const bio = this.world.biomes ? this.biomeIdAt?.(X + 16, Y + 24) : null;
+        const variant = bio === 'autumn' ? 'autumn' : bio === 'forest' || bio === 'dark_forest' ? 'forest' : null;
+        const pool = (variant && this.biomeTrees?.[variant]) || this.trees;
+        const set = pool[o.kind] || pool.oak || this.trees.oak;
         const spr = set[Math.floor(o.v * set.length) % set.length];
         ctx.fillStyle = 'rgba(15,35,15,.22)';
         ctx.beginPath(); ctx.ellipse(X + 18, Y + 28, 22, 7, 0, 0, 7); ctx.fill();

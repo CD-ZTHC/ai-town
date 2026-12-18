@@ -21,7 +21,7 @@ let clock = 5_000_000;
 function scene() {
   const town = new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-trade-')), worldId: 'jingchuan', pack: JC, instantTalk: true, mods: [], seed: 4, now: () => clock });
   const a = town.avatars.join('ua', '1.1.1.1', { name: '阿甲' }), b = town.avatars.join('ub', '1.1.1.2', { name: '阿乙' });
-  const s = town.findLocation('park')!.spots?.[0] || town.locCenter('park')!;
+  const s = town.findLocation('hearth_plaza')!.spots?.[0] || town.locCenter('hearth_plaza')!;
   Object.assign(a, { x: s.x, y: s.y, region: 'town', path: [] });
   Object.assign(b, { x: s.x + 1, y: s.y, region: 'town', path: [] });
   const L = town.life!, pa = L.profile('ua', '阿甲'), pb = L.profile('ub', '阿乙');

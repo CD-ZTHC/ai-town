@@ -130,10 +130,10 @@ function jcScene(type = 'day_fox', dx = 1.2) {
   const town = new Town({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'town-jc-f-')), worldId: 'jingchuan', pack: JC, instantTalk: true, mods: [], seed: 11, now: () => clock });
   town.t = Math.floor(town.t / 1440) * 1440 + 12 * 60;
   const v = town.avatars.join('u1', '127.0.0.1', { name: '阿川' });
-  const s = town.findLocation('park')!.spots?.[0] || town.locCenter('park')!;
+  const s = town.findLocation('birch_grove')!.spots?.[0] || town.locCenter('birch_grove')!;
   Object.assign(v, { x: s.x, y: s.y, path: [], region: 'town' });
   const m = life.monsters[type]!;
-  const c = { id: `m${++town.seq}`, type, name: town.spec.creatures![type]!.name, x: s.x + dx, y: s.y, region: 'town', dir: 'left' as const, moving: false, hp: m.hp * 10, goal: 'park', path: [], friendly: false, hidden: false, dwellUntil: 0, fleeUntil: 0, lastMischief: 0, nextSeek: 0, wild: true };
+  const c = { id: `m${++town.seq}`, type, name: town.spec.creatures![type]!.name, x: s.x + dx, y: s.y, region: 'town', dir: 'left' as const, moving: false, hp: m.hp * 10, goal: 'birch_grove', path: [], friendly: false, hidden: false, dwellUntil: 0, fleeUntil: 0, lastMischief: 0, nextSeek: 0, wild: true };
   town.creatures.list.push(c);
   const p = town.life!.profile('u1', '阿川'); p.stamina = 999;
   return { town, v, c, tick: (n: number) => { for (let i = 0; i < n; i++) { clock += 250; town.combatTick(); } } };
@@ -223,16 +223,13 @@ test('init.life.narrative：镜川（叙事五项全关）是布尔 false；云�
   assert.ok(!('narrative' in yx.life), '云溪镇 init.life 没有 narrative');
 });
 
-test('镜川标题与残留：大厅标题 voice.name=镜川；包里没有萤火节 / 云溪；festival 标签仍在（NPC 喜好引用）', () => {
+test('镜川标题与残留：大厅标题 voice.name=镜川；包里没有萤火节 / 云溪 / 旧居民 / 旧地名', () => {
   assert.equal(JC.world.voice.name, '镜川');
   const dir = path.resolve('worlds/jingchuan');
   const all = ['world.json', 'map.json', 'life.json', 'bible.json'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   assert.ok(!all.includes('萤火节'), '没有萤火节');
   assert.ok(!all.includes('云溪'), '没有云溪');
-  assert.ok(all.includes('"festival"'), 'festival 标签保留（只改可见文案）');
-  assert.ok(life.npcs.lantern_fest === undefined);
-  const job = Object.values(life.npcs).flatMap((n) => n.jobs).find((j) => j.id === 'lantern_fest');
-  assert.ok(job && !/萤火节/.test(job.title), '打工 id 保留，标题不再提萤火节');
+  for (const bad of ['林晓雨', '陈守义', '陈大山', '赵铁柱', '周慧', '何月', '孙浩', '苏晚晴', '王伯', '孙秀兰', '苏墨', '王小乐', '月之渡口', '暗月', '陈家农场', '星光咖啡馆', '樱花公园']) assert.ok(!all.includes(bad), `没有「${bad}」`);
 });
 
 test('镜川首次登记公开：不写 listed:false、分级 cozy 不致死 → public（用 index.ts 的同款参数）', async () => {

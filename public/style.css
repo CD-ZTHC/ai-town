@@ -585,3 +585,37 @@ body.world-preview #topbar::after { content: '预览中 · 只有你能看见'; 
 /* 演出（docs/design/presentation.md）：跳过按钮 */
 #stage-skip { position: fixed; right: 18px; bottom: calc(14vh + 10px); z-index: 40; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(10, 8, 18, 0.6); color: #f4ead2; font-size: 13px; cursor: pointer; backdrop-filter: blur(6px); }
 #stage-skip:hover { background: rgba(10, 8, 18, 0.8); }
+
+/* ---------- 镜川主题的点缀（只在 <html data-theme="jingchuan"> 下生效，云溪镇不受影响） ---------- */
+:root[data-theme="jingchuan"] body { background: #0b1224; }
+[data-theme="jingchuan"] #loading {
+  background:
+    radial-gradient(1.2px 1.2px at 12% 22%, rgba(255, 244, 214, 0.8) 50%, transparent 52%),
+    radial-gradient(1px 1px at 28% 68%, rgba(200, 220, 255, 0.7) 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 46% 14%, rgba(255, 236, 190, 0.75) 50%, transparent 52%),
+    radial-gradient(1px 1px at 63% 78%, rgba(210, 225, 255, 0.65) 50%, transparent 52%),
+    radial-gradient(1.3px 1.3px at 78% 30%, rgba(255, 240, 200, 0.8) 50%, transparent 52%),
+    radial-gradient(1px 1px at 88% 62%, rgba(200, 220, 255, 0.7) 50%, transparent 52%),
+    radial-gradient(1.1px 1.1px at 36% 88%, rgba(255, 240, 200, 0.6) 50%, transparent 52%),
+    radial-gradient(ellipse at 50% 35%, #1b2f57, #070c1c 72%);
+}
+[data-theme="jingchuan"] .load-logo,
+[data-theme="jingchuan"] .brand-icon {
+  background: linear-gradient(160deg, #34599a, #1f3766);
+  color: #f6e7c1;
+  box-shadow: inset 0 0 0 2px rgba(230, 184, 92, 0.75), 0 0 14px rgba(230, 184, 92, 0.25);
+}
+[data-theme="jingchuan"] #loading h1 { color: #f6e7c1; text-shadow: 0 0 18px rgba(230, 184, 92, 0.35); }
+[data-theme="jingchuan"] .panel,
+[data-theme="jingchuan"] #topbar,
+[data-theme="jingchuan"] #roster,
+[data-theme="jingchuan"] #inspector,
+[data-theme="jingchuan"] .popover { border-color: rgba(214, 176, 104, 0.3); }
+[data-theme="jingchuan"] #topbar { box-shadow: var(--shadow), inset 0 -1px 0 rgba(230, 184, 92, 0.28); }
+[data-theme="jingchuan"] #modal { background: rgba(6, 10, 24, 0.6); }
+[data-theme="jingchuan"] .seg button.on,
+[data-theme="jingchuan"] .send,
+[data-theme="jingchuan"] .primary { color: #1b2340; }
+[data-theme="jingchuan"] .clock-arc i { background: linear-gradient(90deg, #2b4c7e, #e6b85c, #c9933b, #2b4c7e); }
+[data-theme="jingchuan"] ::-webkit-scrollbar-thumb { background: rgba(230, 184, 92, 0.28); }
+[data-theme="jingchuan"] .nv-vol li button.here { background: rgba(43, 76, 126, 0.12); }

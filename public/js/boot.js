@@ -17,6 +17,12 @@
     }
     el.textContent = text;
   }
+  // 世界主题：样式表加载前按地址里的世界 id 挂上 data-theme，加载画面一开始就是对应世界的配色（与 js/theme.js 的 worldTheme 一致）。
+  // 只有镜川挂主题；其它世界（含其它 layout-v1 世界）由 main.js 保持默认样式。云溪镇与默认世界不挂，样式不变。
+  try {
+    var wm = /\/w\/([a-z][a-z0-9_]{1,23})(?:\/|$)/.exec(location.pathname);
+    if (wm && wm[1] === 'jingchuan') document.documentElement.setAttribute('data-theme', 'jingchuan');
+  } catch (e) { /* 忽略 */ }
   window.addEventListener('error', function (e) {
     var t = e.target;
     if (shown || !t || t.tagName !== 'SCRIPT' || t.type !== 'module') return;

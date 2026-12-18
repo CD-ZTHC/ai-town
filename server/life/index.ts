@@ -139,7 +139,7 @@ export class LifeSystem {
     const spec = this.spec || fail('这个世界还没有生活系统', 404);
     const ps = this.state.players;
     let p = ps[uid];
-    if (!p) { p = ps[uid] = R.freshProfile(spec, uid, name || '渡客', this.now()); this.town.log?.('life', `🛶 渡客「${p.name}」从镜湖码头上了岸`, {}); }
+    if (!p) { p = ps[uid] = R.freshProfile(spec, uid, name || '渡客', this.now()); this.town.log?.('life', `🛶 ${spec.world.player}「${p.name}」${spec.world.arrival || '从镜湖码头上了岸'}`, {}); }
     for (const id of Object.keys(spec.skills)) p.skills[id] ||= { rank: 0, exp: 0 };
     // 旧档案补字段：已经采过 / 做过 / 卖过东西的老渡客不再弹引导
     p.tools ||= {};

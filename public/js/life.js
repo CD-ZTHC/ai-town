@@ -4,6 +4,7 @@ import * as UI from './ui.js';
 import { setAct } from './localmove.js';
 import { actionPose } from './art/catalog.js';
 import { TRAIN_TEXT, trainCondLabel } from './life/train.js';
+import { combatHint, emptyBagHint } from './theme.js';
 export { TRAIN_TEXT, trainCondLabel } from './life/train.js';
 
 let app;
@@ -24,6 +25,8 @@ const st = {
 };
 
 export const enabled = () => Boolean(app?.life);
+/** 主地图上的地点表（地名文案从这里取） */
+const placeLocations = () => app?.regionWorlds?.town?.locations || app?.world?.locations || {};
 export const world = () => st.world;
 export const me = () => st.me;
 /** 换上服务器给的档案，并把本地回体力的节拍对齐到服务器（不然本地会比服务器早涨一点，发出注定失败的请求） */
@@ -211,7 +214,7 @@ function fightHTML(m, S) {
   // 称号：仅当档案里有 titles/title（镇芯协议到位后显示），不臆造
   const titles = Array.isArray(m.titles) ? m.titles : (m.title ? [m.title] : []);
   const titleHTML = titles.length ? `<p class="lp-titles">🎖️ ${titles.map((x) => esc(typeof x === 'string' ? x : (x.name || x.id || ''))).filter(Boolean).join(' · ')}</p>` : '';
-  return `<h3>⚔️ 驱影 <small>夜里出门会碰上影子 · 昏过去就在诊所醒来，不掉东西</small></h3>
+  return `<h3>⚔️ 驱影 <small>${esc(combatHint(spec(), placeLocations(), app.worldId))}</small></h3>
     ${titleHTML}<p class="lp-stats">❤️ 生命 ${f.maxHp} · 驱散 ${f.drives || 0} 只 · 手里拿：${weapons}</p><ul class="lp-skills">${rows}</ul>`;
 }
 
@@ -248,7 +251,7 @@ function renderPanel() {
       const it = item(s.item);
       return `<li>${itemHTML(s.item, s.tier, s.n)}${it.eat ? `<button class="mini" data-eat="${s.item}" data-tier="${s.tier}" title="吃掉：体力 +${it.eat}">吃</button>` : ''}</li>`;
     }).join('');
-    body = `<h3>🎒 行囊 <small>${m.bag.length}/40 格 · 🪙 ${m.coin}</small></h3>${rows ? `<ul class="lp-bag">${rows}</ul>` : '<p class="lp-empty">行囊空空的。去樱花公园采点草药，或者到码头钓鱼吧。</p>'}`;
+    body = `<h3>🎒 行囊 <small>${m.bag.length}/40 格 · 🪙 ${m.coin}</small></h3>${rows ? `<ul class="lp-bag">${rows}</ul>` : `<p class="lp-empty">${esc(emptyBagHint(spec(), placeLocations(), app.worldId))}</p>`}`;
   } else if (st.panel === 'skills') {
     const rows = Object.entries(S.skills).filter(([, sk]) => sk.kind !== 'combat').map(([id, sk]) => {
       const s = m.skills[id] || { rank: 0, exp: 0 };

@@ -13,6 +13,7 @@ import { requireLogin } from './ui/auth.js';
 import * as Version from './version.js';
 import * as Adventure from './adventure.js';
 import { mustLeave, retryAt, camRange } from './regionview.js';
+import { worldTheme, worldIdFromPath } from './theme.js';
 
 export const storage = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -143,6 +144,13 @@ export const app = {
 };
 window.app = app;
 
+/** 按世界切换 <html data-theme>；默认主题（云溪镇）移除该属性 */
+export function applyWorldTheme(worldId, map) {
+  const theme = worldTheme(worldId, { generator: map?.generator || null, biomes: Boolean(map?.biomes) });
+  if (theme) document.documentElement.setAttribute('data-theme', theme);
+  else if (worldId) document.documentElement.removeAttribute('data-theme');
+}
+
 // 当前正在进行的日历事件（节日等），与服务端 kernel/spec.js 的 activeEvents 保持一致
 const hm = (s) => { const m = /(\d{1,2})[:：](\d{2})/.exec(String(s)); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 export function activeEvents(day, minute) {
@@ -199,6 +207,10 @@ function connect() {
     }
     const viewChanged = app.world && app.world.id !== app.view;
     app.world = app.regionWorlds[app.view];
+    // 世界主题：镜川（及其它 layout-v1 奇幻世界）换成星夜钴蓝主题；云溪镇不挂 data-theme，保持原样
+    app.worldId = d.worldId || app.worldId || worldIdFromPath(location.pathname);
+    renderer.worldId = app.worldId;
+    applyWorldTheme(app.worldId, d.world);
     app.weathers = d.weathers;
     app.spec = d.spec;
     // 生活系统（docs/design/mmo-life.md）：有它的世界走 MMO 的界面（隐藏导演工具，见 modes.css 的 body.life-world）
