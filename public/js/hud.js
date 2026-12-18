@@ -108,7 +108,7 @@ function commands() {
     ['🔭', '观察模式', () => app.setMode('observe')],
     ...(god ? [['🎬', '沉浸模式', () => app.setMode('immerse')]] : []),
     ...(app.perms.canTry ? [['🎮', app.life ? '冒险模式' : '游戏模式', () => app.setMode('play')]] : []),
-    ['📜', '故事（这个世界写成的小说）', () => UI.novelModal()],
+    ...(!app.narrativeOff ? [['📜', '故事（这个世界写成的小说）', () => UI.novelModal()]] : []),
     ...(god ? [
       ['🕸️', '关系网络', UI.graphModal],
       ['🎭', '故事面板', () => UI.storyModal()],

@@ -10,7 +10,9 @@ import { loadLife } from './spec.ts';
 import type { LifeSpec } from './spec.ts';
 import * as R from './rules.ts';
 import type { Profile } from './rules.ts';
-import { LifeFight, fightState, lifeMaxHp, weaponOf } from './fight.ts';
+import { LifeError } from './errors.ts';
+import { TradeSystem } from './trade.ts';
+import { LifeFight, fightState, lifeMaxHp, lifeAtk, weaponOf, LIFE_KIT } from './fight.ts';
 
 export interface LifeState {
   players: Record<string, Profile>;
@@ -29,7 +31,6 @@ const SAY_MAX = 30;
 const STRESS_WIN = 30_000, STRESS_MAX = 5;
 
 type Rect = { x: number; y: number; w: number; h: number; entrance?: { x: number; y: number } };
-class LifeError extends Error { status: number; constructor(msg: string, status = 400) { super(msg); this.status = status; } }
 const fail = (msg: string, status = 400): never => { throw new LifeError(msg, status); };
 
 export class LifeSystem {
@@ -49,12 +50,15 @@ export class LifeSystem {
   now: () => number;
   /** 驱影：战斗技能、影子怪、昏倒（life/fight.ts） */
   fight: LifeFight;
+  /** 当面交易（只在内存里，不进存档） */
+  trade: TradeSystem;
 
   constructor(town: Town, opts: { now?: () => number; spec?: LifeSpec | null } = {}) {
     this.town = town;
     this.now = opts.now || (() => town.now());
     this.spec = opts.spec !== undefined ? opts.spec : loadLife(town.worldId);
     this.fight = new LifeFight(this);
+    this.trade = new TradeSystem(this);
   }
   /** 随机数：跟着存档走（读档后从断点继续） */
   get rng(): Rng {
@@ -68,6 +72,19 @@ export class LifeSystem {
   get enabled(): boolean { return Boolean(this.spec); }
   /** 生活世界默认关掉上帝视角的后台推演（life.json 里 "directors": true 可以打开） */
   get directorsOff(): boolean { return Boolean(this.spec) && !this.spec!.directors && !(this.town as { opts?: { directors?: boolean } }).opts?.directors; }
+  /** 叙事五项全部关掉（镜川这类世界）：前端据此收起「📜 故事」 */
+  get narrativeOff(): boolean { const n = this.narrative; return !n.scheduleLlm && !n.diary && !n.reflect && !n.epic && !n.conversations; }
+  /** 叙事开关：缺省全开（云溪）；镜川等可在 life.json narrative 里关掉 */
+  get narrative() {
+    const n = this.spec?.narrative;
+    return {
+      scheduleLlm: n?.scheduleLlm !== false,
+      diary: n?.diary !== false,
+      reflect: n?.reflect !== false,
+      epic: n?.epic !== false,
+      conversations: n?.conversations !== false,
+    };
+  }
   get state(): LifeState {
     const t = this.town as unknown as { state: { lifeState?: LifeState } };
     return (t.state.lifeState ||= freshLife());
@@ -138,13 +155,32 @@ export class LifeSystem {
     const spec = this.spec!;
     const day = this.town.day;
     const job = p.job && p.job.day === day ? p.job : null;
+    const fs = spec.combat ? fightState(p) : null;
+    // 成长可视化：段位名、距下一段、战斗修炼条件进度（供客户端成长面板；字段增量，旧客户端可忽略）
+    const growth = Object.fromEntries(Object.keys(spec.skills).map((id) => {
+      const sk = spec.skills[id]!;
+      const st = p.skills[id] || { rank: 0, exp: 0 };
+      const cap = Math.min(spec.ranks.length - 1, sk.cap ?? 99);
+      const next = R.expToNext(st.rank, st.exp, cap);
+      const trainDef = sk.combat?.train || null;
+      const tr = fs?.train[id];
+      const conditions = trainDef ? Object.fromEntries(Object.entries(trainDef).map(([on, rule]) => {
+        const done = (tr && tr.r === st.rank ? tr.c[on] : 0) || 0;
+        return [on, { done, need: rule!.n, exp: rule!.exp, full: done >= rule!.n }];
+      })) : null;
+      return [id, {
+        name: sk.name, emoji: sk.emoji, kind: sk.kind, rank: st.rank, rankName: spec.ranks[st.rank] || String(st.rank),
+        exp: st.exp, nextExp: next, cap, ...(conditions ? { train: conditions } : {}),
+      }];
+    }));
     return {
       name: p.name, coin: p.coin, stamina: p.stamina, maxStamina: R.maxStamina(spec, p),
       regenMs: Math.max(0, Math.min(R.STAMINA_MS, R.STAMINA_MS - (this.now() - p.staminaAt))), // 离下一点体力还有多久：前端照这个对齐回体力的节拍
       stats: { craft: spec.stats.craft.base + p.bonus.craft, eye: spec.stats.eye.base + p.bonus.eye },
       skills: p.skills, bag: p.bag, favor: p.favor, job, jobsDone: p.jobsDone, totals: p.totals, day,
       tools: p.tools || {}, dye: p.dye || null, guide: p.guide || null,
-      ...(spec.combat ? { fight: { weapon: weaponOf(spec, p).id, maxHp: lifeMaxHp(spec, p), train: fightState(p).train, drives: fightState(p).drives } } : {}),
+      growth,
+      ...(spec.combat ? { fight: { weapon: weaponOf(spec, p).id, maxHp: lifeMaxHp(spec, p), atk: lifeAtk(spec, p), train: fs!.train, drives: fs!.drives, faints: fs!.faints, kit: [...LIFE_KIT] } } : {}),
     };
   }
 

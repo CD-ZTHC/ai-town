@@ -3,6 +3,8 @@
 import * as UI from './ui.js';
 import { setAct } from './localmove.js';
 import { actionPose } from './art/catalog.js';
+import { TRAIN_TEXT, trainCondLabel } from './life/train.js';
+export { TRAIN_TEXT, trainCondLabel } from './life/train.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -62,6 +64,8 @@ export async function load(force = false) {
 }
 export async function refreshMe() { try { const d = await app.api('/api/life'); st.board = d.board || []; if (d.me) { setMe(d.me); renderHud(); renderPanel(); } } catch {} }
 export const board = () => st.board;
+/** 其它接口（如交易）成功响应里带回的 life.view：直接换上并刷新 */
+export function applyMe(m) { if (!m) return; setMe(m); renderHud(); renderPanel(); }
 
 // ---------- 小工具 ----------
 const spec = () => st.world?.spec;
@@ -184,22 +188,31 @@ function rankUp(tr) {
   st.rankT = setTimeout(() => { el.hidden = true; }, 3200);
 }
 const rankUpText = (sk) => Object.entries(sk.rankUp || {}).map(([k, n]) => `${k === 'hp' ? '生命' : spec().stats[k]?.name || k} +${n}`).join(' · ') || '手艺更熟练了';
-/** 修炼条件的说法 */
-const TRAIN_TEXT = { use: '使出来', hit: '打中影子', block: '挡住攻击', counter: '反击成功', break: '砸破防御', drive: '驱散影子', down: '被打倒' };
-/** 技能面板里的「⚔️ 驱影」：生命、手里的家伙、战斗技能和这一段的修炼条件（做满就不再涨，得换种练法） */
+/** 技能面板里的「⚔️ 驱影」：生命、手里的家伙、战斗技能和这一段的修炼条件（做满就不再涨，得换种练法；未满显示「还差几次」） */
 function fightHTML(m, S) {
   if (!S.combat || !m.fight) return '';
   const f = m.fight;
   const weapons = Object.entries(S.combat.weapons).map(([id, w]) => `<button class="mini${f.weapon === id ? ' on' : ''}" data-weapon="${id}" title="攻击 +${w.atk}${w.smash !== 1 ? ` · 重击 ×${w.smash}` : ''}${w.range ? ` · 够得更远` : ''}${w.recover < 0 ? ' · 收招快' : ''}">${{ axe: '🪓', sickle: '🔪', rod: '🎣' }[id] || '🗡️'} ${esc(w.name)}</button>`).join('');
-  const rows = Object.entries(S.skills).filter(([, sk]) => sk.kind === 'combat').map(([id, sk]) => {
+  const kitOrder = ['guard', 'smash', 'counter', 'windmill', 'firefly'];
+  const combatSkills = Object.entries(S.skills).filter(([, sk]) => sk.kind === 'combat');
+  combatSkills.sort((a, b) => (kitOrder.indexOf(a[0]) < 0 ? 99 : kitOrder.indexOf(a[0])) - (kitOrder.indexOf(b[0]) < 0 ? 99 : kitOrder.indexOf(b[0])));
+  const usable = combatSkills.filter(([, sk]) => sk.combat?.mode && sk.combat.mode !== 'passive').map(([id]) => id);
+  const rows = combatSkills.map(([id, sk]) => {
     const s = m.skills[id] || { rank: 0, exp: 0 }, cap = sk.cap ?? 99;
-    const tr = f.train?.[id], done = (k) => (tr && tr.r === s.rank ? tr.c[k] || 0 : 0);
-    const conds = s.rank >= cap ? '<small>这一身本事练到头了</small>' : `<small class="sk-train">${Object.entries(sk.combat?.train || {}).map(([k, t]) => `<span class="${done(k) >= t.n ? 'ok' : ''}">${TRAIN_TEXT[k] || k} ${done(k)}/${t.n}</span>`).join('')}</small>`;
-    const key = { guard: 1, smash: 2, counter: 3, firefly: 4 }[id];
+    // 优先用服务器给的 growth[id].train（done / need / full），没有就按 fight.train 和数据包算
+    const g = m.growth?.[id]?.train;
+    const tr = f.train?.[id], done = (k) => (g?.[k] ? g[k].done || 0 : tr && tr.r === s.rank ? tr.c[k] || 0 : 0);
+    const need = (k, t) => g?.[k]?.need ?? t.n;
+    const conds = s.rank >= cap ? '<small>这一身本事练到头了</small>' : `<small class="sk-train">${Object.entries(sk.combat?.train || {}).map(([k, t]) => `<span class="${done(k) >= need(k, t) ? 'ok' : ''}">${esc(trainCondLabel(k, done(k), need(k, t)))}</span>`).join('')}</small>`;
+    const ki = usable.indexOf(id);
+    const key = ki >= 0 && ki < 9 ? String(ki + 1) : null;
     return `<li><b class="sk-e">${sk.emoji}</b><div><div class="sk-h"><span>${esc(sk.name)}${key ? ` <kbd>${key}</kbd>` : ''}</span><em>${esc(rankName(s.rank))}</em></div><div class="sk-bar"><i style="width:${s.rank >= cap ? 100 : Math.min(100, s.exp)}%"></i></div><small>${esc(sk.desc)}</small>${conds}</div></li>`;
   }).join('');
+  // 称号：仅当档案里有 titles/title（镇芯协议到位后显示），不臆造
+  const titles = Array.isArray(m.titles) ? m.titles : (m.title ? [m.title] : []);
+  const titleHTML = titles.length ? `<p class="lp-titles">🎖️ ${titles.map((x) => esc(typeof x === 'string' ? x : (x.name || x.id || ''))).filter(Boolean).join(' · ')}</p>` : '';
   return `<h3>⚔️ 驱影 <small>夜里出门会碰上影子 · 昏过去就在诊所醒来，不掉东西</small></h3>
-    <p class="lp-stats">❤️ 生命 ${f.maxHp} · 驱散 ${f.drives || 0} 只 · 手里拿：${weapons}</p><ul class="lp-skills">${rows}</ul>`;
+    ${titleHTML}<p class="lp-stats">❤️ 生命 ${f.maxHp} · 驱散 ${f.drives || 0} 只 · 手里拿：${weapons}</p><ul class="lp-skills">${rows}</ul>`;
 }
 
 // ---------- 顶部的状态条 ----------

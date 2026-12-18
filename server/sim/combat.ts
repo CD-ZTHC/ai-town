@@ -11,6 +11,7 @@ import type { Xp } from './growth.ts';
 import { clamp } from './util.ts';
 import {
   BEAT, MAX_BEATS, MAX_FIGHTS, STEP, INTERRUPT, STRIKE, DODGE, DODGE_CELLS, DODGE_BEATS,
+  dodgeCells, dodgeBeats, applyStability, addCharge, takeCharges, STABILITY_MAX, KNOCKDOWN_BEATS,
   abilitySkill, addStatus, absorb, chooseSkill, damageRoll, dist, effectiveStats, hasStatus, inShape, sameUnit, stepToward, wantsFlee, unitVec, unitKey, PROJECTILE_STEP,
   blockStun, counterDamage, dropStance, kindOf, matchup, stanceOf,
 } from './fight-rules.ts';
@@ -286,7 +287,7 @@ export class Combat {
     if (ua.region !== ub.region) return { ok: false, reason: `${ub.name}不在附近` };
     const fs = (this.fights ||= []);
     const fa = this.fightOf(a), fb = this.fightOf(b);
-    const fresh = (ref: UnitRef, side: 0 | 1, target: UnitRef): Fighter => ({ ...ref, name: (sameUnit(ref, a) ? ua : ub).name, side, intent: ref.kind === 'agent' || ref.kind === 'avatar' ? intent : 'subdue', act: null, statuses: [], cds: {}, target });
+    const fresh = (ref: UnitRef, side: 0 | 1, target: UnitRef): Fighter => ({ ...ref, name: (sameUnit(ref, a) ? ua : ub).name, side, intent: ref.kind === 'agent' || ref.kind === 'avatar' ? intent : 'subdue', act: null, statuses: [], cds: {}, target, stability: STABILITY_MAX, charges: {} });
     let F: Fight;
     if (fa && fb && fa !== fb) return { ok: false, reason: '已经打起来了' };
     if (fa && fb) {
@@ -490,11 +491,27 @@ export class Combat {
   startSkill(this: Town, F: Fight, f: Fighter, s: Skill, target: UnitRef | null, ev: BeatEvents, aim0: { x: number; y: number } | null = null) {
     // 出招方向在开始蓄力时定下（之后不变，所以能被躲开）：给了就用，否则朝目标此刻的位置
     const me = this.unit(f), tu = this.unit(target);
-    // 生活世界的渡客：出招花体力（不够就出不了）、换招放下架势、练「用过一次」
+    const maxCh = s.chargesMax || 0;
+    const stacking = maxCh > 1 && kindOf(s) === 'bolt';
+    const had = stacking ? (f.charges?.[s.id] || 0) : 0;
+    // 生活世界的渡客：出招花体力（不够就出不了）、换招放下架势、练「用过一次」；续叠不重复扣体力与「使用」修炼
     if (f.kind === 'avatar' && me?.avatar && this.life?.fight.on) {
-      if (s.stamina && !this.life.fight.spend(me.avatar, s.stamina)) { ev.notes.push({ to: refOf(f.kind, f.id), text: '体力不够', x: me.x, y: me.y }); return; }
+      if (s.stamina && had === 0 && !this.life.fight.spend(me.avatar, s.stamina)) { ev.notes.push({ to: refOf(f.kind, f.id), text: '体力不够', x: me.x, y: me.y }); return; }
       dropStance(f);
-      if (s.life) this.life.fight.train(me.avatar, s.life, 'use');
+      if (s.life && had === 0) this.life.fight.train(me.avatar, s.life, 'use');
+    }
+    // 萤火弹叠 3 发：每次按下 +1；未满时短读条等待续叠（不进长冷却）；满了或非叠弹技能走正常释放
+    if (stacking) {
+      const n = addCharge(f, s.id, maxCh);
+      const aimHold = aim0 || (me && tu ? unitVec(tu.x - me.x, tu.y - me.y) : null) || (me?.avatar ? unitVec(...(DIRV[me.avatar.dir] || [0, 1])) : null);
+      if (me) ev.notes.push({ to: refOf(f.kind, f.id), text: n >= maxCh ? `叠满 ${n}` : `叠弹 ${n}/${maxCh}`, x: me.x, y: me.y });
+      if (n < maxCh) {
+        f.act = { skill: s.id, phase: 'windup', from: F.beat, until: F.beat + Math.max(1, s.windup), target, aim: aimHold };
+        f.cds[s.id] = F.beat + Math.max(1, s.windup); // 窗口内可再按同键续叠
+        ev.casts.push({ by: refOf(f.kind, f.id), skill: s.id, name: s.name, emoji: s.emoji, windup: Math.max(1, s.windup), target, kind: 'bolt',
+          ...(me ? { from: { x: me.x, y: me.y }, aim: aimHold, shape: s.shape, range: s.range, radius: s.radius, ms: Math.max(1, s.windup) * BEAT * 1000 } : {}) });
+        return;
+      }
     }
     const aim = aim0 || (me && tu ? unitVec(tu.x - me.x, tu.y - me.y) : null) || (me?.avatar ? unitVec(...(DIRV[me.avatar.dir] || [0, 1])) : null);
     f.act = { skill: s.id, phase: 'windup', from: F.beat, until: F.beat + s.windup, target, aim };
@@ -602,8 +619,12 @@ export class Combat {
 
   /** 直线招式：放出一个弹道（每拍飞 PROJECTILE_STEP 格，打中第一个敌人或撞墙就消失） */
   launch(this: Town, F: Fight, f: Fighter, u: Unit, s: Skill, dir: { x: number; y: number }, ev: BeatEvents) {
-    const p = { id: `p${++this.seq}`, by: refOf(f.kind, f.id), side: f.side, skill: s.id, x: u.x + dir.x * 0.6, y: u.y + dir.y * 0.6, dx: dir.x, dy: dir.y, left: s.range, width: Math.max(0.5, s.radius || 0.8) };
+    const charges = (s.chargesMax || 0) > 1 ? takeCharges(f, s.id) : 1;
+    // 叠弹放出后进入完整冷却（续叠窗口里只有短 CD）
+    if ((s.chargesMax || 0) > 1) f.cds[s.id] = F.beat + s.cd;
+    const p = { id: `p${++this.seq}`, by: refOf(f.kind, f.id), side: f.side, skill: s.id, x: u.x + dir.x * 0.6, y: u.y + dir.y * 0.6, dx: dir.x, dy: dir.y, left: s.range, width: Math.max(0.5, s.radius || 0.8), ...(charges > 1 ? { charges } : {}) };
     (F.projectiles ||= []).push(p);
+    if (charges > 1 && u) ev.notes.push({ to: refOf(f.kind, f.id), text: `放出 ${charges} 发`, x: u.x, y: u.y });
     ev.fx.push({ by: p.by, skill: s.id, shape: 'projectile', pid: p.id, range: s.range, radius: p.width, from: { x: p.x, y: p.y }, to: { x: p.x + dir.x * s.range, y: p.y + dir.y * s.range }, speed: PROJECTILE_STEP / BEAT });
   }
 
@@ -625,7 +646,12 @@ export class Combat {
         if (cx < 0 || cy < 0 || cx >= w.W || cy >= w.H || !w.walk[cy * w.W + cx]) { p.left = 0; break; }
         hit = this.inArea(F, f, u, (q) => Math.hypot(q.x - p.x, q.y - p.y) <= p.width).slice(0, 1);
       }
-      if (hit.length) { this.applySkill(F, f, u, s, hit, null, ev); done(); }
+      if (hit.length) {
+        const powered = (p.charges || 1) > 1
+          ? { ...s, ability: s.ability ? { ...s.ability, effects: (s.ability.effects || []).map((e) => e.op === 'strike' ? { ...e, power: Number(e.power ?? 1) * (p.charges || 1) } : e) } : s.ability, power: (s.power || 1) * (p.charges || 1) }
+          : s;
+        this.applySkill(F, f, u, powered, hit, null, ev); done();
+      }
       else if (p.left <= 1e-6) done();
     }
   }
@@ -697,8 +723,19 @@ export class Combat {
     const stance = stanceOf(h, F.beat);
     if (stance && this.clash(F, f, u, h, tu, kind, matchup(kind, stance), dmg, crit, ev)) return;
     this.applyHit(F, h, f, dmg, crit, ev);
-    // 重击打中（没被挡）：对方被打得站不稳（打断蓄力、晕几拍）
-    if (kind === 'smash' && dmg > 0 && !h.out) { addStatus(h, { id: 'stun', until: F.beat + 4 }); h.act = null; dropStance(h); ev.notes.push({ to: refOf(h.kind, h.id), text: '被击倒', x: tu.x, y: tu.y }); }
+    // 站不稳量表（第二阶段）：命中扣稳定性，归零则倒地；重击额外短晕（保留第一阶段手感）
+    if (dmg > 0 && !h.out) {
+      const { down } = applyStability(h, kind);
+      if (down) {
+        addStatus(h, { id: 'stun', until: F.beat + KNOCKDOWN_BEATS });
+        h.act = null; dropStance(h);
+        ev.notes.push({ to: refOf(h.kind, h.id), text: '倒地', x: tu.x, y: tu.y });
+        this.lifeTrain(f, skill, 'down');
+      } else if (kind === 'smash') {
+        addStatus(h, { id: 'stun', until: F.beat + 4 }); h.act = null; dropStance(h);
+        ev.notes.push({ to: refOf(h.kind, h.id), text: '被击倒', x: tu.x, y: tu.y });
+      }
+    }
     this.lifeTrain(f, skill, 'hit');
   }
 
@@ -729,7 +766,11 @@ export class Combat {
     if (clash === 'break') {
       at(tu, '破防！', h);
       this.applyHit(F, h, f, Math.round(dmg * 1.2), crit, ev);
-      if (!h.out) { addStatus(h, { id: 'stun', until: F.beat + 6 }); h.act = null; }
+      if (!h.out) {
+        const { down } = applyStability(h, 'smash', 1.2);
+        addStatus(h, { id: 'stun', until: F.beat + (down ? KNOCKDOWN_BEATS : 6) }); h.act = null;
+        if (down) { at(tu, '倒地', h); this.lifeTrain(f, { life: 'smash' } as Skill, 'down'); }
+      }
       this.lifeTrain(f, { life: 'smash' } as Skill, 'break');
       this.lifeTrain(f, { life: 'smash' } as Skill, 'hit');
       return true;
@@ -787,13 +828,17 @@ export class Combat {
       if (foe && L > 0.01) d = [(u.x - foe.x) / L, (u.y - foe.y) / L];
     }
     if (!d) { const v = DIRV[u.avatar?.dir || 'down'] || [0, 1]; d = [-v[0], -v[1]]; }
+    // 闪避加强：距离与无敌帧随战斗基础段位提升；可取消自己的蓄力
+    const rank = (u.avatar && this.life?.fight.on) ? this.life.fight.rank(u.avatar, 'brawl') : 0;
+    const cells = dodgeCells(rank), beats = dodgeBeats(rank);
+    if (f?.act?.phase === 'windup') f.act = null;
     let moved = 0;
-    for (let i = 1; i <= DODGE_CELLS * 2; i++) {
+    for (let i = 1; i <= cells * 2; i++) {
       if (!this.moveUnit(u, u.x + d[0] * 0.5, u.y + d[1] * 0.5)) break;
       moved += 0.5;
     }
     if (u.avatar) u.avatar.path = [];
-    if (F && f) addStatus(f, { id: 'dodge', until: F.beat + DODGE_BEATS });
+    if (F && f) addStatus(f, { id: 'dodge', until: F.beat + beats });
     ev?.fx.push({ by: u.ref, skill: 'dodge', shape: 'single', range: moved, radius: 0, from: { x: u.x - d[0] * moved, y: u.y - d[1] * moved }, to: { x: u.x, y: u.y } });
   }
 
@@ -1048,11 +1093,19 @@ export class Combat {
     if (aim) {
       if (!F) {
         if ((this.fights || []).length >= MAX_FIGHTS * 3) return { ok: false, reason: '到处都在打，乱成一团' };
-        F = { id: `f${++this.seq}`, beat: 0, acc: 0, region: v.region, solo: true, fighters: [{ ...me, name: v.name, side: 0, intent: 'subdue', act: null, statuses: [], cds: {}, target: null }] };
+        F = { id: `f${++this.seq}`, beat: 0, acc: 0, region: v.region, solo: true, fighters: [{ ...me, name: v.name, side: 0, intent: 'subdue', act: null, statuses: [], cds: {}, target: null, stability: STABILITY_MAX, charges: {} }] };
         (this.fights ||= []).push(F);
       }
       const f = F.fighters.find((x) => !x.out && sameUnit(x, me))!;
       f.residents = residents;
+      // 叠弹续按：同一招蓄力中再按，立刻叠一层（不走队列，否则等读条结束才叠）
+      if (sk && (sk.chargesMax || 0) > 1 && f.act?.phase === 'windup' && f.act.skill === sid) {
+        const ev = { id: F.id, region: F.region, casts: [], fx: [], hits: [], notes: [] };
+        this.startSkill(F, f, sk, null, ev, aim);
+        if (ev.casts.length || ev.notes.length) this.emit('combat', ev);
+        return { ok: true, fight: F.id };
+      }
+      if (sid === 'dodge' && f.act?.phase === 'windup') f.act = null; // 闪避加强：可取消自己的蓄力
       f.queued = { skill: sid, target: null, dir, aim };
       return { ok: true, fight: F.id };
     }
@@ -1068,6 +1121,13 @@ export class Combat {
       this.avatarStruck(v, foe);
     }
     const f = F.fighters.find((x) => !x.out && sameUnit(x, me))!;
+    if (sk && (sk.chargesMax || 0) > 1 && f.act?.phase === 'windup' && f.act.skill === sid) {
+      const ev = { id: F.id, region: F.region, casts: [], fx: [], hits: [], notes: [] };
+      this.startSkill(F, f, sk, want && F.fighters.some((x) => !x.out && x.side !== f.side && sameUnit(x, want)) ? want : f.target, ev, null);
+      if (ev.casts.length || ev.notes.length) this.emit('combat', ev);
+      return { ok: true, fight: F.id };
+    }
+    if (sid === 'dodge' && f.act?.phase === 'windup') f.act = null; // 闪避加强：可取消自己的蓄力
     f.queued = { skill: sid, target: want && F.fighters.some((x) => !x.out && x.side !== f.side && sameUnit(x, want)) ? want : f.target, dir };
     return { ok: true, fight: F.id };
   }
@@ -1113,13 +1173,13 @@ export class Combat {
         const u = this.unit(f);
         const s = f.act && this.skillsOf(f).find((x) => x.id === f.act!.skill);
         return {
-          kind: f.kind, id: f.id, side: f.side, hp: Math.round(u?.hp ?? 0), maxHp: u?.maxHp ?? 100, ...(f.tactic ? { tactic: f.tactic } : {}),
+          kind: f.kind, id: f.id, side: f.side, hp: Math.round(u?.hp ?? 0), maxHp: u?.maxHp ?? 100, stb: f.stability ?? STABILITY_MAX, ...(f.tactic ? { tactic: f.tactic } : {}),
           // 正在打谁（前端画目标线，冒险 §4.3）
           ...(f.act?.phase === 'windup' && f.act.target ? { tg: `${f.act.target.kind}:${f.act.target.id}` } : f.target ? { tg: `${f.target.kind}:${f.target.id}` } : {}),
-          ...(f.act && s ? { act: { skill: s.id, name: s.name, emoji: s.emoji, phase: f.act.phase, p: f.act.phase === 'windup' && f.act.until > f.act.from ? +((F.beat - f.act.from) / (f.act.until - f.act.from)).toFixed(2) : 1, big: s.windup >= 3 } } : {}),
+          ...(f.act && s ? { act: { skill: s.id, name: s.name, emoji: s.emoji, phase: f.act.phase, p: f.act.phase === 'windup' && f.act.until > f.act.from ? +((F.beat - f.act.from) / (f.act.until - f.act.from)).toFixed(2) : 1, big: s.windup >= 3, ...(s.chargesMax ? { charges: f.charges?.[s.id] || 0, chargesMax: s.chargesMax } : {}) } } : {}),
           ...(f.statuses.length ? { st: [...new Set(f.statuses.filter((x) => x.until > F.beat).map((x) => x.id))] } : {}),
           ...(f.kind === 'threat' ? this.bossView(f.id) : {}),
-          ...(f.kind === 'avatar' ? { cds: Object.fromEntries(Object.entries(f.cds).filter(([, b]) => b > F.beat).map(([k, b]) => [k, +((b - F.beat) * BEAT).toFixed(1)])) } : {}),
+          ...(f.kind === 'avatar' ? { cds: Object.fromEntries(Object.entries(f.cds).filter(([, b]) => b > F.beat).map(([k, b]) => [k, +((b - F.beat) * BEAT).toFixed(1)])), ...(f.charges && Object.keys(f.charges).length ? { charges: { ...f.charges } } : {}) } : {}),
         };
       }),
     }));

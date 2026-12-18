@@ -138,6 +138,7 @@ ${this.abilityList(a)}
 
   async maybeReflect(this: Town, a: LiveAgent) {
     if (a.tier === 'support') return;
+    if (this.life?.enabled && !this.life.narrative.reflect) return;
     if (a.importanceAcc < this.params.reflectThreshold || a.reflecting || this.t - a.lastReflectT < (this.params.reflectGap ?? 90)) return;
     a.reflecting = true;
     a.lastReflectT = this.t;

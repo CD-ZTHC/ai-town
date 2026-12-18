@@ -19,9 +19,13 @@ export class CombatLayer {
     for (const c of ev.casts || []) if (c.from && c.aim && c.ms) this.telegraph({ ...c, mine: this.myRef && c.by.kind === this.myRef.kind && c.by.id === this.myRef.id });
     // 出招姿势（冒险 §4.2）：蓄力时把武器举起来，出手时挥 / 刺 / 转 / 施法
     for (const c of ev.casts || []) if (c.windup >= 2) { this.notePose?.(key(c.by), 'charge'); (this.chargeKind ||= {})[key(c.by)] = c.kind || null; }
-    for (const f of ev.fx || []) if (!f.end) this.notePose?.(key(f.by), f.skill === 'dodge' ? 'dodge' : f.skill === 'smash' ? 'smash' : this.poseOf?.(f) || 'slash');
+    for (const f of ev.fx || []) if (!f.end) this.notePose?.(key(f.by), f.skill === 'dodge' ? 'dodge' : f.skill === 'smash' ? 'smash' : f.skill === 'windmill' || f.kind === 'spin' ? 'spin' : this.poseOf?.(f) || 'slash');
     // 驱影：挡住 / 反击回刺的那一下
-    for (const n of ev.notes || []) if (n.text === '反击！') this.notePose?.(key(n.to), 'riposte'); else if (n.text === '挡住了') this.notePose?.(key(n.to), 'blocked');
+    for (const n of ev.notes || []) {
+      if (n.text === '反击！') this.notePose?.(key(n.to), 'riposte');
+      else if (n.text === '挡住了') this.notePose?.(key(n.to), 'blocked');
+      else if (n.text === '被击倒' || n.text === '倒地') this.notePose?.(key(n.to), 'down');
+    }
     for (const f of ev.fx || []) {
       // 弹道：开始飞 / 消失
       if (f.shape === 'projectile') {
@@ -68,9 +72,14 @@ export class CombatLayer {
       // 打击停顿：暴击、重击、自己挨打时画面停住一瞬
       if (h.crit || h.dmg >= 15 || mine) this.hitstop(h.crit ? 90 : 60);
     }
-    for (const n of ev.notes || []) this.floats.push({ x: n.x, y: n.y - 0.3, text: n.text, color: '#e9d8ff', size: 12, born: t });
+    for (const n of ev.notes || []) {
+      const knock = n.text === '被击倒' || n.text === '倒地' || n.text === '站不稳';
+      const stack = /^(叠弹|叠满|放出)/.test(n.text || '');
+      this.floats.push({ x: n.x, y: n.y - 0.3, text: n.text, color: knock ? '#ff9ecf' : stack ? '#fff3a0' : '#e9d8ff', size: knock ? 14 : 12, born: t });
+      if (knock) this.shake = Math.max(this.shake || 0, 4);
+    }
     // 大招横幅；生活世界（驱影）里影子的普通扑咬不刷横幅（看预警圈的颜色就够），只留朝自己来的重击
-    for (const c of ev.casts || []) if (c.windup >= 3 && (!this.S?.life || (c.kind === 'smash' && c.by?.kind === 'creature' && this.myRef && c.target?.id === this.myRef.id))) this.banner = { text: `${c.emoji} ${c.name}`, born: t };
+    for (const c of ev.casts || []) if (c.windup >= 3 && (!this.S?.life || ((c.kind === 'smash' || c.kind === 'spin') && c.by?.kind === 'creature' && this.myRef && c.target?.id === this.myRef.id))) this.banner = { text: `${c.emoji} ${c.name}`, born: t };
     // Boss 进入新阶段：红色横幅 + 震屏
     if (ev.phase) { this.banner = { text: `${ev.phase.emoji} ${ev.phase.text}`, born: t, color: '#ff6b6b' }; this.shake = Math.max(this.shake || 0, 9); this.hitstop(120); this.sfx?.('roar'); }
     if (this.cfx.length > 60) this.cfx.splice(0, this.cfx.length - 60);
@@ -96,8 +105,8 @@ export class CombatLayer {
     for (const t of this.tele) {
       const k = Math.min(1, (now - t.born) / t.ms);
       const col = t.mine ? '255,209,102' : t.by.kind === 'avatar' ? '150,200,255' : KIND_COLOR[t.kind] || '255,70,70';
-      // 重击预警最后 40% 闪烁：该出手应对了
-      if (t.kind === 'smash' && k > 0.6 && Math.floor(now / 90) % 2) continue;
+      // 重击 / 旋风预警最后 40% 闪烁：该出手应对了
+      if ((t.kind === 'smash' || t.kind === 'spin') && k > 0.6 && Math.floor(now / 90) % 2) continue;
       const [fx, fy] = P(t.from.x, t.from.y);
       const ang = Math.atan2(t.aim.y, t.aim.x);
       const shape = () => {
@@ -322,6 +331,13 @@ export class CombatLayer {
         ctx.fillStyle = 'rgba(10,10,20,.7)'; roundRect(ctx, x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3, 3); ctx.fill();
         ctx.fillStyle = flash ? '#fff' : friend ? (ratio > 0.3 ? '#5bd17a' : '#f0b44a') : '#ff5a5a';
         roundRect(ctx, x - w / 2, y - h / 2, w * ratio, h, 2); ctx.fill();
+        // 站不稳量表 stb（0~100，开打 100，归零倒地 8 拍后回满）：没满才画，越低越红
+        if (f.stb != null && f.stb < 100) {
+          const br = Math.max(0, Math.min(1, Number(f.stb) / 100));
+          ctx.fillStyle = 'rgba(10,10,20,.65)'; roundRect(ctx, x - w / 2 - 1, y - h / 2 - 7, w + 2, 3.5, 2); ctx.fill();
+          ctx.fillStyle = br < 0.3 ? '#ff6b9d' : '#c9a0ff';
+          roundRect(ctx, x - w / 2, y - h / 2 - 6.5, w * br, 2.5, 1.5); ctx.fill();
+        }
         // 读条（蓄力中）：大招用金色，并在头顶写招式名
         if (f.act?.phase === 'windup') {
           ctx.fillStyle = 'rgba(10,10,20,.7)'; roundRect(ctx, x - w / 2 - 1, y + 5, w + 2, 4, 2); ctx.fill();
@@ -330,7 +346,7 @@ export class CombatLayer {
             ctx.font = `600 ${f.act.big ? 13 : 11}px ${FONT}`;
             ctx.fillStyle = f.act.big ? '#ffd166' : '#fff';
             ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3;
-            const label = `${f.act.emoji} ${f.act.name}`;
+            const label = `${f.act.emoji} ${f.act.name}${f.act.chargesMax > 1 ? ` ${'●'.repeat(f.act.charges || 0)}${'○'.repeat(Math.max(0, f.act.chargesMax - (f.act.charges || 0)))}` : ''}`;
             ctx.strokeText(label, x, y - 11); ctx.fillText(label, x, y - 11);
           }
         }

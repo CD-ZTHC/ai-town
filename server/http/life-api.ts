@@ -34,5 +34,18 @@ export function lifeRoutes(api: Hono<AppEnv>, { requireUser }: { requireUser: (c
   api.post('/life/dye', wrap((t, uid, b) => t.life.dye(uid, String(b.npc || ''), String(b.id || ''))));
   api.post('/life/weapon', wrap((t, uid, b) => t.life.weapon(uid, String(b.id || ''))));
   api.post('/life/guide', wrap((t, uid, b) => t.life.guide(uid, String(b.op || ''))));
+  // 玩家当面交易（协议 /workspace/mmo-trade-protocol-draft.md）：会话只在内存里
+  api.get('/life/trade', (c: Ctx) => {
+    requireUser(c);
+    const t = town(c);
+    if (!t.life?.enabled) throw new HttpError(404, '这个世界还没有生活系统');
+    return c.json({ ok: true, trade: t.life.trade.view(c.get('vid')!) });
+  });
+  api.post('/life/trade/invite', wrap((t, uid, b) => t.life.trade.invite(uid, String(b.to || ''))));
+  api.post('/life/trade/accept', wrap((t, uid, b) => t.life.trade.accept(uid, String(b.tradeId || ''))));
+  api.post('/life/trade/decline', wrap((t, uid, b) => t.life.trade.decline(uid, String(b.tradeId || ''))));
+  api.post('/life/trade/offer', wrap((t, uid, b) => t.life.trade.offer(uid, String(b.tradeId || ''), b.coin, b.items)));
+  api.post('/life/trade/ready', wrap((t, uid, b) => t.life.trade.ready(uid, String(b.tradeId || ''), b.ready)));
+  api.post('/life/trade/cancel', wrap((t, uid, b) => t.life.trade.cancel(uid, String(b.tradeId || ''))));
   api.post('/life/say', wrap((t, uid, b) => t.life.say(uid, String(b.text || ''))));
 }

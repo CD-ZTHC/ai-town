@@ -10,6 +10,8 @@ const enc = new TextEncoder();
 /** 一位 SSE 观众（http/app.ts 的 openStream）：push 收编码好的字节（有背压），旧式的 write 收文本 */
 export interface SseClient {
   ip: string;
+  /** 登录账号 id（交易等只发给某个人的推送用） */
+  vid?: string | null;
   push?(event: string, bytes: Uint8Array): void;
   write?(text: string): void;
   close?(): void;
@@ -69,6 +71,24 @@ export class WorldHost {
     }
   }
 
+  /** 只发给某个账号的所有页面（独立的 trade 事件用） */
+  sendTo(vid: string, event: string, data: unknown): void {
+    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    let bytes: Uint8Array | null = null;
+    for (const c of this.clients) {
+      if (c.vid !== vid) continue;
+      if (c.push) c.push(event, bytes ||= enc.encode(msg));
+      else c.write!(msg);
+    }
+  }
+
+  /** 这个账号现在有没有连着的页面（SSE 或实时通道） */
+  online(vid: string): boolean {
+    for (const c of this.clients) if (c.vid === vid && !(c as { closed?: boolean }).closed) return true;
+    for (const s of this.rt) if (s.vid === vid) return true;
+    return false;
+  }
+
   wire(t: Town): void {
     const b = (event: string) => (x: unknown) => this.broadcast(event, x);
     // 快照按 TICK_HZ 推送（默认每秒 4 次）；没有观众时连快照都不算
@@ -88,6 +108,9 @@ export class WorldHost {
     t.on('regions', b('regions'));
     t.on('links', b('links'));
     t.on('reinit', () => this.broadcast('init', t.initPayload()));
+    // 当面交易：独立的 trade 事件，只发给交易双方（每人一份按接收方生成的快照）
+    t.on('trade', (m: { uid: string; trade: unknown; reason: string }) => this.sendTo(m.uid, 'trade', { trade: m.trade, reason: m.reason }));
+    t.isViewerOnline = (uid) => this.online(uid);
     // 面板类的推送只通知「有变化」，页面再按需拉取；800ms 内合并成一次
     for (const ev of ['story', 'decisions', 'proposals'] as const) {
       let timer: ReturnType<typeof setTimeout> | null = null;
