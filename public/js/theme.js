@@ -1,14 +1,12 @@
 // 世界级界面主题与地名文案（纯函数，不碰 DOM，Node 里可直接测试）。
 // 云溪镇（yunxi）沿用默认的朱砂红「墨 + 纸」样式，不挂任何 data-theme；
-// 镜川（jingchuan）以及其它用 layout-v1 生成的奇幻世界换成「星夜钴蓝 × 暖金琥珀 × 奇幻羊皮纸」（tokens.css 的 :root[data-theme="jingchuan"]）。
+// 只有镜川（jingchuan）换成「星夜钴蓝 × 暖金琥珀 × 奇幻羊皮纸」（tokens.css 的 :root[data-theme="jingchuan"]）；
+// little-red、night-watch 等其它 layout-v1 世界保持默认样式。
 
-/** 当前世界用哪套主题：返回 'jingchuan' 或 null（默认 = 云溪镇样式） */
-/** @param {string | null | undefined} worldId @param {{ generator?: string | null, biomes?: boolean }} [opts] */
-export function worldTheme(worldId, { generator = null, biomes = false } = {}) {
-  if (!worldId || worldId === 'yunxi') return null;
-  if (worldId === 'jingchuan') return 'jingchuan';
-  if (generator === 'layout-v1' || biomes) return 'jingchuan';
-  return null;
+/** 当前世界用哪套主题：只有镜川返回 'jingchuan'，其它世界（含其它 layout-v1 世界）返回 null（默认 = 云溪镇样式） */
+/** @param {string | null | undefined} worldId @param {{ generator?: string | null, biomes?: boolean }} [_opts] 保留参数，便于调用方统一传入 */
+export function worldTheme(worldId, _opts = {}) {
+  return worldId === 'jingchuan' ? 'jingchuan' : null;
 }
 
 /** 地址里的世界 id：/w/:world/ 或 /api/w/:world/（支持部署在子路径下）；默认世界的 / 返回 null */

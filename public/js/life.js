@@ -251,7 +251,7 @@ function renderPanel() {
       const it = item(s.item);
       return `<li>${itemHTML(s.item, s.tier, s.n)}${it.eat ? `<button class="mini" data-eat="${s.item}" data-tier="${s.tier}" title="吃掉：体力 +${it.eat}">吃</button>` : ''}</li>`;
     }).join('');
-    body = `<h3>🎒 行囊 <small>${m.bag.length}/40 格 · 🪙 ${m.coin}</small></h3>${rows ? `<ul class="lp-bag">${rows}</ul>` : '<p class="lp-empty">${esc(emptyBagHint(spec(), placeLocations(), app.worldId))}</p>'}`;
+    body = `<h3>🎒 行囊 <small>${m.bag.length}/40 格 · 🪙 ${m.coin}</small></h3>${rows ? `<ul class="lp-bag">${rows}</ul>` : `<p class="lp-empty">${esc(emptyBagHint(spec(), placeLocations(), app.worldId))}</p>`}`;
   } else if (st.panel === 'skills') {
     const rows = Object.entries(S.skills).filter(([, sk]) => sk.kind !== 'combat').map(([id, sk]) => {
       const s = m.skills[id] || { rank: 0, exp: 0 };
