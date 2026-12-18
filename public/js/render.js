@@ -2,6 +2,7 @@
 // 静态层、物体与角色、氛围、叠加层分别在 render/ 下，以 mixin 的形式挂到 Renderer 上（见文件末尾）。
 import { buildSprites, makePortrait, makeBust } from './sprites.js';
 import { TS, STATIC_OBJECTS, skyAt } from './render/util.js';
+import { sceneryKind } from './theme.js';
 import { Terrain } from './render/terrain.js';
 import { Objects } from './render/objects.js';
 import { Atmosphere } from './render/atmosphere.js';
@@ -29,7 +30,7 @@ export class Renderer {
     this.sprites = {};
     this.portraits = {};
     this.busts = {};
-    this.particles = { rain: [], snow: [], splash: [], smoke: [], petals: [], spray: [], flies: [], lanterns: [], butterflies: [], birds: [] };
+    this.particles = { rain: [], snow: [], splash: [], smoke: [], petals: [], spray: [], flies: [], lanterns: [], butterflies: [], birds: [], leaves: [], motes: [], stars: [] };
     this.flash = 0;
     this.nextLightning = 5;
     this.time = 0;
@@ -65,10 +66,13 @@ export class Renderer {
     this.dynamic = world.objects.filter((o) => !STATIC_OBJECTS.has(o.type));
     const P = this.particles;
     this.moon = world.id === 'moonrealm';
+    // 氛围分类：云溪地图保留按云溪坐标摆放的樱花、蝴蝶、萤火；镜川 / layout-v1 地图换成奇幻氛围粒子（见 render/atmosphere.js）
+    this.scenery = sceneryKind(world, this.worldId);
     this.balloonLight = null;
-    this.particles.lanterns = [];
-    P.flies = Array.from({ length: this.moon ? 60 : 46 }, () => this.newFly());
-    P.butterflies = this.moon ? [] : Array.from({ length: 10 }, () => ({ x: 2 + Math.random() * 28, y: 33 + Math.random() * 9, vx: 0, vy: 0, c: ['#fff4a3', '#ffc6e0', '#bfe3ff', '#ffffff'][Math.floor(Math.random() * 4)], ph: Math.random() * 6 }));
+    P.lanterns = []; P.petals = []; P.leaves = []; P.motes = []; P.stars = [];
+    const fantasy = this.scenery === 'fantasy';
+    P.flies = fantasy ? [] : Array.from({ length: this.moon ? 60 : 46 }, () => this.newFly());
+    P.butterflies = this.moon || fantasy ? [] : Array.from({ length: 10 }, () => ({ x: 2 + Math.random() * 28, y: 33 + Math.random() * 9, vx: 0, vy: 0, c: ['#fff4a3', '#ffc6e0', '#bfe3ff', '#ffffff'][Math.floor(Math.random() * 4)], ph: Math.random() * 6 }));
   }
 
   newFly() {

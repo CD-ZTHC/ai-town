@@ -1,3 +1,4 @@
+import { dockRect } from '../theme.js';
 // 氛围：粒子（萤火、落叶、河灯……）、云影、昼夜光照与灯光、天气
 // 以 Renderer 的方法形式挂载（见 render.js 末尾），方法里的 this 就是 Renderer。
 import { TS, h2, vignetteStrength } from './util.js';
@@ -20,8 +21,9 @@ export class Atmosphere {
     }
     for (const p of P.smoke) { p.x += p.vx * dt; p.y += p.vy * dt; p.r += 4 * dt; p.life += dt; }
     P.smoke = P.smoke.filter((p) => p.life < 3.5);
-    // 樱花花瓣
-    if (P.petals.length < 70 && Math.random() < dt * 12) {
+    // 樱花花瓣（云溪镇樱花公园一带的坐标；镜川 / layout-v1 地图不飘）
+    const yunxi = (this.scenery || 'yunxi') === 'yunxi';
+    if (yunxi && P.petals.length < 70 && Math.random() < dt * 12) {
       P.petals.push({ x: (2 + Math.random() * 30) * TS, y: (31 + Math.random() * 10) * TS, vx: 10 + Math.random() * 12, vy: 8 + Math.random() * 8, rot: Math.random() * 6, life: 0, max: 4 + Math.random() * 4 });
     }
     const wind = S.weather === 'storm' ? 3 : 1;
@@ -43,8 +45,9 @@ export class Atmosphere {
     }
     for (const b of P.birds) { b.x += b.vx * dt; b.ph += dt * 10; }
     P.birds = P.birds.filter((b) => b.x > -100 && b.x < this.vw + 100);
-    // 萤火节：湖面河灯与天灯
-    if (S.festival && sky.night) {
+    if (!yunxi && this.scenery === 'fantasy') this.updateFantasyParticles(dt, S, sky);
+    // 萤火节：湖面河灯与天灯（云溪镇镜湖一带的坐标）
+    if (yunxi && S.festival && sky.night) {
       if (P.lanterns.length < 80 && Math.random() < dt * 5) {
         const onWater = Math.random() < 0.55;
         P.lanterns.push(onWater
@@ -54,6 +57,68 @@ export class Atmosphere {
     }
     for (const l of P.lanterns) { l.x += l.vx * dt; l.y += l.vy * dt; l.life += dt; }
     P.lanterns = P.lanterns.filter((l) => l.life < l.max);
+  }
+
+  /** 奇幻地图的氛围：跟着视口走。白天金秋落叶（金秋 / 森林 / 旧城一带更多）与暖阳尘粒；夜里星尘微光 */
+  updateFantasyParticles(dt, S, sky) {
+    const P = this.particles;
+    P.leaves ||= []; P.motes ||= []; P.stars ||= [];
+    const v = this.view || { x0: 0, y0: 0, x1: this.vw || 1200, y1: this.vh || 800 };
+    const vw = Math.max(1, v.x1 - v.x0), vh = Math.max(1, v.y1 - v.y0);
+    const inside = (p, m = 80) => p.x > v.x0 - m && p.x < v.x1 + m && p.y > v.y0 - m && p.y < v.y1 + m;
+    const calm = S.weather !== 'rain' && S.weather !== 'storm' && S.weather !== 'snow';
+    const day = !sky.night && calm;
+    const leafTarget = day ? 46 : 0;
+    for (let guard = 0; P.leaves.length < leafTarget && guard < 80; guard++) {
+      const x = v.x0 + Math.random() * vw, y = v.y0 + Math.random() * vh;
+      const bio = this.biomeIdAt(x, y);
+      // 金秋、森林、旧城多一些；其它地貌稀疏一些
+      if (!['autumn', 'forest', 'old_town'].includes(bio) && Math.random() < 0.6) continue;
+      P.leaves.push({ x, y: Math.random() < 0.5 ? y : v.y0 - 20, vx: 14 + Math.random() * 18, vy: 16 + Math.random() * 14, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 4, ph: Math.random() * 6, life: 0, max: 6 + Math.random() * 5, c: ['#e2a93b', '#d4842c', '#c9652a', '#e8c65a', '#b8762f'][Math.floor(Math.random() * 5)] });
+    }
+    const wind = S.weather === 'storm' ? 3 : 1;
+    for (const p of P.leaves) { p.ph += dt * 2; p.x += (p.vx + Math.sin(p.ph) * 12) * dt * wind; p.y += p.vy * dt; p.rot += p.spin * dt; p.life += dt; }
+    P.leaves = P.leaves.filter((p) => p.life < p.max && inside(p));
+    if (P.leaves.length > leafTarget) P.leaves.length = leafTarget;
+
+    const moteTarget = day && S.weather === 'sunny' ? 40 : 0;
+    while (P.motes.length < moteTarget) P.motes.push({ x: v.x0 + Math.random() * vw, y: v.y0 + Math.random() * vh, ph: Math.random() * 6, life: 0, max: 5 + Math.random() * 5 });
+    for (const p of P.motes) { p.ph += dt; p.x += (6 + Math.sin(p.ph) * 4) * dt; p.y -= (3 + Math.cos(p.ph * 0.7) * 3) * dt; p.life += dt; }
+    P.motes = P.motes.filter((p) => p.life < p.max && inside(p));
+    if (P.motes.length > moteTarget) P.motes.length = moteTarget;
+
+    const starTarget = sky.night && calm ? 56 : 0;
+    while (P.stars.length < starTarget) P.stars.push({ x: v.x0 + Math.random() * vw, y: v.y0 + Math.random() * vh, ph: Math.random() * 6, sp: 0.6 + Math.random() * 1.2, life: 0, max: 4 + Math.random() * 5, c: ['255,236,180', '190,210,255', '240,244,255', '230,184,92'][Math.floor(Math.random() * 4)] });
+    for (const p of P.stars) { p.ph += dt * p.sp; p.x += Math.sin(p.ph) * 4 * dt; p.y -= 3 * dt; p.life += dt; }
+    P.stars = P.stars.filter((p) => p.life < p.max && inside(p));
+    if (P.stars.length > starTarget) P.stars.length = starTarget;
+  }
+
+  /** 世界坐标处的地貌 id（layout-v1 地图才有） */
+  biomeIdAt(wx, wy) {
+    const w = this.world;
+    if (!w?.biomes || !w.biome) return null;
+    const x = Math.floor(wx / TS), y = Math.floor(wy / TS);
+    if (x < 0 || y < 0 || x >= w.W || y >= w.H) return null;
+    return w.biomes[w.biome[y * w.W + x]]?.id || null;
+  }
+
+  drawFantasyParticles(ctx) {
+    const P = this.particles;
+    for (const p of P.leaves || []) {
+      const a = Math.min(1, p.life / 0.6, (p.max - p.life) / 1.2);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(p.ph)));
+      ctx.fillStyle = p.c; ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(0, -3.2, 4.5, 0); ctx.quadraticCurveTo(0, 3.2, -4, 0); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,50,20,.45)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(5.5, 0); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (const p of P.motes || []) {
+      const a = 0.55 * Math.min(1, p.life / 0.8, (p.max - p.life) / 1) * (0.6 + 0.4 * Math.sin(p.ph * 3));
+      ctx.fillStyle = 'rgba(255,226,150,' + Math.max(0, a) + ')';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.4, 0, 7); ctx.fill();
+    }
   }
 
   drawWorldParticles(ctx, S, sky) {
@@ -77,6 +142,7 @@ export class Atmosphere {
         ctx.fillStyle = '#333'; ctx.fillRect(x, y - 2, 1, 4);
       }
     }
+    if (this.scenery === 'fantasy') this.drawFantasyParticles(ctx);
     for (const l of P.lanterns) {
       if (!l.water) continue;
       const x = l.x, y = l.y + Math.sin(this.time * 2 + l.x) * 1.5;
@@ -170,6 +236,15 @@ export class Atmosphere {
       g.addColorStop(0, `rgba(220,255,140,${a})`); g.addColorStop(1, 'rgba(220,255,140,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    // 星尘微光（奇幻地图的夜里）
+    if (this.scenery === 'fantasy') for (const p of P.stars || []) {
+      const a = Math.min(1, p.life / 0.8, (p.max - p.life) / 1) * (0.45 + 0.55 * (Math.sin(p.ph * 2.4) + 1) / 2) * Math.min(1, sky.dark * 1.6);
+      if (a < 0.04) continue;
+      const x = (p.x * z + ox) * dpr, y = (p.y * z + oy) * dpr, r = 5.5 * z * dpr;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(' + p.c + ',' + 0.85 * a + ')'); g.addColorStop(1, 'rgba(' + p.c + ',0)');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     for (const l of P.lanterns) {
       if (view && (l.x < view.x0 - 40 || l.x > view.x1 + 40 || l.y < view.y0 - 40 || l.y > view.y1 + 40)) continue;
       const fade = Math.min(1, l.life / 2, (l.max - l.life) / 3);
@@ -211,14 +286,15 @@ export class Atmosphere {
         out.push({ x: w.x + w.w / 2, y: w.y + w.h + 6, r: w.door ? 50 : 42, i: 0.85, c: '255,180,90' });
       }
     }
-    if (!this.moon) out.push({ x: 22.5 * TS, y: 23.5 * TS, r: 90, i: 0.5, c: '120,200,255' });
+    // 喷泉的夜光：云溪镇广场喷泉的坐标
+    if (!this.moon && (this.scenery || 'yunxi') === 'yunxi') out.push({ x: 22.5 * TS, y: 23.5 * TS, r: 90, i: 0.5, c: '120,200,255' });
     // 地标夜灯：开着门的公共建筑门口挂一盏灯（不论有没有人），码头尽头两盏渔灯——夜里一眼认得出哪是店、哪是湖
     if (on) {
       for (const b of this.world.buildings) {
         if (b.kind === 'house' || b.state === 'closed' || b.state === 'ruin' || !b.door) continue;
         out.push({ x: b.door.x * TS + 16, y: (b.y + b.h) * TS - 20, r: 70, i: 0.75, c: '255,176,96' });
       }
-      const pier = this.world.locations.pier?.rect;
+      const pier = dockRect(this.world.locations);
       if (pier) for (const fx of [0.15, 0.85]) out.push({ x: (pier.x + pier.w * fx) * TS, y: (pier.y + pier.h) * TS - 8, r: 64, i: 0.8, c: '255,196,120' });
     }
     for (const a of S.agents) {

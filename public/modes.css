@@ -238,3 +238,7 @@ body[data-mode='play']:has(#dialog:not([hidden])) .play-fight { display: none; }
 
 /* 无锁定战斗的战斗姿态（docs/design/realtime.md §5.1） */
 canvas.aiming { cursor: crosshair; }
+
+/* ---------- 镜川主题的点缀（只在 <html data-theme="jingchuan"> 下生效） ---------- */
+[data-theme="jingchuan"] #dock { border-color: rgba(214, 176, 104, 0.34); box-shadow: var(--shadow), inset 0 1px 0 rgba(230, 184, 92, 0.18); }
+[data-theme="jingchuan"] #dock button.on { background: rgba(230, 184, 92, 0.22); box-shadow: inset 0 0 0 1px rgba(230, 184, 92, 0.6); }

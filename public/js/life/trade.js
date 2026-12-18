@@ -5,6 +5,7 @@
 // 没有生活系统的世界或旧服务器（404 / 405 / 501）面板只提示「还在准备」，不影响其它玩法。
 import * as UI from '../ui.js';
 import * as Life from '../life.js';
+import { tradeFailure } from '../theme.js';
 
 export const TRADE_RANGE = 3; // 与服务端 TRADE_RANGE 一致（同区域欧氏距离）
 const API = '/api/life/trade';
@@ -59,7 +60,21 @@ async function toggle(open = !st.open) {
 }
 async function call(path, body) {
   try { return await app.api(`${API}${path}`, body); }
-  catch (e) { if (tradeMissing(e.status)) { st.avail = false; render(); return null; } throw e; }
+  catch (e) {
+    // 只有 GET 探测遇到 404 才说明接口还没上线；对已结束的交易做操作返回 404（trade_not_found）不算
+    const how = tradeFailure(body === undefined ? 'GET' : 'POST', e.status);
+    if (how === 'missing') { st.avail = false; render(); return null; }
+    if (how === 'gone') {
+      st.err = e.message || '这笔交易已经结束了';
+      st.trade = null;
+      // 重新对齐服务器上的当前会话（如果接口其实整个不存在，这一步会把 avail 置为 false）
+      try { const r = await app.api(API); st.avail = true; if (r.trade && !['done', 'cancelled'].includes(r.trade.state)) st.trade = r.trade; }
+      catch (e2) { if (tradeMissing(e2.status)) st.avail = false; }
+      render();
+      return null;
+    }
+    throw e;
+  }
 }
 async function refresh() {
   try { const r = await call('', undefined); if (r) { st.avail = true; setTrade(r.trade || null); } }
@@ -91,6 +106,8 @@ export function onEvent(d) {
   setTrade(t);
 }
 
+/** 货币名：生活数据包里的 world.coin（云溪镇是铜钱，新镜川是银币） */
+const coinName = () => Life.world()?.spec?.world?.coin || '铜钱';
 const items = () => Life.world()?.spec?.items || {};
 const tiers = () => Life.world()?.spec?.tiers || [];
 const itemName = (id, tier) => { const it = items()[id] || { name: id, emoji: '❔' }; const tn = tiers()[tier]?.name; return `${it.emoji}${tn ? `【${tn}】` : ''}${it.name}`; };
@@ -126,7 +143,7 @@ function render() {
     body = `<div class="tr-cols"><div><h4>对方 · ${esc(v.other.name)} ${v.theirReady ? '<em class="ok">✔ 已确认</em>' : ''}</h4><p>${describe(v.theirOffer)}</p></div>
       <div><h4>我给出 ${v.myReady ? '<em class="ok">✔ 已确认</em>' : ''}</h4><p>${describe(v.myOffer)}</p></div></div>
       <h4>从行囊里挑 <small>🪙 现有 ${Life.me()?.coin ?? 0}</small></h4>
-      <label class="tr-coin">铜钱 <input id="tr-coin" type="number" min="0" max="${Life.me()?.coin ?? 0}" value="${st.draft.coin}"></label>
+      <label class="tr-coin">${esc(coinName())} <input id="tr-coin" type="number" min="0" max="${Life.me()?.coin ?? 0}" value="${st.draft.coin}"></label>
       ${rows ? `<ul class="tr-bag">${rows}</ul>` : '<p class="lp-empty">行囊空空的。</p>'}
       <div class="tr-act"><button class="mini" data-act="offer" ${locked ? 'disabled' : ''}>更新提案</button>
       <button class="mini go" data-act="ready" ${locked ? 'disabled' : ''}>${v.myReady ? '取消确认' : '确认交易'}</button>

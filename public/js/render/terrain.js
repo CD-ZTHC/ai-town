@@ -18,6 +18,12 @@ export class Terrain {
   buildTreeSprites() {
     this.trees = {};
     for (const k of Object.keys(TREE_SPECIES)) this.trees[k] = [0, 1, 2, 3].map((i) => buildTree(k, (i + 0.5) / 4));
+    // 奇幻地貌的树木变体：金秋（暖色叶 + 白桦树皮）、森林（更深的绿）；只在带 biomes 的地图上选用
+    this.biomeTrees = {};
+    if (this.world.biomes) for (const variant of ['autumn', 'forest']) {
+      this.biomeTrees[variant] = {};
+      for (const k of Object.keys(TREE_SPECIES)) this.biomeTrees[variant][k] = [0, 1, 2, 3].map((i) => buildTree(k, (i + 0.5) / 4, variant));
+    }
     this.bushes = [0, 1, 2, 3].map((i) => buildBush((i + 0.5) / 4));
   }
 
@@ -223,6 +229,59 @@ export class Terrain {
         for (let p = 0; p < 5; p++) { const a = p * 1.2566; g.beginPath(); g.ellipse(fx + Math.cos(a) * 1.3, fy + Math.sin(a) * 1.3, 1.25, 0.9, a, 0, 7); g.fill(); }
         g.fillStyle = '#e9a93a'; g.beginPath(); g.arc(fx, fy, 0.7, 0, 7); g.fill();
       }
+    }
+    // 奇幻地貌的地表细节（只有带 biomes 的 layout-v1 地图；云溪镇没有 biomes，不受影响）
+    const bio = this.world.biomes && this.world.biome ? pal.id : null;
+    if (bio) this.paintBiomeDetail(g, x, y, bio);
+  }
+
+  /** 六大奇幻地貌的地表层次：金秋落叶、遗迹碎石与苔藓、森林落叶层、旧城与城堡的石板 */
+  paintBiomeDetail(g, x, y, bio) {
+    const X = x * TS, Y = y * TS;
+    const leaf = (lx, ly, c, a) => {
+      g.save(); g.translate(lx, ly); g.rotate(a);
+      g.fillStyle = c; g.beginPath(); g.moveTo(-2.6, 0); g.quadraticCurveTo(0, -1.8, 2.8, 0); g.quadraticCurveTo(0, 1.8, -2.6, 0); g.fill();
+      g.restore();
+    };
+    if (bio === 'autumn') {
+      const cols = ['#e0a43a', '#d07f2a', '#c4612a', '#e6c25a'];
+      const n = 2 + Math.floor(h2(x, y, 120) * 3);
+      for (let i = 0; i < n; i++) leaf(X + 3 + h2(x, y, i + 121) * 26, Y + 3 + h2(x, y, i + 126) * 26, cols[Math.floor(h2(x, y, i + 131) * cols.length)], h2(x, y, i + 136) * 3);
+    } else if (bio === 'forest') {
+      // 林下：落叶与苔斑、零星蕨叶，树影斑驳
+      if (h2(x, y, 140) > 0.35) { g.fillStyle = 'rgba(30,60,30,.16)'; g.beginPath(); g.ellipse(X + 6 + h2(x, y, 141) * 20, Y + 6 + h2(x, y, 142) * 20, 9, 5, h2(x, y, 143) * 3, 0, 7); g.fill(); }
+      if (h2(x, y, 144) > 0.5) { g.fillStyle = 'rgba(120,160,70,.35)'; g.beginPath(); g.ellipse(X + 4 + h2(x, y, 145) * 24, Y + 4 + h2(x, y, 146) * 24, 5, 3, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 2; i++) if (h2(x, y, i + 147) > 0.45) leaf(X + 4 + h2(x, y, i + 150) * 24, Y + 4 + h2(x, y, i + 153) * 24, i ? '#a8763a' : '#8c6a34', h2(x, y, i + 156) * 3);
+    } else if (bio === 'ruins') {
+      // 风化的石块、断裂的石板缝、苔藓
+      if (h2(x, y, 160) > 0.4) {
+        const sx = X + 4 + h2(x, y, 161) * 18, sy = Y + 4 + h2(x, y, 162) * 18, sw = 7 + h2(x, y, 163) * 6;
+        g.fillStyle = 'rgba(90,80,60,.28)'; g.fillRect(sx + 1, sy + 1.5, sw, 5);
+        g.fillStyle = '#b9ad93'; g.fillRect(sx, sy, sw, 5);
+        g.fillStyle = 'rgba(255,250,230,.4)'; g.fillRect(sx, sy, sw, 1);
+        if (h2(x, y, 164) > 0.5) { g.fillStyle = 'rgba(90,130,60,.55)'; g.beginPath(); g.ellipse(sx + sw * 0.3, sy + 4, 3, 1.4, 0, 0, 7); g.fill(); }
+      }
+      if (h2(x, y, 165) > 0.55) {
+        g.strokeStyle = 'rgba(110,95,65,.35)'; g.lineWidth = 0.8;
+        const cx = X + h2(x, y, 166) * 20, cy = Y + h2(x, y, 167) * 20;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 5, cy + 3); g.lineTo(cx + 3, cy + 8); g.lineTo(cx + 9, cy + 11); g.stroke();
+      }
+      if (h2(x, y, 168) > 0.6) { g.fillStyle = 'rgba(96,134,62,.4)'; g.beginPath(); g.ellipse(X + 5 + h2(x, y, 169) * 22, Y + 5 + h2(x, y, 170) * 22, 4.5, 2.6, 0, 0, 7); g.fill(); }
+    } else if (bio === 'old_town' || bio === 'castle') {
+      // 旧城 / 城堡：零散露出的鹅卵石与修琢石板
+      if (h2(x, y, 180) > 0.45) {
+        const sx = X + 3 + h2(x, y, 181) * 20, sy = Y + 3 + h2(x, y, 182) * 22;
+        for (let i = 0; i < 3; i++) {
+          const px = sx + (i % 2) * 6 + h2(x, y, i + 183) * 2, py = sy + Math.floor(i / 2) * 5;
+          g.fillStyle = bio === 'castle' ? '#8a8796' : '#8d8880'; g.beginPath(); g.ellipse(px + 3, py + 2, 3.2, 2.2, 0, 0, 7); g.fill();
+          g.fillStyle = 'rgba(255,250,235,.28)'; g.beginPath(); g.ellipse(px + 2.4, py + 1.4, 1.6, 0.9, 0, 0, 7); g.fill();
+        }
+      }
+      if (bio === 'old_town' && h2(x, y, 188) > 0.75) leaf(X + 4 + h2(x, y, 189) * 24, Y + 4 + h2(x, y, 190) * 24, '#c98a3a', h2(x, y, 191) * 3);
+      if (bio === 'castle' && h2(x, y, 192) > 0.7) { g.strokeStyle = 'rgba(30,28,40,.3)'; g.lineWidth = 0.7; g.strokeRect(X + 4 + h2(x, y, 193) * 12, Y + 4 + h2(x, y, 194) * 12, 12, 9); }
+    } else if (bio === 'lake') {
+      // 湖畔：近水的草地上零星白色小花
+      if (h2(x, y, 196) > 0.7) { g.fillStyle = 'rgba(245,245,255,.7)'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(X + 6 + h2(x, y, i + 197) * 20, Y + 6 + h2(x, y, i + 200) * 20, 1.1, 0, 7); g.fill(); } }
     }
   }
 

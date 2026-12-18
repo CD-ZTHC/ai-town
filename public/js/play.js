@@ -9,6 +9,7 @@ import * as HUD from './hud.js';
 import { lineHTML, noteHTML } from './ui/transcript.js';
 import * as Life from './life.js';
 import * as Trade from './life/trade.js';
+import { skillHotkeyIndex, faintText } from './theme.js';
 
 let app;
 const $ = (s, r = document) => r.querySelector(s);
@@ -197,7 +198,7 @@ export function enter() {
   if (Life.enabled()) Life.load(true).then(() => Life.intro()).catch(() => {});
   if (!app.storage.get('town-play-tip')) {
     app.storage.set('town-play-tip', '1');
-    UI.toast(touch() ? '👣 点击地面或用左下角摇杆走路，走到居民身边点 💬 聊天；遇到怪物点右下角的技能' : '👣 点击地面或用 <kbd>WASD</kbd> 走路，走到居民身边按 <kbd>E</kbd> 聊天；遇到怪物按 <kbd>J</kbd> 攻击、<kbd>K</kbd> 闪避、<kbd>1</kbd>~<kbd>4</kbd> 放技能', 7000);
+    UI.toast(touch() ? '👣 点击地面或用左下角摇杆走路，走到居民身边点 💬 聊天；遇到怪物点右下角的技能' : '👣 点击地面或用 <kbd>WASD</kbd> 走路，走到居民身边按 <kbd>E</kbd> 聊天；遇到怪物按 <kbd>J</kbd> 攻击、<kbd>K</kbd> 闪避、<kbd>1</kbd>~<kbd>5</kbd> 放技能', 7000);
   }
 }
 export function exit() {
@@ -227,10 +228,10 @@ export function key(e) {
     return askExit();
   }
   if (DIRS[k]) { e.preventDefault(); st.keys.add(k); st.free = false; st.chase = null; return; }
-  // 即时战斗：J / 空格 普攻，K 闪避，1~4 技能
+  // 即时战斗：J / 空格 普攻，K 闪避，1~5 技能
   if (k === 'j' || k === ' ') { e.preventDefault(); return act('strike'); }
   if (k === 'k') { e.preventDefault(); return act('dodge'); }
-  if (/^[1-4]$/.test(k)) { const id = kit()[Number(k) - 1]; if (id) { e.preventDefault(); act(id); } return; }
+  { const si = skillHotkeyIndex(k); if (si >= 0) { const id = kit()[si]; if (id) { e.preventDefault(); act(id); } return; } }
   if (k === 'e' || k === 'enter') {
     e.preventDefault();
     if (st.talk) return $('#dlg-input').focus();
@@ -360,7 +361,7 @@ function renderFight(v) {
   $('#pf-hp-bar').classList.toggle('low', hp < 0.3 * maxHp);
   const stb = mf?.f.stb != null && mf.f.stb < 100 ? ` · 站稳 ${Math.round(mf.f.stb)}` : '';
   const stance = mf?.f.st?.includes('brace') ? ' · 🛡️ 防御中' : mf?.f.st?.includes('counter') ? ' · ⚡ 反击架势' : mf?.f.st?.includes('stun') ? ' · 💫 站不稳' : mf?.f.st?.includes('dodge') ? ' · 💨 闪避中' : '';
-  $('#pf-hp-text').textContent = v.down ? (lifeCombat() ? '💫 昏过去了……在诊所醒来' : '💫 倒下了……') : `❤️ ${Math.round(hp)}${maxHp !== 100 ? `/${maxHp}` : ''}${mf && !mf.F.solo ? ' · ⚔️ 战斗中' : ''}${stance}${stb}`;
+  $('#pf-hp-text').textContent = v.down ? (lifeCombat() ? faintText(Life.world()?.spec, app.regionWorlds?.town?.locations || app.world?.locations, app.worldId) : '💫 倒下了……') : `❤️ ${Math.round(hp)}${maxHp !== 100 ? `/${maxHp}` : ''}${mf && !mf.F.solo ? ' · ⚔️ 战斗中' : ''}${stance}${stb}`;
 }
 export function onAgents() { if (st.talk && !app.meta[st.talk]) closeDialog(); }
 

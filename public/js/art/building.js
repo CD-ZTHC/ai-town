@@ -27,6 +27,8 @@ export function resolveBuilding(b) {
     trim: base.trim,
     columns: !!base.columns,
     decor,
+    // 世界包写明了 style 的建筑（layout-v1 生成的奇幻世界）走欧式奇幻的细节；云溪镇的建筑没有 style，画法不变
+    fantasy: Boolean(b.style),
     wall: jitter(b.wall || WALL_COLORS[b.kind] || '#e8dcc4', (r() - 0.5) * 6, (r() - 0.5) * 0.03),
     roofC: jitter(b.roof || '#8a5a44', (r() - 0.5) * 8, (r() - 0.5) * 0.04),
     seed: r() * 1e6,
@@ -126,6 +128,12 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
         const bw = 10 + r() * 8;
         q.beginPath(); q.roundRect(xx + 0.8, yy + 0.8, bw - 1.6, bh - 1.6, 2.5);
         shadeFill(q, jitter(R.wall, (r() - 0.5) * 10, (r() - 0.5) * 0.08), [xx, yy, xx + bw, yy + bh]);
+        if (R.fantasy) {
+          // 凿石的受光上沿与背光下沿，偶尔一道细裂纹
+          q.fillStyle = 'rgba(255,250,235,.28)'; q.fillRect(xx + 2, yy + 1.2, Math.max(2, bw - 4), 1);
+          q.fillStyle = 'rgba(40,35,50,.18)'; q.fillRect(xx + 2, yy + bh - 2, Math.max(2, bw - 4), 1);
+          if (r() < 0.12) { q.strokeStyle = 'rgba(50,45,55,.35)'; q.lineWidth = 0.6; q.beginPath(); q.moveTo(xx + bw * 0.4, yy + 1.5); q.lineTo(xx + bw * 0.5, yy + bh * 0.5); q.lineTo(xx + bw * 0.42, yy + bh - 1.5); q.stroke(); }
+        }
         xx += bw;
       }
       yy += bh;
@@ -146,7 +154,8 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
     // 粉墙：平涂，墙根一道浅浅的潮痕
     q.fillStyle = 'rgba(110,120,100,.16)'; q.fillRect(X, Y + h - 7, w, 7);
   }
-  if (R.material === 'timber') {
+  // layout-v1 世界包的木墙写的是 material: wood（只有一部分会被随机换成 timber），奇幻木墙同样加半木构框架
+  if (R.material === 'timber' || (R.fantasy && R.material === 'wood')) {
     // 木构架：墙角立柱、腰梁、斜撑
     const T = R.trim;
     q.fillStyle = T;
@@ -156,10 +165,31 @@ function paintWall({ q, R, r, X, Y, w, h, wy, b }) {
     q.beginPath(); q.rect(X + 2, wy + wallH * 0.42, w - 4, 4); shadeFill(q, T, [X, wy, X + w, wy + 4]);
     q.strokeStyle = T; q.lineWidth = 3;
     for (let i = 0; i < posts.length - 1; i++) { const a = posts[i] + 5, z = posts[i + 1]; if (z - a < 20) continue; q.beginPath(); q.moveTo(a, wy + wallH * 0.42 + 4); q.lineTo(a + 12, Y + h - 6); q.stroke(); }
+    if (R.fantasy) {
+      // 半木构：檐下一道横梁、上下两段交错方向的斜撑、木梁上的木纹亮线
+      q.fillStyle = T; q.fillRect(X + 2, wy, w - 4, 3.5); q.fillRect(X + 2, Y + h - 4, w - 4, 3);
+      q.strokeStyle = T; q.lineWidth = 2.6; q.lineCap = 'butt';
+      for (let i = 0; i < posts.length - 1; i++) {
+        const a = posts[i] + 5, z = posts[i + 1];
+        if (z - a < 16) continue;
+        if (i % 2) { q.beginPath(); q.moveTo(z, wy + 3.5); q.lineTo(a + (z - a) * 0.45, wy + wallH * 0.42); q.stroke(); }
+        else { q.beginPath(); q.moveTo(a, wy + 3.5); q.lineTo(a + (z - a) * 0.55, wy + wallH * 0.42); q.stroke(); }
+        if (i % 2) { q.beginPath(); q.moveTo(z - 10, Y + h - 4); q.lineTo(z, wy + wallH * 0.42 + 4); q.stroke(); }
+      }
+      q.strokeStyle = 'rgba(255,235,200,.22)'; q.lineWidth = 0.7;
+      for (const px of posts) { q.beginPath(); q.moveTo(px + 1.4, wy + 2); q.lineTo(px + 1.4, Y + h - 2); q.stroke(); }
+    }
   } else if (R.material === 'plaster' || R.material === 'wood') {
     // 墙角的木柱与檐下的一道枋
     for (const px of [X + 2, X + w - 7]) { q.beginPath(); q.rect(px, wy, 5, wallH); shadeFill(q, R.trim, [px, wy, px + 5, Y + h]); }
     q.beginPath(); q.rect(X + 2, wy, w - 4, 4); shadeFill(q, R.trim, [X, wy, X + w, wy + 4]);
+  }
+  if (R.fantasy && (R.material === 'stone' || R.material === 'brick')) {
+    // 石砌墙的墙角隅石：两侧交错的大石块
+    for (let yy = wy + 1, i = 0; yy < Y + h - 6; yy += 8, i++) for (const side of [0, 1]) {
+      const qw = i % 2 ? 9 : 6, qx = side ? X + w - 2 - qw : X + 2;
+      q.beginPath(); q.rect(qx, yy, qw, 7); shadeFill(q, jitter(tone(R.wall, 0.08), 0, (r() - 0.5) * 0.05), [qx, yy, qx + qw, yy + 7]);
+    }
   }
   // 右侧背光
   q.fillStyle = 'rgba(70,50,110,.16)'; q.fillRect(X + w - 14, wy, 14, wallH); // 右侧背光：硬边
@@ -189,7 +219,9 @@ function windowSlots({ b, X, w }, doorX, winW) {
 
 function paintWindows(ctx, doorX) {
   const { q, R, r, h, Y, roofH, wy, closed, out } = ctx;
-  const tall = R.window === 'tall';
+  // 奇幻石砌建筑：方形窗改成石拱窗
+  const arched = R.fantasy && (R.material === 'stone' || R.material === 'brick') && R.window !== 'round' && R.window !== 'lattice';
+  const tall = R.window === 'tall' || arched;
   const winW = R.window === 'round' ? 16 : 16, winH = tall ? 22 : R.window === 'round' ? 16 : 15;
   const winY = Math.round(wy + (h - roofH) * (tall ? 0.18 : 0.28));
   const T = ramp(R.trim);
@@ -225,7 +257,12 @@ function paintWindows(ctx, doorX) {
       q.beginPath(); q.rect(sx, y - 1, 7, winH + 2); shadeFill(q, mixHex(R.trim, '#5a7a6a', 0.45), [sx, y, sx + 7, y + winH]);
       q.strokeStyle = 'rgba(0,0,0,.22)'; q.lineWidth = 0.6; for (let k = y + 2; k < y + winH; k += 3) { q.beginPath(); q.moveTo(sx + 1, k); q.lineTo(sx + 6, k); q.stroke(); }
     }
-    if (R.decor.has('flowers') || ctx.b.kind === 'house' || ctx.b.kind === 'cafe') {
+    if (arched) {
+      // 石拱窗：拱顶一块拱心石，窗台一块挑出的石板
+      q.beginPath(); q.rect(cx - 2.2, y - 1, 4.4, 5.5); shadeFill(q, tone(R.wall, 0.16), [cx - 2, y - 1, cx + 2, y + 4]);
+      q.beginPath(); q.rect(x - 3, y + winH + 0.5, winW + 6, 2.6); shadeFill(q, tone(R.wall, 0.1), [x - 3, y + winH, x + winW + 3, y + winH + 3]);
+    }
+    if (!arched && (R.decor.has('flowers') || ctx.b.kind === 'house' || ctx.b.kind === 'cafe')) {
       q.beginPath(); q.rect(x - 2, y + winH + 2, winW + 4, 4); shadeFill(q, '#8a5a3a', [x, y + winH, x + winW, y + winH + 6]);
       for (let i = 0; i < 6; i++) {
         const fx = x + 1 + i * 2.8, fy = y + winH + 1 - r() * 2;
@@ -341,6 +378,14 @@ function paintRoof(ctx) {
       }
     }
   } else if (kind === 'thatch') {
+    if (R.fantasy) {
+      // 茅草分层：一层层叠下来的草束，每层下沿一道暗边，层间错开
+      for (let yy = top + 6, row = 0; yy < eaveY + 2; yy += 7, row++) {
+        q.fillStyle = rgba(C.deep, 0.28); q.fillRect(X - 10, yy + 5, w + 20, 1.6);
+        q.fillStyle = rgba(C.light, 0.35); q.fillRect(X - 10, yy, w + 20, 1);
+        for (let xx = X - 10 + (row % 2) * 4; xx < X + w + 10; xx += 8) { q.fillStyle = rgba(C.deep, 0.22); q.fillRect(xx, yy + 1, 0.8, 4.5); }
+      }
+    }
     for (let i = 0; i < w * 3; i++) {
       const xx = X - 8 + r() * (w + 16), yy = top + r() * roofH;
       q.strokeStyle = r() < 0.5 ? rgba(C.light, 0.7) : rgba(C.deep, 0.45); q.lineWidth = 0.8;
@@ -349,6 +394,23 @@ function paintRoof(ctx) {
     q.fillStyle = rgba(C.deep, 0.3); for (let yy = top + 14; yy < eaveY; yy += 11) q.fillRect(X - 8, yy, w + 16, 1.4);
   } else if (kind === 'flat') {
     q.fillStyle = rgba(C.light, 0.7); q.fillRect(X - 3, eaveY - 12, w + 6, 2);
+  } else if (R.fantasy && kind === 'spire') {
+    // 尖塔：一层层叠瓦，靠左的一条受光亮带顺着塔身下来
+    for (let yy = top - 16, row = 0; yy < eaveY; yy += 5, row++) {
+      q.fillStyle = rgba(C.deep, 0.3); q.fillRect(X - 8, yy + 4, w + 16, 1);
+      for (let xx = X - 8 + (row % 2) * 3; xx < X + w + 8; xx += 6) { q.fillStyle = rgba(C.deep, 0.18); q.fillRect(xx, yy, 0.7, 4); }
+    }
+    q.fillStyle = rgba(C.glint, 0.45);
+    q.beginPath(); q.moveTo(X + w / 2 - 1.5, top - 16); q.lineTo(X + w * 0.3, eaveY - 2); q.lineTo(X + w * 0.3 + 4, eaveY - 2); q.lineTo(X + w / 2 + 1, top - 16); q.closePath(); q.fill();
+  } else if (R.fantasy && kind === 'dome') {
+    // 圆顶：从顶心放射的肋线，左上受光
+    q.strokeStyle = rgba(C.deep, 0.4); q.lineWidth = 1;
+    for (let i = 1; i < 6; i++) {
+      const a = Math.PI + (Math.PI * i) / 6;
+      q.beginPath(); q.moveTo(X + w / 2, eaveY - roofH + 4); q.quadraticCurveTo(X + w / 2 + Math.cos(a) * w * 0.3, eaveY - 2 + Math.sin(a) * roofH * 0.7, X + w / 2 + Math.cos(a) * (w / 2 + 6), eaveY - 2 + Math.sin(a) * (roofH - 6)); q.stroke();
+    }
+    q.strokeStyle = rgba(C.glint, 0.55); q.lineWidth = 2;
+    q.beginPath(); q.ellipse(X + w / 2, eaveY - 2, w * 0.36, roofH * 0.72, 0, Math.PI * 1.12, Math.PI * 1.42); q.stroke();
   } else {
     for (let yy = top - 18; yy < eaveY; yy += 6) { q.fillStyle = rgba(C.deep, 0.25); q.fillRect(X - 8, yy + 4, w + 16, 1); }
   }
@@ -367,6 +429,26 @@ function paintRoof(ctx) {
     q.beginPath(); q.roundRect(x0 - 1, top + 3, x1 - x0 + 2, 5, 2); shadeFill(q, tone(R.roofC, 0.12), [x0, top + 3, x1, top + 8]);
   } else if (kind === 'thatch') {
     q.beginPath(); q.ellipse(X + w / 2, top + 4, w * 0.3, 4, 0, 0, Math.PI * 2); shadeFill(q, tone(R.roofC, -0.2), [X, top, X + w, top + 8]);
+    if (R.fantasy) {
+      // 茅草屋脊：一束束扎起来的草，交叉压在脊上
+      q.strokeStyle = rgba(C.deep, 0.45); q.lineWidth = 0.8;
+      for (let xx = X + w * 0.22; xx < X + w * 0.78; xx += 4) { q.beginPath(); q.moveTo(xx, top + 1); q.lineTo(xx + 2, top + 7); q.stroke(); }
+      q.fillStyle = rgba(C.light, 0.4); q.fillRect(X + w * 0.24, top + 1, w * 0.52, 1);
+    }
+  }
+  if (R.fantasy && kind === 'spire') {
+    // 塔尖的尖饰与风向标
+    const fx = X + w / 2, fy = top - 18;
+    q.fillStyle = '#4a3a2a'; q.fillRect(fx - 0.8, fy - 12, 1.6, 13);
+    q.fillStyle = '#e2b94e'; q.beginPath(); q.arc(fx, fy - 12.5, 2, 0, Math.PI * 2); q.fill();
+    q.fillStyle = '#d9a441'; q.beginPath(); q.moveTo(fx + 1, fy - 10); q.lineTo(fx + 9, fy - 8); q.lineTo(fx + 1, fy - 6); q.closePath(); q.fill();
+    q.fillRect(fx - 5, fy - 8.6, 6, 1.2);
+  }
+  if (R.fantasy && kind === 'dome') {
+    // 圆顶顶上的小尖饰，檐口一圈描金线
+    const fx = X + w / 2, fy = eaveY - roofH + 4;
+    q.fillStyle = '#d9a441'; q.beginPath(); q.arc(fx, fy - 3, 2.4, 0, Math.PI * 2); q.fill(); q.fillRect(fx - 0.8, fy - 8, 1.6, 5);
+    q.fillStyle = 'rgba(226,185,78,.7)'; q.fillRect(X - 4, eaveY - 3, w + 8, 1.4);
   }
   // 烟囱
   if (R.decor.has('chimney') && kind !== 'spire' && kind !== 'dome') {
@@ -394,10 +476,35 @@ function paintDecor(ctx, doorX, door) {
     ellipsePath(q, lx, ly + 4, 3.4, 4.2); shadeFill(q, R.roof === 'eave' ? '#d9483f' : '#f2c04e', [lx - 3, ly, lx + 3, ly + 8]);
     q.fillStyle = '#5a3a22'; q.fillRect(lx - 2, ly - 0.2, 4, 1.2); q.fillRect(lx - 2, ly + 7.4, 4, 1.2);
   }
-  if (R.decor.has('banner')) {
+  if (R.decor.has('banner') && R.fantasy) {
+    // 奇幻旗帜：屋顶一侧垂下的长幡，下摆燕尾，中间一道金色纹章带
+    const bx = X + w - 16, by = Y + roofH - 2, bw = 11, bh = Math.min(34, Math.max(20, h - roofH + 6));
+    q.fillStyle = '#4a3422'; q.fillRect(bx - 3, by - 2, bw + 6, 2.4);
+    const bc = mixHex(R.roofC, '#2b4c7e', 0.45);
+    q.beginPath(); q.moveTo(bx, by); q.lineTo(bx + bw, by); q.lineTo(bx + bw, by + bh); q.lineTo(bx + bw / 2, by + bh - 5); q.lineTo(bx, by + bh); q.closePath();
+    shadeFill(q, bc, [bx, by, bx + bw, by + bh]);
+    q.save(); q.beginPath(); q.moveTo(bx, by); q.lineTo(bx + bw, by); q.lineTo(bx + bw, by + bh); q.lineTo(bx + bw / 2, by + bh - 5); q.lineTo(bx, by + bh); q.closePath(); q.clip();
+    q.fillStyle = 'rgba(20,20,50,.22)'; q.fillRect(bx + bw - 3, by, 3, bh);
+    q.fillStyle = '#e2b94e'; q.fillRect(bx, by + 3, bw, 1.2);
+    q.beginPath(); q.moveTo(bx + bw / 2, by + 8); q.lineTo(bx + bw / 2 + 3, by + 12); q.lineTo(bx + bw / 2, by + 16); q.lineTo(bx + bw / 2 - 3, by + 12); q.closePath(); q.fill();
+    q.restore();
+  } else if (R.decor.has('banner')) {
     const bx = X + w - 10, by = top - 14;
     q.fillStyle = '#5a3e28'; q.fillRect(bx, by, 2, 18);
     q.beginPath(); q.moveTo(bx + 2, by); q.quadraticCurveTo(bx + 9, by + 1, bx + 14, by + 4); q.quadraticCurveTo(bx + 8, by + 6, bx + 2, by + 8); q.closePath(); shadeFill(q, tone(R.roofC, 0.25), [bx, by, bx + 14, by + 8]);
+  }
+  if (R.decor.has('sign')) {
+    // 悬吊木牌：门旁从墙上伸出的铁艺托架，两根小链吊着一块木牌，微微倾斜；牌上一个小纹章
+    const hx = Math.min(X + w - 20, doorX + door.dW / 2 + 12), hy = door.dy - 9;
+    q.strokeStyle = '#2e2622'; q.lineWidth = 1.6; q.lineCap = 'round';
+    q.beginPath(); q.moveTo(hx, hy + 7); q.lineTo(hx, hy); q.lineTo(hx + 18, hy); q.stroke();
+    q.lineWidth = 0.8; q.beginPath(); q.moveTo(hx, hy + 5); q.quadraticCurveTo(hx + 4, hy + 4, hx + 5, hy); q.stroke();
+    q.fillStyle = '#2e2622'; q.fillRect(hx + 4.5, hy + 0.5, 0.8, 3.5); q.fillRect(hx + 14.5, hy + 0.5, 0.8, 3.5);
+    q.save(); q.translate(hx + 10, hy + 4); q.rotate(0.05);
+    q.beginPath(); q.roundRect(-8, 0, 16, 12, 2); shadeFill(q, '#9a6a3c', [-8, 0, 8, 12]);
+    q.strokeStyle = 'rgba(60,35,15,.45)'; q.lineWidth = 0.6; q.beginPath(); q.moveTo(-6, 8.5); q.lineTo(6, 8.2); q.stroke();
+    q.fillStyle = '#e2b94e'; q.beginPath(); q.moveTo(0, 2.4); q.lineTo(3, 5.6); q.lineTo(0, 8.4); q.lineTo(-3, 5.6); q.closePath(); q.fill();
+    q.restore();
   }
   if (R.decor.has('bell')) {
     const cx = X + w / 2, cy = Y + roofH * 0.45;
