@@ -171,14 +171,16 @@ test('当面交易：只认快照里的 you 区分双方，错误用 error，接
   assert.deepEqual(body, { tradeId: 't1', coin: 7, items: [{ item: 'herb', tier: 0, n: 3 }] });
 });
 
-test('世界主题：云溪镇保持默认，镜川与 layout-v1 奇幻世界用星夜钴蓝主题', async () => {
+test('世界主题：只有镜川用星夜钴蓝主题，云溪镇与其它 layout-v1 世界保持默认', async () => {
   const { worldTheme, worldIdFromPath, sceneryKind } = await import('../public/js/theme.js');
   assert.equal(worldTheme('yunxi'), null);
   assert.equal(worldTheme('yunxi', { generator: 'layout-v1', biomes: true }), null, '云溪镇即使带参数也不换主题');
   assert.equal(worldTheme('jingchuan'), 'jingchuan');
   assert.equal(worldTheme('jingchuan', { generator: 'yunxi-v1' }), 'jingchuan');
-  assert.equal(worldTheme('little-red', { generator: 'layout-v1' }), 'jingchuan');
-  assert.equal(worldTheme('dawn-march', { biomes: true }), 'jingchuan');
+  assert.equal(worldTheme('little-red', { generator: 'layout-v1', biomes: true }), null, '其它 layout-v1 世界不套镜川主题');
+  assert.equal(worldTheme('night-watch', { generator: 'layout-v1' }), null);
+  assert.equal(worldTheme('dawn-march', { biomes: true }), null);
+  assert.equal(worldTheme('pangu', { generator: 'layout-v1', biomes: true }), null);
   assert.equal(worldTheme('other', { generator: 'yunxi-v1' }), null);
   assert.equal(worldTheme(null), null);
   assert.equal(worldIdFromPath('/w/jingchuan/'), 'jingchuan');
@@ -278,4 +280,57 @@ test('镜川重做：新工作地点有动作；码头按 kind 找；交易货�
   assert.match(fs.readFileSync('public/js/life/trade.js', 'utf8'), /coinName\(\)/);
   assert.doesNotMatch(fs.readFileSync('public/js/life/trade.js', 'utf8'), /tr-coin">铜钱/);
   assert.match(fs.readFileSync('public/js/art/building.js', 'utf8'), /R\.fantasy && R\.material === 'wood'/);
+});
+
+/** 词法扫描：找出单引号 / 双引号字符串里出现的 ${…}（这种写法不会插值）。返回 ['行号: 字面量'] */
+function quotedInterpolations(src: string): string[] {
+  const out: string[] = [];
+  const mode: string[] = ['code'];
+  const braces: number[] = [0];
+  let i = 0, line = 1;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === '\n') line++;
+    const m = mode[mode.length - 1];
+    if (m === 'code') {
+      if (c === '/' && src[i + 1] === '/') { const j = src.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+      if (c === '/' && src[i + 1] === '*') { const j = src.indexOf('*/', i + 2); line += src.slice(i, j).split('\n').length - 1; i = j + 2; continue; }
+      if (c === "'" || c === '"') {
+        let j = i + 1;
+        while (j < n && src[j] !== c) { if (src[j] === '\\') j++; j++; }
+        const lit = src.slice(i, j + 1);
+        if (lit.includes('${')) out.push(`${line}: ${lit}`);
+        i = j + 1; continue;
+      }
+      if (c === '`') { mode.push('tmpl'); i++; continue; }
+      if (c === '{') braces[braces.length - 1]++;
+      if (c === '}') {
+        if (braces[braces.length - 1] === 0 && mode.length > 1) { mode.pop(); braces.pop(); i++; continue; }
+        braces[braces.length - 1]--;
+      }
+      i++; continue;
+    }
+    if (c === '\\') { i += 2; continue; }
+    if (c === '`') { mode.pop(); i++; continue; }
+    if (c === '$' && src[i + 1] === '{') { mode.push('code'); braces.push(0); i += 2; continue; }
+    i++;
+  }
+  return out;
+}
+
+test('空行囊提示：life.js 用模板字符串渲染，不会把 ${…} 原样输出', () => {
+  const src = fs.readFileSync('public/js/life.js', 'utf8');
+  const line = src.split('\n').find((l) => l.includes('class="lp-empty"') && l.includes('emptyBagHint('));
+  assert.ok(line, 'life.js 里有空行囊提示');
+  const tpl = '`' + '<p class="lp-empty">${esc(emptyBagHint(spec(), placeLocations(), app.worldId))}</p>' + '`';
+  assert.ok(line.includes(tpl), '空行囊提示要用反引号模板字符串，实际：' + line.trim());
+  assert.ok(!/'<p class="lp-empty">\$\{/.test(line), '空行囊提示不能写成单引号字符串，否则 ${…} 会原样显示');
+  assert.deepEqual(quotedInterpolations(line), [], '空行囊那一行不能有引号包住的 ${…}');
+  // life.js / play.js / theme.js 里不能再有单引号或双引号包住的 ${…}（词法扫描，跳过模板字符串与注释）
+  for (const f of ['public/js/life.js', 'public/js/play.js', 'public/js/theme.js']) {
+    assert.deepEqual(quotedInterpolations(fs.readFileSync(f, 'utf8')), [], f + ' 有引号包住的 ${…}');
+  }
+  // 扫描器本身能抓到旧写法
+  assert.equal(quotedInterpolations("const a = '<p>${x}</p>'; const b = `" + '"<p>${y}</p>"' + "`;").length, 1);
 });
